@@ -83,8 +83,8 @@ export function ScrimbaLearningHub({
           })}
         </div>
 
-        {/* 3 Workstation Learning Modes */}
-        <div className="flex items-center gap-1 bg-muted/60 p-1 rounded-xl border border-border/60">
+        {/* 3 Workstation Learning Modes (wraps cleanly on mobile) */}
+        <div className="flex flex-wrap items-center gap-1 bg-muted/60 p-1 rounded-xl border border-border/60 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => {

@@ -190,66 +190,98 @@ export const runAiTool = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => Input.parse(d))
   .handler(async ({ data, context }) => {
-    let ragContext = "";
+    const { reserveAiCredits, settleAiCredits, releaseAiCredits } = await import("./ai-credits.server");
+    const requestId = `aitool_${data.action}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const CREDIT_COST = 10;
 
-    // If it's a doubt and we have a courseId, fetch RAG context
-    if (data.action === "doubt" && data.courseId) {
-      try {
-        const { searchCourseContext } = await import("./rag.functions");
-        const matches = await searchCourseContext({
-          data: { courseId: data.courseId, query: data.question, limit: 3 },
-          context,
-        } as any);
-
-        if (matches && matches.length > 0) {
-          ragContext = matches.map((m: any) => m.content).join("\n\n---\n\n");
-        }
-      } catch (e) {
-        console.error("Failed to fetch RAG context:", e);
-      }
+    const reservation = await reserveAiCredits({
+      userId: context.userId,
+      amount: CREDIT_COST,
+      requestId,
+      feature: `ai_tool_${data.action}`,
+    });
+    if (!reservation.ok) {
+      throw new Error(reservation.error || "Insufficient AI credits.");
     }
 
-    const { json, messages } = buildMessages(data, ragContext);
-    const body: Record<string, unknown> = { messages };
-    if (json) body.response_format = { type: "json_object" };
-
-    const res = await callUserAiChat(body as any, "fast");
-    if (res.status === 429) throw new Error("Rate limit reached. Try again shortly.");
-    if (res.status === 402)
-      throw new Error("AI credits exhausted. Top up your AI provider account.");
-    if (!res.ok) throw new Error(`AI provider error (${res.status})`);
-
-    const payload = await res.json();
-    const content: string = payload.choices?.[0]?.message?.content ?? "";
-
-    let result: { kind: "markdown" | "json"; content?: string; json?: string };
-    if (!json) {
-      result = { kind: "markdown", content };
-    } else {
-      let jsonStr = content;
-      try {
-        JSON.parse(content);
-      } catch {
-        const m = content.match(/\{[\s\S]*\}/);
-        if (!m) throw new Error("AI returned invalid JSON. Try again.");
-        jsonStr = m[0];
-        JSON.parse(jsonStr);
-      }
-      result = { kind: "json", json: jsonStr };
-    }
-
-    // Auto-save to history
     try {
-      const { supabase, userId } = context;
-      await supabase.from("ai_outputs").insert({
-        user_id: userId,
-        tool: data.action,
-        title: titleFor(data),
-        payload: { input: data, output: result },
-      });
-    } catch (e) {
-      console.error("ai_outputs save failed", e);
-    }
+      let ragContext = "";
 
-    return result;
+      // If it's a doubt and we have a courseId, fetch RAG context
+      if (data.action === "doubt" && data.courseId) {
+        try {
+          const { searchCourseContext } = await import("./rag.functions");
+          const matches = await searchCourseContext({
+            data: { courseId: data.courseId, query: data.question, limit: 3 },
+            context,
+          } as any);
+
+          if (matches && matches.length > 0) {
+            ragContext = matches.map((m: any) => m.content).join("\n\n---\n\n");
+          }
+        } catch (e) {
+          console.error("Failed to fetch RAG context:", e);
+        }
+      }
+
+      const { json, messages } = buildMessages(data, ragContext);
+      const body: Record<string, unknown> = { messages };
+      if (json) body.response_format = { type: "json_object" };
+
+      const res = await callUserAiChat(body as any, "fast");
+      if (res.status === 429) throw new Error("Rate limit reached. Try again shortly.");
+      if (res.status === 402)
+        throw new Error("AI credits exhausted. Top up your AI provider account.");
+      if (!res.ok) throw new Error(`AI provider error (${res.status})`);
+
+      const payload = await res.json();
+      const content: string = payload.choices?.[0]?.message?.content ?? "";
+
+      let result: { kind: "markdown" | "json"; content?: string; json?: string };
+      if (!json) {
+        result = { kind: "markdown", content };
+      } else {
+        let jsonStr = content;
+        try {
+          JSON.parse(content);
+        } catch {
+          const m = content.match(/\{[\s\S]*\}/);
+          if (!m) throw new Error("AI returned invalid JSON. Try again.");
+          jsonStr = m[0];
+          JSON.parse(jsonStr);
+        }
+        result = { kind: "json", json: jsonStr };
+      }
+
+      await settleAiCredits({
+        userId: context.userId,
+        requestId,
+        reservedAmount: CREDIT_COST,
+        feature: `ai_tool_${data.action}`,
+      });
+
+      // Auto-save to history
+      try {
+        const { supabase, userId } = context;
+        await supabase.from("ai_outputs").insert({
+          user_id: userId,
+          tool: data.action,
+          title: titleFor(data),
+          payload: { input: data, output: result },
+        });
+      } catch (e) {
+        console.error("ai_outputs save failed", e);
+      }
+
+      return result;
+    } catch (err: any) {
+      await releaseAiCredits({
+        userId: context.userId,
+        requestId,
+        amount: CREDIT_COST,
+        feature: `ai_tool_${data.action}`,
+        reason: err?.message || "ai_tool_failed",
+      });
+      throw err;
+    }
   });

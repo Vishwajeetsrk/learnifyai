@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
 import {
@@ -58,6 +58,15 @@ import {
   type SizeKey,
 } from "@/lib/thumbnail.functions";
 import { EnrichmentProgressDialog } from "@/components/EnrichmentProgressDialog";
+import {
+  MAX_CREATOR_VIDEO_BYTES,
+  compressVideoSmart,
+  formatBytesCompact,
+  inspectVideoMetadata,
+  uploadVideoResumable,
+  type CompressionPreset,
+  type UploadProgressSnapshot,
+} from "@/lib/video-upload-pipeline";
 import { ThumbnailEditor } from "@/components/ThumbnailEditor";
 import { RichLessonEditor } from "@/components/courses/RichLessonEditor";
 import {
@@ -1766,6 +1775,10 @@ function LessonForm({
   const [generatingNotes, setGeneratingNotes] = useState(false);
   const [generatingVideo, setGeneratingVideo] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [compressionPreset, setCompressionPreset] = useState<CompressionPreset>("smart_hd");
+  const [uploadProgress, setUploadProgress] = useState<UploadProgressSnapshot | null>(null);
+  const [lastUploadSavings, setLastUploadSavings] = useState<string | null>(null);
+  const uploadAbortRef = useRef<AbortController | null>(null);
   const [transcriptStatus, setTranscriptStatus] = useState<
     "idle" | "working" | "ready" | "unavailable" | "too-large"
   >("idle");
@@ -1810,9 +1823,52 @@ function LessonForm({
     const f = e.target.files?.[0];
     if (e.target) e.target.value = "";
     if (!f) return;
-    if (f.size > 200 * 1024 * 1024) return toast.error("Video too large (max 200MB)");
+    if (f.size > MAX_CREATOR_VIDEO_BYTES) {
+      return toast.error(`Video exceeds 2 GB maximum (${formatBytesCompact(f.size)})`);
+    }
+
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
     setUploadingVideo(true);
+    setLastUploadSavings(null);
+    setUploadProgress({
+      stage: "inspecting",
+      percent: 5,
+      detail: `Inspecting ${f.name} (${formatBytesCompact(f.size)})...`,
+      originalBytes: f.size,
+      currentBytes: f.size,
+    });
+
     try {
+      const meta = await inspectVideoMetadata(f);
+      let fileToUpload = f;
+
+      if (f.size > 25 * 1024 * 1024 && compressionPreset !== "original") {
+        toast.info(
+          `Optimizing ${formatBytesCompact(f.size)} video in browser (${compressionPreset === "compact_720p" ? "720p Compact" : "1080p Smart HD"}) before resumable chunked upload...`,
+        );
+        const compRes = await compressVideoSmart(
+          f,
+          compressionPreset,
+          meta,
+          (snap) => setUploadProgress(snap),
+          controller.signal,
+        );
+        fileToUpload = compRes.file;
+        if (compRes.compressed) {
+          const savedPct = Math.round(((f.size - fileToUpload.size) / f.size) * 100);
+          const summary = `Compressed ${formatBytesCompact(f.size)} -> ${formatBytesCompact(fileToUpload.size)} (${savedPct}% smaller)`;
+          setLastUploadSavings(summary);
+          toast.success(summary);
+        } else if (compRes.reason) {
+          toast.info(compRes.reason);
+        }
+      }
+
+      if (controller.signal.aborted) {
+        throw new Error("Upload cancelled");
+      }
+
       let thumbDataUrl: string | null = null;
       try {
         thumbDataUrl = await generateVideoThumbnail(f);
@@ -1820,13 +1876,18 @@ function LessonForm({
         console.warn("Could not generate thumbnail", err);
       }
 
-      const ext = f.name.split(".").pop();
+      const ext = fileToUpload.name.split(".").pop() || "mp4";
       const path = `lesson_videos/${courseId}/${Date.now()}.${ext}`;
-      const { error } = await supabase.storage.from("community-uploads").upload(path, f);
-      if (error) throw error;
-      const { data } = supabase.storage.from("community-uploads").getPublicUrl(path);
-      updateField("videoUrl", data.publicUrl);
-      toast.success("Video uploaded successfully");
+      const publicUrl = await uploadVideoResumable({
+        bucket: "community-uploads",
+        objectPath: path,
+        file: fileToUpload,
+        onProgress: (snap) => setUploadProgress(snap),
+        signal: controller.signal,
+      });
+
+      updateField("videoUrl", publicUrl);
+      toast.success(`Video uploaded cleanly (${formatBytesCompact(fileToUpload.size)})`);
 
       if (thumbDataUrl) {
         const { data: courseData } = await supabase
@@ -1846,9 +1907,15 @@ function LessonForm({
         }
       }
     } catch (err: any) {
-      toast.error(err?.message ?? "Error uploading video");
+      if (err?.message === "Upload cancelled") {
+        toast.info("Video upload cancelled");
+      } else {
+        toast.error(err?.message ?? "Error uploading video");
+      }
     } finally {
       setUploadingVideo(false);
+      setUploadProgress(null);
+      uploadAbortRef.current = null;
     }
   }
 
@@ -1992,14 +2059,40 @@ function LessonForm({
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
-            <Label>Video URL (YouTube link or uploaded MP4)</Label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label>Video URL (YouTube link or local video up to 2 GB)</Label>
+              <div className="flex items-center gap-1 rounded-lg border bg-muted/40 p-0.5 text-[11px]">
+                {(
+                  [
+                    { id: "smart_hd", label: "Auto Compress 1080p" },
+                    { id: "compact_720p", label: "Compact 720p" },
+                    { id: "original", label: "Original (Chunked)" },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    disabled={uploadingVideo}
+                    onClick={() => setCompressionPreset(mode.id)}
+                    className={cn(
+                      "px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer",
+                      compressionPreset === mode.id
+                        ? "bg-primary text-primary-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap sm:flex-nowrap gap-2">
               <Input
                 value={draft.videoUrl}
                 onChange={(e) => updateField("videoUrl", e.target.value)}
                 placeholder="https://www.youtube.com/watch?v=…"
                 aria-invalid={!!videoError}
-                className="flex-1"
+                className="flex-1 min-w-[180px]"
               />
               <label
                 className={cn(
@@ -2012,10 +2105,10 @@ function LessonForm({
                 ) : (
                   <Upload className="h-3.5 w-3.5" />
                 )}
-                Upload MP4
+                Upload Video
                 <input
                   type="file"
-                  accept="video/mp4,video/webm"
+                  accept="video/*,.mp4,.mov,.webm,.m4v,.mkv"
                   className="hidden"
                   onChange={handleVideoUpload}
                   disabled={uploadingVideo}
@@ -2092,9 +2185,43 @@ function LessonForm({
                 )}
               </div>
             ) : uploadingVideo ? (
-              <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-                <Loader2 className="h-3 w-3 animate-spin" /> Uploading and generating thumbnail...
-              </p>
+              <div className="mt-2 rounded-xl border border-primary/25 bg-primary/5 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-foreground flex items-center gap-1.5">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                    {uploadProgress?.stage === "compressing"
+                      ? "Compressing Video Locally"
+                      : uploadProgress?.stage === "uploading"
+                      ? "Resumable 6 MB Chunked Upload"
+                      : "Preparing Upload"}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold text-primary">
+                      {uploadProgress?.percent ?? 0}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => uploadAbortRef.current?.abort()}
+                      className="text-[11px] font-semibold text-rose-500 hover:underline cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+                <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                  <div
+                    className="h-full bg-primary transition-all duration-300 rounded-full"
+                    style={{ width: `${uploadProgress?.percent ?? 5}%` }}
+                  />
+                </div>
+                {uploadProgress?.detail && (
+                  <p className="text-[11px] text-muted-foreground font-mono">
+                    {uploadProgress.detail}
+                  </p>
+                )}
+              </div>
+            ) : lastUploadSavings ? (
+              <p className="text-[11px] text-emerald-600 font-medium">{lastUploadSavings}</p>
             ) : null}
           </div>
 

@@ -127,11 +127,12 @@ export function useUpload(options: UseUploadOptions): UseUploadReturn {
       let lastTime = startTime;
 
       try {
-        // Get current user
+        // Get current user session (use user's access token for Supabase Storage RLS)
         const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (!user) throw new Error("Not authenticated");
+          data: { session },
+        } = await supabase.auth.getSession();
+        const user = session?.user;
+        if (!user || !session?.access_token) throw new Error("Not authenticated");
 
         // Build storage path
         const ext = item.file.name.split(".").pop() || "bin";
@@ -213,7 +214,8 @@ export function useUpload(options: UseUploadOptions): UseUploadReturn {
           xhr.addEventListener("timeout", () => reject(new Error("Upload timed out")));
 
           xhr.open("POST", `${supabaseUrl}/storage/v1/object/${bucket}/${filePath}`);
-          xhr.setRequestHeader("Authorization", `Bearer ${supabaseKey}`);
+          xhr.setRequestHeader("Authorization", `Bearer ${session.access_token}`);
+          if (supabaseKey) xhr.setRequestHeader("apikey", supabaseKey);
           xhr.setRequestHeader("x-upsert", upsert ? "true" : "false");
           xhr.timeout = 30 * 60 * 1000; // 30 min timeout
 

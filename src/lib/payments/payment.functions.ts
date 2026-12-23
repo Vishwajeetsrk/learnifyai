@@ -11,7 +11,7 @@ export const initiateCheckout = createServerFn({ method: "POST" })
     z
       .object({
         planId: z.string(),
-        provider: z.enum(["razorpay", "cashfree"]).default("razorpay"),
+        provider: z.literal("razorpay").default("razorpay"),
         couponCode: z.string().optional(),
         billingCycle: z.enum(["monthly", "yearly"]).default("monthly"),
       })
@@ -202,18 +202,19 @@ export const verifyClientPayment = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
     z
       .object({
-        provider: z.enum(["razorpay", "cashfree"]),
-        orderId: z.string(),
-        paymentId: z.string(),
-        signature: z.string(),
-        planId: z.string(),
+        provider: z.literal("razorpay"),
+        orderId: z.string().min(1),
+        paymentId: z.string().min(1),
+        signature: z.string().min(1),
+        planId: z.string().min(1),
         billingCycle: z.enum(["monthly", "yearly"]).default("monthly"),
-        amountInr: z.number(),
+        amountInr: z.number().optional(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const provider = getPaymentProvider(data.provider);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const provider = getPaymentProvider("razorpay");
 
     // 1. Strict Server-Side Signature Verification (Invariant 16)
     const isSubscription = data.orderId.startsWith("sub_");
@@ -235,15 +236,51 @@ export const verifyClientPayment = createServerFn({ method: "POST" })
       throw new Error("Payment signature verification failed. Untrusted response.");
     }
 
-    // 2. Atomic Activation
+    // 2. Authoritative Server-Side Amount Verification (never trust client amountInr)
+    const { data: dbPlan } = await (supabaseAdmin as any)
+      .from("pricing_plans")
+      .select("price_inr, yearly_price, name")
+      .eq("id", data.planId)
+      .maybeSingle();
+
+    const canonicalFallback =
+      Object.values(CANONICAL_PLANS).find(
+        (p) => p.id === data.planId || p.name.toLowerCase() === String(dbPlan?.name || "").toLowerCase(),
+      ) || CANONICAL_PLANS.pro;
+
+    let verifiedAmountInr =
+      data.billingCycle === "yearly"
+        ? Number(dbPlan?.yearly_price ?? canonicalFallback.yearly_price ?? Number(dbPlan?.price_inr ?? canonicalFallback.price_inr) * 10)
+        : Number(dbPlan?.price_inr ?? canonicalFallback.price_inr);
+
+    const keyId = process.env.RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID;
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    if (keyId && keySecret) {
+      const pmtRes = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(data.paymentId)}`, {
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`,
+        },
+      });
+      if (pmtRes.ok) {
+        const pmt = await pmtRes.json();
+        if (pmt.status && !["captured", "authorized"].includes(String(pmt.status).toLowerCase())) {
+          throw new Error(`Payment not completed (Razorpay status: ${pmt.status}).`);
+        }
+        if (typeof pmt.amount === "number" && pmt.amount > 0) {
+          verifiedAmountInr = Math.round(pmt.amount) / 100;
+        }
+      }
+    }
+
+    // 3. Atomic Activation using server-verified amount
     const activation = await executeAtomicPaymentActivation({
       userId: context.userId,
       planId: data.planId,
       billingCycle: data.billingCycle,
-      provider: data.provider,
+      provider: "razorpay",
       orderId: data.orderId,
       paymentId: data.paymentId,
-      amountInr: data.amountInr,
+      amountInr: verifiedAmountInr,
       rawStatus: "success",
       currency: "INR",
       idempotencyKey: `client_verify_${data.provider}_${data.paymentId}`,

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { executeAtomicPaymentActivation } from "@/lib/payments/gateway-factory";
 import {
@@ -17,7 +17,10 @@ function verifyRazorpaySignature(rawBody: string, signature: string | null): boo
 
   try {
     const expected = createHmac("sha256", webhookSecret).update(rawBody).digest("hex");
-    return timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(expected, "hex"));
+    const sigBuf = Buffer.from(signature.trim(), "hex");
+    const expBuf = Buffer.from(expected, "hex");
+    if (sigBuf.length === 0 || sigBuf.length !== expBuf.length) return false;
+    return timingSafeEqual(sigBuf, expBuf);
   } catch (err) {
     console.error("[Razorpay Webhook] Error comparing signatures:", err);
     return false;
@@ -65,7 +68,10 @@ export const Route = createFileRoute("/api/webhooks/razorpay")({
         const orderEntity = payload.order?.entity;
         const subscriptionEntity = payload.subscription?.entity;
 
-        const eventId = event.id || `rzp_${Date.now()}`;
+        const eventId =
+          event.id ||
+          request.headers.get("x-razorpay-event-id") ||
+          createHash("sha256").update(rawBody).digest("hex").slice(0, 24);
         const idempotencyKey = `wh_rzp_${eventType}_${eventId}`;
 
         console.log(`[Razorpay Webhook] Received ${eventType} [${eventId}]`);

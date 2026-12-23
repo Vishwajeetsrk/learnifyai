@@ -35,7 +35,13 @@ import {
   X,
   AlertCircle,
   Clock,
+  Smartphone,
+  Monitor,
+  Clapperboard,
+  Laugh,
 } from "lucide-react";
+import { Player } from "@remotion/player";
+import { CourseLessonExplainer } from "@/remotion/CourseLessonExplainer";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -60,6 +66,7 @@ export interface StoryboardChapter {
   durationSec: number;
   subtitle: string;
   spokenWords: string;
+  funFact?: string;
   zoomTarget?: "all" | "q1" | "q2" | "q3" | "q4";
   codeSnippet?: string;
 }
@@ -93,6 +100,11 @@ export interface ExplainerTopicData {
   totalDurationSec: number;
   views: number;
   timeAgo: string;
+  comedyHook?: {
+    emoji: string;
+    analogy: string;
+    punchline: string;
+  };
   chapters: StoryboardChapter[];
   quadrants?: {
     q1: { title: string; subtitle: string; labelN?: string; labelS?: string; desc?: string };
@@ -115,6 +127,8 @@ interface ExplainerVideoPlayerProps {
   onSwitchToWatchAndCode?: () => void;
   isSplitMode?: boolean;
   practiceChallenges?: PracticeChallenge[];
+  aspectMode?: "landscape" | "reels";
+  persona?: string;
 }
 
 export function ExplainerVideoPlayer({
@@ -123,7 +137,18 @@ export function ExplainerVideoPlayer({
   onSwitchToWatchAndCode,
   isSplitMode = false,
   practiceChallenges,
+  aspectMode: propAspectMode,
+  persona = "tom",
 }: ExplainerVideoPlayerProps) {
+  const [stageAspect, setStageAspect] = useState<"landscape" | "reels">(propAspectMode || "landscape");
+  const [useRemotionPreview, setUseRemotionPreview] = useState(false);
+
+  useEffect(() => {
+    if (propAspectMode) {
+      setStageAspect(propAspectMode);
+    }
+  }, [propAspectMode]);
+
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [activeChapterIndex, setActiveChapterIndex] = useState(0);
@@ -253,17 +278,30 @@ export function ExplainerVideoPlayer({
     }
   }, [isMuted, isPlaying]);
 
-  // Speech Narration with active word highlighting & multi-language locale
+  // Speech Narration with persona tuning + multi-language locale
   const speakChapter = useCallback(
     (chapter: StoryboardChapter) => {
       if (typeof window === "undefined" || !("speechSynthesis" in window) || isMuted) {
         return;
       }
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(chapter.spokenWords);
-      utterance.rate = playbackSpeed;
-      utterance.pitch = 1.0;
-      utterance.volume = 0.9;
+      const textToSpeak = chapter.funFact
+        ? `${chapter.spokenWords} Quick tip: ${chapter.funFact}`
+        : chapter.spokenWords;
+      const utterance = new SpeechSynthesisUtterance(textToSpeak);
+      const personaTune: Record<string, { pitch: number; rateMul: number }> = {
+        lol: { pitch: 1.12, rateMul: 1.08 },
+        tom: { pitch: 1.03, rateMul: 1.04 },
+        professor: { pitch: 0.9, rateMul: 0.95 },
+        explain: { pitch: 1.02, rateMul: 0.92 },
+        tldr: { pitch: 1.05, rateMul: 1.2 },
+        per: { pitch: 0.98, rateMul: 1.0 },
+        standard: { pitch: 1.0, rateMul: 1.0 },
+      };
+      const tune = personaTune[persona] || { pitch: 1.0, rateMul: 1.0 };
+      utterance.rate = Math.min(2, Math.max(0.6, playbackSpeed * tune.rateMul));
+      utterance.pitch = tune.pitch;
+      utterance.volume = 0.95;
 
       const localeMap: Record<string, string> = {
         en: "en-US",
@@ -284,7 +322,7 @@ export function ExplainerVideoPlayer({
 
       window.speechSynthesis.speak(utterance);
     },
-    [isMuted, playbackSpeed, selectedLanguage]
+    [isMuted, playbackSpeed, selectedLanguage, persona]
   );
 
   // ─── Automated Realtime Player Screenshot Capture for Admin Bug Reporting ───
@@ -392,16 +430,19 @@ export function ExplainerVideoPlayer({
     toast.success("Report & live screenshot sent to Learnify Admin safety team!");
   };
 
-  // ─── Export Full Explainer Video as MP4 (Across All Chapters) ─────────────
+  // ─── Export Full Explainer Video as MP4 (16:9 Landscape OR 9:16 Vertical Reels) ───
   const handleDownloadMp4 = useCallback(async () => {
     setIsExportingVideo(true);
     setExportProgress(5);
-    toast.info("Rendering full multi-chapter 1080p MP4 lesson video...");
+    const isReels = stageAspect === "reels";
+    const W = isReels ? 1080 : 1920;
+    const H = isReels ? 1920 : 1080;
+    toast.info(`Rendering full multi-chapter ${isReels ? "9:16 Vertical Reel (1080x1920)" : "1080p Widescreen (1920x1080)"}...`);
 
     try {
       const canvas = document.createElement("canvas");
-      canvas.width = 1920;
-      canvas.height = 1080;
+      canvas.width = W;
+      canvas.height = H;
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("Canvas context unavailable");
 
@@ -425,21 +466,21 @@ export function ExplainerVideoPlayer({
         const a = document.createElement("a");
         a.href = url;
         const cleanTitle = topic.title.toLowerCase().replace(/[^a-z0-9]/g, "-");
-        a.download = `learnify-${cleanTitle}-${selectedLanguage}-full-lesson.mp4`;
+        a.download = `learnify-${cleanTitle}-${isReels ? "reel-9x16" : "lesson-16x9"}-${selectedLanguage}.mp4`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
         setIsExportingVideo(false);
         setExportProgress(100);
-        toast.success("Full lesson MP4 downloaded successfully!");
+        toast.success(`${isReels ? "9:16 Reel" : "1080p Lesson"} MP4 downloaded!`);
       };
 
       mediaRecorder.start();
 
       let currentChapIdx = 0;
       let frameInChap = 0;
-      const framesPerChapter = 60; // 2 seconds per chapter
+      const framesPerChapter = 60;
       const totalFrames = topic.chapters.length * framesPerChapter;
       let totalRenderedFrames = 0;
 
@@ -455,91 +496,109 @@ export function ExplainerVideoPlayer({
         const renderChap = topic.chapters[currentChapIdx] || activeChapter;
         setExportProgress(Math.min(95, Math.round((totalRenderedFrames / totalFrames) * 90) + 5));
 
-        // Background
-        const grad = ctx.createLinearGradient(0, 0, 1920, 1080);
+        const grad = ctx.createLinearGradient(0, 0, W, H);
         grad.addColorStop(0, "#0b0f19");
         grad.addColorStop(0.5, "#0e1424");
         grad.addColorStop(1, "#080c14");
         ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, 1920, 1080);
+        ctx.fillRect(0, 0, W, H);
 
         // Header
         ctx.fillStyle = "#38bdf8";
-        ctx.font = "bold 32px 'Space Grotesk', sans-serif";
-        ctx.fillText(`LEARNIFY AI · ${topic.category.toUpperCase()}`, 100, 100);
+        ctx.font = `bold ${isReels ? 28 : 32}px 'Space Grotesk', sans-serif`;
+        ctx.fillText(`LEARNIFY AI · ${topic.category.toUpperCase()}`, isReels ? 70 : 100, isReels ? 110 : 100);
 
         // Title
         ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 64px 'Space Grotesk', sans-serif";
-        ctx.fillText(`${topic.emoji} ${topic.title}`, 100, 190);
+        ctx.font = `bold ${isReels ? 48 : 64}px 'Space Grotesk', sans-serif`;
+        ctx.fillText(`${topic.emoji} ${topic.title}`.slice(0, isReels ? 28 : 48), isReels ? 70 : 100, isReels ? 190 : 190);
 
         ctx.fillStyle = "#94a3b8";
-        ctx.font = "26px 'DM Sans', sans-serif";
+        ctx.font = `${isReels ? 22 : 26}px 'DM Sans', sans-serif`;
         ctx.fillText(
-          `Created by: ${topic.author.name} · Language: ${selectedLanguage.toUpperCase()} · Scene ${currentChapIdx + 1}/${topic.chapters.length}: ${renderChap.title}`,
-          100,
-          250
+          `${topic.author.name} · ${renderChap.title}`.slice(0, isReels ? 44 : 78),
+          isReels ? 70 : 100,
+          isReels ? 245 : 250
         );
 
         // Center Card Graphic
+        const cardX = isReels ? 70 : 320;
+        const cardY = isReels ? 320 : 310;
+        const cardW = isReels ? W - 140 : 1280;
+        const cardH = isReels ? 980 : 580;
+
         ctx.fillStyle = "#faf9f5";
         ctx.strokeStyle = "#cbd5e1";
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.roundRect(320, 310, 1280, 580, 32);
+        ctx.roundRect(cardX, cardY, cardW, cardH, 32);
         ctx.fill();
         ctx.stroke();
 
+        const cx = W / 2;
         ctx.fillStyle = "#0f172a";
-        ctx.font = "bold 40px 'Space Grotesk', sans-serif";
+        ctx.font = `bold ${isReels ? 38 : 40}px 'Space Grotesk', sans-serif`;
         ctx.textAlign = "center";
-        ctx.fillText(renderChap.title, 960, 390);
+        ctx.fillText(renderChap.title, cx, cardY + 95);
 
         ctx.fillStyle = "#475569";
-        ctx.font = "26px 'DM Sans', sans-serif";
-        ctx.fillText(renderChap.subtitle, 960, 450);
+        ctx.font = `${isReels ? 26 : 26}px 'DM Sans', sans-serif`;
+        ctx.fillText(renderChap.subtitle.slice(0, isReels ? 46 : 75), cx, cardY + 155);
 
         // Vector illustration indicator with pulse animation
-        const pulse = Math.sin(frameInChap * 0.1) * 6;
+        const pulse = Math.sin(frameInChap * 0.12) * 8;
         ctx.fillStyle = "#38bdf8";
         ctx.beginPath();
-        ctx.arc(960, 580, 70 + pulse, 0, Math.PI * 2);
+        ctx.arc(cx, cardY + cardH * 0.5, (isReels ? 85 : 70) + pulse, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 44px sans-serif";
-        ctx.fillText(topic.emoji, 960, 595);
+        ctx.font = `bold ${isReels ? 56 : 44}px sans-serif`;
+        ctx.fillText(topic.emoji, cx, cardY + cardH * 0.5 + 18);
+
+        if (topic.comedyHook?.analogy || renderChap.funFact) {
+          const funLine = (renderChap.funFact || topic.comedyHook?.punchline || "").slice(0, isReels ? 54 : 80);
+          ctx.fillStyle = "#1e293b";
+          ctx.font = `bold ${isReels ? 22 : 20}px 'DM Sans', sans-serif`;
+          ctx.fillText(`Analogy: ${funLine}`, cx, cardY + cardH - 130);
+        }
 
         // Lesson Timeline Indicator
+        const barW = isReels ? cardW - 140 : 800;
+        const barX = cx - barW / 2;
+        const barY = cardY + cardH - 85;
         ctx.fillStyle = "#e2e8f0";
         ctx.beginPath();
-        ctx.roundRect(560, 680, 800, 12, 6);
+        ctx.roundRect(barX, barY, barW, 12, 6);
         ctx.fill();
         ctx.fillStyle = "#38bdf8";
         ctx.beginPath();
-        ctx.roundRect(560, 680, (800 * totalRenderedFrames) / totalFrames, 12, 6);
+        ctx.roundRect(barX, barY, (barW * totalRenderedFrames) / totalFrames, 12, 6);
         ctx.fill();
 
         ctx.fillStyle = "#64748b";
         ctx.font = "bold 20px 'Fira Code', monospace";
         ctx.fillText(
-          `Scene ${currentChapIdx + 1} of ${topic.chapters.length} · Timestamp ${renderChap.timestamp}`,
-          960,
-          730
+          `Scene ${currentChapIdx + 1}/${topic.chapters.length} · ${renderChap.timestamp}`,
+          cx,
+          barY + 45
         );
 
         // Subtitle Bar
+        const subX = isReels ? 60 : 220;
+        const subW = W - subX * 2;
+        const subY = isReels ? H - 360 : 935;
         ctx.fillStyle = captionStyle === "cyberpunk" ? "#022c22" : "rgba(2, 6, 23, 0.95)";
         ctx.strokeStyle =
           captionStyle === "cyberpunk" ? "#22c55e" : captionStyle === "karaoke" ? "#facc15" : "#38bdf8";
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.roundRect(220, 935, 1480, 105, 20);
+        ctx.roundRect(subX, subY, subW, isReels ? 160 : 105, 22);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = captionStyle === "karaoke" ? "#facc15" : captionStyle === "cyberpunk" ? "#4ade80" : "#ffffff";
-        ctx.font = captionStyle === "cyberpunk" ? "bold 24px 'Fira Code', monospace" : "bold 26px 'DM Sans', sans-serif";
-        ctx.fillText(`LEARNIFY AI [${renderChap.timestamp}]: ${renderChap.spokenWords}`, 960, 995);
+        ctx.font = captionStyle === "cyberpunk" ? `bold ${isReels ? 26 : 24}px 'Fira Code', monospace` : `bold ${isReels ? 28 : 26}px 'DM Sans', sans-serif`;
+        ctx.fillText(renderChap.spokenWords.slice(0, isReels ? 58 : 95), cx, subY + (isReels ? 88 : 60));
         ctx.textAlign = "left";
 
         if (totalRenderedFrames >= totalFrames) {
@@ -551,7 +610,7 @@ export function ExplainerVideoPlayer({
       setIsExportingVideo(false);
       toast.error(`Export failed: ${err.message || String(err)}`);
     }
-  }, [topic, selectedLanguage, activeChapter, captionStyle]);
+  }, [topic, selectedLanguage, activeChapter, captionStyle, stageAspect]);
 
   // Play / Pause Cycle
   const handleTogglePlay = () => {
@@ -676,8 +735,15 @@ export function ExplainerVideoPlayer({
         isFullscreen ? "p-4 h-screen" : "w-full"
       )}
     >
-      {/* ─── Video Display Stage ─── */}
-      <div className="relative aspect-video w-full bg-gradient-to-b from-[#0a101d] via-[#09111f] to-[#040810] flex flex-col justify-between p-4 sm:p-6 overflow-hidden select-none">
+      {/* ─── Video Display Stage (Supports 16:9 Widescreen AND 9:16 Vertical Reels/Shorts) ─── */}
+      <div
+        className={cn(
+          "relative w-full bg-gradient-to-b from-[#0a101d] via-[#09111f] to-[#040810] flex flex-col justify-between p-3 sm:p-6 overflow-hidden select-none mx-auto transition-all duration-300",
+          stageAspect === "reels"
+            ? "max-w-[360px] aspect-[9/16] my-3 rounded-3xl border-2 border-sky-500/30 shadow-[0_0_40px_rgba(29,78,216,0.25)]"
+            : "aspect-[4/5] sm:aspect-video"
+        )}
+      >
         {/* Organic Abstract Layer Wave Background */}
         <div className="absolute inset-0 pointer-events-none opacity-20">
           <svg className="w-full h-full" viewBox="0 0 1000 600" preserveAspectRatio="none">
@@ -706,14 +772,58 @@ export function ExplainerVideoPlayer({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Top-Right "GO DEEPER" button from the reference video */}
+          <div className="flex items-center gap-1.5 flex-wrap justify-end">
+            {/* Reels / Landscape Switcher */}
+            <button
+              type="button"
+              onClick={() => {
+                const next = stageAspect === "reels" ? "landscape" : "reels";
+                setStageAspect(next);
+                setUseRemotionPreview(false);
+                toast.success(
+                  next === "reels"
+                    ? "Switched to 9:16 Reels / YouTube Shorts format!"
+                    : "Switched to 16:9 Widescreen format"
+                );
+              }}
+              className={cn(
+                "h-7 px-2 rounded-lg text-[11px] font-bold flex items-center gap-1 border transition cursor-pointer",
+                stageAspect === "reels"
+                  ? "bg-pink-500/20 text-pink-300 border-pink-400/40"
+                  : "bg-slate-900/70 text-slate-300 border-slate-700 hover:text-white"
+              )}
+              title="Toggle 9:16 Vertical Reels / 16:9 Widescreen"
+            >
+              {stageAspect === "reels" ? <Smartphone className="h-3 w-3" /> : <Monitor className="h-3 w-3" />}
+              <span>{stageAspect === "reels" ? "Reels 9:16" : "16:9"}</span>
+            </button>
+
+            {/* Remotion Motion Preview Toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                setUseRemotionPreview((v) => !v);
+                setIsPlaying(false);
+              }}
+              className={cn(
+                "h-7 px-2 rounded-lg text-[11px] font-bold flex items-center gap-1 border transition cursor-pointer",
+                useRemotionPreview
+                  ? "bg-purple-500/25 text-purple-200 border-purple-400/50"
+                  : "bg-slate-900/70 text-slate-300 border-slate-700 hover:text-white"
+              )}
+              title="Preview using @remotion/player motion composition"
+            >
+              <Clapperboard className="h-3 w-3" />
+              <span className="hidden sm:inline">Remotion</span>
+            </button>
+
+            {/* Top-Right "GO DEEPER" button */}
             <Button
               size="sm"
               onClick={onGoDeeper || onSwitchToWatchAndCode}
-              className="h-8 bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/30 font-bold text-xs gap-1.5 shadow-lg backdrop-blur-sm transition-all hover:scale-105 cursor-pointer"
+              className="h-7 px-2.5 bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/30 font-bold text-[11px] gap-1 shadow-lg backdrop-blur-sm transition-all hover:scale-105 cursor-pointer"
             >
-              <Compass className="h-3.5 w-3.5 text-sky-400" />
+              <Compass className="h-3 w-3 text-sky-400" />
               <span>GO DEEPER</span>
             </Button>
 
@@ -722,9 +832,9 @@ export function ExplainerVideoPlayer({
                 size="sm"
                 variant="outline"
                 onClick={onSwitchToWatchAndCode}
-                className="h-8 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-semibold text-xs gap-1.5 backdrop-blur-sm cursor-pointer hidden sm:flex"
+                className="h-7 px-2.5 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-semibold text-[11px] gap-1 backdrop-blur-sm cursor-pointer hidden sm:flex"
               >
-                <Code2 className="h-3.5 w-3.5 text-indigo-400" />
+                <Code2 className="h-3 w-3 text-indigo-400" />
                 <span>{isSplitMode ? "Watch Mode" : "Watch & Code"}</span>
               </Button>
             )}
@@ -869,7 +979,43 @@ export function ExplainerVideoPlayer({
         </AnimatePresence>
 
         {/* ─── Center Visual Presentation Stage ─── */}
-        <div className="relative z-10 my-auto flex items-center justify-center w-full px-2">
+        <div className="relative z-10 my-auto flex flex-col items-center justify-center w-full px-1 sm:px-2 gap-2">
+          {/* Optional Remotion Live Composition Preview */}
+          {useRemotionPreview ? (
+            <div className="w-full max-w-2xl rounded-2xl overflow-hidden border border-purple-400/30 bg-black shadow-2xl">
+              <Player
+                component={CourseLessonExplainer}
+                inputProps={{
+                  courseTitle: topic.category,
+                  lessonTitle: topic.title,
+                  category: topic.category,
+                  level: "Interactive AI Explainer",
+                  durationMinutes: Math.max(1, Math.round(topic.totalDurationSec / 60)),
+                  audioFileName: "",
+                  instructorName: topic.author.name,
+                }}
+                durationInFrames={360}
+                fps={30}
+                compositionWidth={stageAspect === "reels" ? 720 : 1280}
+                compositionHeight={stageAspect === "reels" ? 1280 : 720}
+                controls
+                loop
+                style={{ width: "100%", aspectRatio: stageAspect === "reels" ? "9 / 16" : "16 / 9", maxHeight: stageAspect === "reels" ? "440px" : undefined }}
+              />
+            </div>
+          ) : (
+            <>
+              {(topic.comedyHook || activeChapter.funFact) && (
+                <div className="w-full max-w-2xl rounded-xl bg-amber-500/15 border border-amber-400/30 px-3 py-1.5 flex items-center gap-2 text-[11px] text-amber-100 backdrop-blur-sm">
+                  <Laugh className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                  <span className="line-clamp-2">
+                    <strong className="text-amber-300 mr-1">
+                      {topic.comedyHook?.emoji || "😂"} {topic.comedyHook?.analogy || "Real-World Example"}:
+                    </strong>
+                    {activeChapter.funFact || topic.comedyHook?.punchline}
+                  </span>
+                </div>
+              )}
           {/* SCENE TYPE A: 4-Quadrant Pinned Infographic Card (Exact match to Magnetism in recording) */}
           {topic.quadrants && (
             <motion.div
@@ -1203,6 +1349,8 @@ export function ExplainerVideoPlayer({
               </div>
             </motion.div>
           )}
+            </>
+          )}
         </div>
 
         {/* ─── Bottom Subtitle Pill (Dynamic Styles: Glass, Karaoke, Cinema, Cyberpunk) ─── */}
@@ -1336,9 +1484,9 @@ export function ExplainerVideoPlayer({
             </AnimatePresence>
           </div>
 
-          {/* Lower Control Bar */}
-          <div className="flex items-center justify-between text-xs text-slate-300 pt-0.5">
-            <div className="flex items-center gap-2 sm:gap-3">
+          {/* Lower Control Bar (wraps cleanly on mobile 320px-480px) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 pt-0.5">
+            <div className="flex items-center gap-1.5 sm:gap-3 flex-wrap">
               {/* Play / Pause */}
               <button
                 type="button"
@@ -1423,8 +1571,8 @@ export function ExplainerVideoPlayer({
                 </select>
               </div>
 
-              {/* Caption Visual Style Switcher */}
-              <div className="hidden md:flex items-center gap-1 bg-slate-900 border border-slate-700/80 rounded-md px-1.5 py-0.5">
+              {/* Caption Visual Style Switcher (visible on mobile + desktop) */}
+              <div className="flex items-center gap-1 bg-slate-900 border border-slate-700/80 rounded-md px-1.5 py-0.5">
                 <Palette className="h-3 w-3 text-amber-400 shrink-0" />
                 <select
                   value={captionStyle}
@@ -1435,10 +1583,10 @@ export function ExplainerVideoPlayer({
                   className="bg-transparent text-[10px] font-mono font-bold text-slate-300 focus:outline-none cursor-pointer"
                   title="Caption Visual Style"
                 >
-                  <option value="glass" className="bg-slate-900 text-slate-100">Glass Pill</option>
-                  <option value="karaoke" className="bg-slate-900 text-slate-100">🔥 Viral Karaoke</option>
-                  <option value="cinema" className="bg-slate-900 text-slate-100">Cinema Bar</option>
-                  <option value="cyberpunk" className="bg-slate-900 text-slate-100">Cyber Terminal</option>
+                  <option value="glass" className="bg-slate-900 text-slate-100">Glass</option>
+                  <option value="karaoke" className="bg-slate-900 text-slate-100">🔥 Karaoke</option>
+                  <option value="cinema" className="bg-slate-900 text-slate-100">Cinema</option>
+                  <option value="cyberpunk" className="bg-slate-900 text-slate-100">Cyber</option>
                 </select>
               </div>
 

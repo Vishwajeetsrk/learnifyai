@@ -246,21 +246,31 @@ export function AppShell({ children }: { children: ReactNode }) {
     initAutomaticLocale();
   }, []);
 
-  const UserFooter = () => (
-    <div className="border-t p-3 flex items-center gap-2">
-      <UserAvatarMenu showName />
-      <div className="ml-auto flex items-center gap-1">
-        <HarkNotificationBell />
-        <ThemeToggle />
-      </div>
+  const HeaderUserControls = ({ compact = false }: { compact?: boolean }) => (
+    <div className="flex items-center gap-2 shrink-0">
+      <UserAvatarMenu showName={!compact} size={compact ? "sm" : "md"} />
+      {(cartCount.data ?? 0) > 0 && (
+        <Link
+          to="/cart"
+          className="relative p-2 rounded-full hover:bg-accent transition-colors"
+          aria-label="Shopping Cart"
+        >
+          <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+          <span className="absolute -top-0.5 -right-0.5 text-[9px] bg-primary text-primary-foreground rounded-full min-w-[16px] h-4 flex items-center justify-center font-semibold">
+            {cartCount.data}
+          </span>
+        </Link>
+      )}
+      <HarkNotificationBell />
+      <ThemeToggle />
     </div>
   );
 
   return (
     <div className="min-h-[100dvh] bg-background flex">
       {/* Desktop sidebar */}
-      <aside className="hidden md:flex w-60 shrink-0 flex-col border-r bg-card/40 backdrop-blur">
-        <Link to="/" className="flex items-center px-5 h-16 border-b" aria-label="Learnify AI">
+      <aside className="hidden md:flex w-60 shrink-0 flex-col border-r bg-card/40 backdrop-blur sticky top-0 h-[100dvh]">
+        <Link to="/" className="flex items-center px-5 h-16 border-b shrink-0" aria-label="Learnify AI">
           <Logo height="h-10" />
         </Link>
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
@@ -268,29 +278,31 @@ export function AppShell({ children }: { children: ReactNode }) {
           <NavSection title="Creator" items={creatorNav} />
           <NavSection title="Admin" items={adminNav} />
         </nav>
-        <UserFooter />
       </aside>
 
       {/* Mobile drawer */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-72 p-0 max-h-dvh" aria-describedby={undefined}>
+        <SheetContent side="left" className="w-72 p-0 max-h-dvh flex flex-col" aria-describedby={undefined}>
           <SheetTitle className="sr-only">Navigation</SheetTitle>
-          <div className="flex items-center justify-between px-5 h-16 border-b">
+          <div className="flex items-center justify-between px-5 h-16 border-b shrink-0">
             <Link to="/" aria-label="Learnify AI" onClick={() => setMobileOpen(false)}>
               <Logo height="h-8" />
             </Link>
           </div>
-          <nav className="flex-1 p-3 space-y-1 overflow-y-auto max-h-[calc(100dvh-8rem)]">
+          <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
             <NavSection items={mainNav} onClick={() => setMobileOpen(false)} />
             <NavSection title="Creator" items={creatorNav} onClick={() => setMobileOpen(false)} />
             <NavSection title="Admin" items={adminNav} onClick={() => setMobileOpen(false)} />
           </nav>
-          <UserFooter />
+          <div className="border-t p-3 flex items-center justify-between gap-2 shrink-0">
+            <UserAvatarMenu showName />
+            <ThemeToggle />
+          </div>
         </SheetContent>
       </Sheet>
 
       {/* Mobile top bar */}
-      <div className="md:hidden fixed top-0 left-0 right-0 z-40 h-13 bg-card/90 backdrop-blur-lg border-b flex items-center px-3 gap-2.5">
+      <div className="md:hidden fixed top-0 left-0 right-0 z-40 h-14 bg-card/90 backdrop-blur-lg border-b flex items-center px-3 gap-2">
         <Button variant="ghost" size="icon" className="h-9 w-9 -ml-1 text-foreground" onClick={() => setMobileOpen(true)} aria-label="Open menu">
           <Menu className="h-5 w-5" />
         </Button>
@@ -298,22 +310,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Logo height="h-7" />
         </Link>
         <div className="flex-1" />
-        <HarkNotificationBell />
-        {(cartCount.data ?? 0 > 0) ? (
-          <Link to="/cart" className="relative p-1" aria-label="Shopping Cart">
-            <ShoppingCart className="h-5 w-5 text-muted-foreground" />
-            <span className="absolute -top-0.5 -right-0.5 text-[9px] bg-primary text-primary-foreground rounded-full min-w-[16px] h-4 flex items-center justify-center font-semibold">
-              {cartCount.data}
-            </span>
-          </Link>
-        ) : null}
-        <div className="shrink-0 ml-1">
-          <UserAvatarMenu size="sm" />
-        </div>
+        <HeaderUserControls compact />
       </div>
 
-      {/* Main content */}
-      <main className="flex-1 min-w-0 pt-13 pb-20 md:pt-0 md:pb-0">{children}</main>
+      {/* Right workspace column: Desktop Top-Right User/Notification/Theme Header + Main */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="hidden md:flex sticky top-0 z-30 h-16 items-center justify-end border-b bg-card/75 backdrop-blur-lg px-6 shrink-0">
+          <HeaderUserControls />
+        </header>
+
+        <main className="flex-1 min-w-0 pt-14 pb-20 md:pt-0 md:pb-0">{children}</main>
+      </div>
 
       {/* Mobile bottom nav */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-xl border-t border-border/80 safe-area-bottom shadow-lg">

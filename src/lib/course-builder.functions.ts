@@ -647,3 +647,130 @@ Return ONLY valid JSON matching this exact schema:
       return { explainer: null };
     }
   });
+
+const UnpackExplainerInput = z.object({
+  query: z.string().min(2).max(1500),
+  persona: z.string().max(40).default("tom"),
+  humorStyle: z.enum(["comedy", "visual", "deep"]).default("comedy"),
+  language: z.string().max(20).default("en"),
+  attachedFiles: z.array(z.string()).max(10).optional().default([]),
+});
+
+export const generateUnpackExplainer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => UnpackExplainerInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { reserveAiCredits, settleAiCredits, releaseAiCredits } = await import("@/lib/ai-credits.server");
+    const requestId = `unpack_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const CREDIT_COST = 15;
+
+    const reservation = await reserveAiCredits({
+      userId: context.userId,
+      amount: CREDIT_COST,
+      requestId,
+      feature: "unpack_explainer",
+    });
+    if (!reservation.ok) {
+      return { aiGenerated: false as const, explainer: null, error: reservation.error };
+    }
+
+    const styleDirective =
+      data.humorStyle === "comedy"
+        ? "Use witty, punchy humor, funny relatable everyday Indian/global analogies (like chai tapri queues, Zomato delivery riders, college exams), zero boring textbook fluff — while staying 100% technically accurate."
+        : data.humorStyle === "visual"
+        ? "Use vivid visual spatial metaphors, clear step-by-step mental models, and infographic comparisons."
+        : "Provide deep first-principles engineering intuition with concrete memory/runtime mechanics and one crisp real-world analogy.";
+
+    const filesNote =
+      data.attachedFiles.length > 0
+        ? `User attached context files: ${data.attachedFiles.join(", ")}.`
+        : "";
+
+    const sysPrompt = `You are Learnify AI's Motion Video Director ("Unpack anything" Watch & Code engine).
+Persona voice: ${data.persona.toUpperCase()}. Style: ${styleDirective}
+Target language code: ${data.language}. ${filesNote}
+Return ONLY valid JSON matching this schema:
+{
+  "title": "Short punchy lesson title (max 50 chars)",
+  "emoji": "single relevant emoji",
+  "category": "Category tag (e.g. Web Dev, AI Systems, Algorithms, Science)",
+  "tagline": "1 intriguing summary sentence",
+  "comedyHook": {
+    "emoji": "😂",
+    "analogy": "Relatable real-world analogy title (max 60 chars)",
+    "punchline": "Funny yet crystal-clear 1-sentence explanation connecting the real world to this concept"
+  },
+  "lang": "html" | "javascript" | "python",
+  "code": "Runnable starter code (15-35 lines, clean, well-commented, interactive HTML+CSS+JS if web, or JS/Python)",
+  "quadrants": {
+    "q1": { "title": "1. The Problem", "subtitle": "Why it matters in real life" },
+    "q2": { "title": "2. Core Mechanic", "subtitle": "How it works under the hood" },
+    "q3": { "title": "3. Real Example", "subtitle": "Everyday analogy + syntax" },
+    "q4": { "title": "4. Pro Secret", "subtitle": "Gotcha or mastery rule" }
+  },
+  "chapters": [
+    {
+      "id": "ch1",
+      "title": "Scene Title",
+      "subtitle": "Short punchy caption line (max 70 chars)",
+      "spokenWords": "2 energetic sentences narrated aloud in persona voice with humor and clarity.",
+      "funFact": "Optional short witty aside or real-world comparison",
+      "zoomTarget": "all" | "q1" | "q2" | "q3" | "q4"
+    }
+  ],
+  "practiceChallenge": {
+    "title": "Quick Interactive Checkpoint",
+    "prompt": "Actionable mini coding/mental challenge for the learner",
+    "hints": ["Hint 1", "Hint 2"],
+    "solutionCode": "// Clean working solution",
+    "explanation": "Why this solution works"
+  }
+}
+Generate exactly 5 chapters with zoomTarget cycling through "all", "q1", "q2", "q3", "q4".`;
+
+    try {
+      const res = await callUserAiChat(
+        {
+          messages: [
+            { role: "system", content: sysPrompt },
+            { role: "user", content: `Unpack this topic/question: ${data.query}` },
+          ],
+          response_format: { type: "json_object" },
+        },
+        "pro",
+      );
+
+      if (!res.ok) {
+        await releaseAiCredits({
+          userId: context.userId,
+          requestId,
+          amount: CREDIT_COST,
+          feature: "unpack_explainer",
+          reason: `ai_status_${res.status}`,
+        });
+        return { aiGenerated: false as const, explainer: null };
+      }
+
+      const payload = await res.json();
+      const raw = payload.choices?.[0]?.message?.content ?? "{}";
+      const parsed = JSON.parse(raw);
+
+      await settleAiCredits({
+        userId: context.userId,
+        requestId,
+        reservedAmount: CREDIT_COST,
+        feature: "unpack_explainer",
+      });
+
+      return { aiGenerated: true as const, explainer: parsed };
+    } catch (err: any) {
+      await releaseAiCredits({
+        userId: context.userId,
+        requestId,
+        amount: CREDIT_COST,
+        feature: "unpack_explainer",
+        reason: err?.message || "unpack_parse_failed",
+      });
+      return { aiGenerated: false as const, explainer: null };
+    }
+  });

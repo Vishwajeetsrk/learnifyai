@@ -2,7 +2,7 @@
 
 <img src="src/assets/learnify-logo.png" alt="Learnify AI Logo" width="180" style="margin-bottom: 12px; filter: drop-shadow(0 4px 12px rgba(99, 102, 241, 0.25));" />
 
-# Learnify AI 6.10.0
+# Learnify AI 6.11.0
 
 **The AI-Native Learning & Career Operating System**
 
@@ -10,12 +10,12 @@
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
-[![Cashfree](https://img.shields.io/badge/Cashfree-Payments-00D285?style=for-the-badge&logo=cashfree&logoColor=white)](https://www.cashfree.com/)
+[![Razorpay](https://img.shields.io/badge/Razorpay-Payments-072654?style=for-the-badge&logo=razorpay&logoColor=white)](https://razorpay.com/)
 [![Vercel](https://img.shields.io/badge/Deployed_on-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com/)
 [![GitHub](https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Vishwajeetsrk/learnifyai)
 [![License](https://img.shields.io/badge/License-MIT-6366f1?style=for-the-badge)](LICENSE)
 
-[🚀 Live Official Site (learnifyai.in)](https://www.learnifyai.in/) · [🌐 Vercel Backup Site](https://learnifyaitool.vercel.app/) · [🐛 Report Issue](https://github.com/Vishwajeet/learnifyai/issues)
+[🚀 Live Official Site (learnifyai.in)](https://www.learnifyai.in/) · [🌐 Vercel Backup Site](https://learnifyaitool.vercel.app/) · [🐛 Report Issue](https://github.com/Vishwajeetsrk/learnifyai/issues)
 </div>
 
 ---
@@ -23,6 +23,34 @@
 ## 🎯 What is Learnify AI?
 
 Learnify AI is a **full-stack, AI-powered learning and career growth platform** that integrates intelligent tutoring, 11-in-1 career studio tools, autonomous AI agents, gamification, and creator economy tools into one seamless experience.
+
+### 🌟 What's New in Learnify AI 6.11.0
+* 🧭 **Top-Right Dashboard User Cluster (`AppShell.tsx`)**: Moved the Member profile menu, Hark notification bell, cart badge, and theme switcher cleanly to the top-right dashboard header bar (responsive across both desktop sticky top bar and mobile bar).
+* 🎥 **Creator Studio 2 GB Resumable Video Pipeline (`src/lib/video-upload-pipeline.ts`)**: Upgraded `studio.view.tsx` and `use-upload.ts` to accept local video files up to **2 GB** (solving the previous 200 MB limit that blocked 1.45 GB uploads), featuring automatic browser-side HD compression (`Auto Compress 1080p` / `Compact 720p` / `Original Chunked`), Supabase **TUS 6 MB Resumable Chunked Upload** with retries, live MB/s speed + ETA, cancel control, and Supabase Storage `2 GB` bucket migration (`20280107000000_storage_large_video_limit.sql`).
+* 🤖 **"Unpack anything" AI Director, Reels/Shorts 9:16 Auto-Converter & Remotion Preview**:
+  * Wired real server-side AI storyboard synthesis (`generateUnpackExplainer` in `course-builder.functions.ts`) generating relatable **comedy & real-world analogies**, 4-quadrant zoomable infographics, synchronized Watch & Code starter projects, and interactive practice checkpoints.
+  * Added 1-click **9:16 Vertical Reels / YouTube Shorts** auto-conversion and dual-resolution MP4 video export (**1080x1920** Vertical Reels OR **1920x1080** Widescreen), interactive persona-tuned voice synthesis, mobile-accessible caption styles (`Glass`, `Karaoke`, `Cinema`, `Cyber`), and `@remotion/player` composition preview.
+  * Built on installed skills: `motion-video-director`, `remotion-captions`, `remotion-markup`, and `gsap-timeline`.
+* 🛡️ **Payment, Webhook & AI Credit Hardening**:
+  * Removed private phone/email `prefill` leaks from Razorpay Checkout (`remember_customer: false`) across pricing, plan upgrade, and coaching flows.
+  * Enforced strict server-side `provider: "razorpay"`, Razorpay API payment status/amount cross-verification in `verifyClientPayment`, deterministic webhook idempotency hashing in `/api/webhooks/razorpay`, and atomic `reserveAiCredits` / `settleAiCredits` / `releaseAiCredits` across `runAiTool`, `aiCodeAssistant` (routed through Central AI Gateway), and `generateUnpackExplainer`.
+* 📊 **100% Real-Time Stats, Demo Video Discovery & Admin-Approved Feedback Queue**:
+  * Eliminated fabricated testimonial/certificate/rating floors across Pricing, Demo Cards, Landing, and About pages; connected live Supabase counts (`getPlatformStats`), real user profile icons, server-backed demo video discovery (`getPublicDemoVideos`), and end-to-end user feedback submission -> Admin approval (`UserReportsManager`) -> automatic live publishing (`20280106000000_user_feedback_reviews.sql`).
+
+### 🔍 Running Free Self-Hosted Security Scans with Strix (`usestrix/strix`)
+Strix is open-source (`github.com/usestrix/strix`) and free to run locally with Docker + BYOK (Bring Your Own Key — e.g. OpenRouter, Gemini, OpenAI, or local Ollama):
+```bash
+# 1. Install Strix CLI (requires Docker running locally)
+curl -sSL https://strix.ai/install | bash
+
+# 2. Export your BYOK LLM provider & API key
+export STRIX_LLM="openrouter/z-ai/glm-5.3"
+export LLM_API_KEY="your-api-key"
+
+# 3. Run source + live web scan on your authorized target/repo
+strix -n -t ./ --scan-mode quick
+```
+Or configure the Strix Cloud MCP (`https://app.strix.ai/mcp`) in your local MCP config to stage authenticated scans via OAuth.
 
 ### 🌟 What's New in Learnify AI 6.10.0
 * 🧾 **Invoice PDF Glyph & Design Fix**: Resolved corrupt Rupee glyphs (`₹` rendering as `¹` due to standard PDF WinAnsi encoding) across all generated tax invoices by standardizing to `INR` and widening highlight borders to prevent decimal clipping.

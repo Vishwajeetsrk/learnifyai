@@ -41,8 +41,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
 import { ScrimbaWorkspace, PracticeChallenge } from "@/components/courses/ScrimbaWorkspace";
 import { ScrimbaLearningHub } from "./ScrimbaLearningHub";
+import { ExplainerVideoPlayer, type ExplainerTopicData } from "./ExplainerVideoPlayer";
+import { generateUnpackExplainer } from "@/lib/course-builder.functions";
 import {
   generateTopicBundle,
   generateTopicPlaylist,
@@ -120,7 +123,8 @@ export const PERSONA_OPTIONS: PersonaOption[] = [
   },
 ];
 
-export type SizeFormat = "desktop" | "mobile" | "custom";
+export type SizeFormat = "desktop" | "mobile" | "reels" | "custom";
+export type HumorStyle = "comedy" | "visual" | "deep";
 
 export interface UploadedFile {
   name: string;
@@ -153,15 +157,17 @@ const PRESET_TOPICS = [
 ];
 
 export function UnpackAnythingStudio() {
+  const generateAiExplainerFn = useServerFn(generateUnpackExplainer);
   const [prompt, setPrompt] = useState("");
   const [selectedPersona, setSelectedPersona] = useState<TeachingPersona>("tom");
+  const [humorStyle, setHumorStyle] = useState<HumorStyle>("comedy");
   const [sizeFormat, setSizeFormat] = useState<SizeFormat>("custom");
   const [isPlaylistMode, setIsPlaylistMode] = useState<boolean>(false);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [generationStep, setGenerationStep] = useState<string>("");
 
-  // Active Generated Video Session
+  // Active Generated Video Session (paired visual Explainer + Watch & Code IDE)
   const [activeExplainer, setActiveExplainer] = useState<{
     title: string;
     topic: string;
@@ -169,12 +175,15 @@ export function UnpackAnythingStudio() {
     sizeFormat: SizeFormat;
     code?: string;
     lang?: string;
+    aiGenerated?: boolean;
+    explainerData?: ExplainerTopicData;
     practiceChallenges?: PracticeChallenge[];
   } | null>({
     title: "Let's Make a Cake! (Interactive Cake Lab)",
     topic: "Fullstack Introduction & CSS Animations",
     persona: "tom",
     sizeFormat: "custom",
+    explainerData: generateTopicBundle("html").explainerData,
   });
 
   const [activePlaylist, setActivePlaylist] = useState<TopicPlaylist | null>(null);
@@ -213,50 +222,128 @@ export function UnpackAnythingStudio() {
     setUploadedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     if (!prompt.trim() && uploadedFiles.length === 0) {
       toast.error("Please enter a question or attach a file to unpack!");
       return;
     }
 
+    const queryText = prompt.trim() || uploadedFiles[0]?.name || "Interactive Studio";
     setIsGenerating(true);
-    setGenerationStep("Deconstructing concept into micro-steps...");
+    setGenerationStep("Drafting funny real-world analogies & visual storyboard...");
 
-    setTimeout(() => {
-      setGenerationStep(`Applying ${selectedPersona.toUpperCase()} voice & narrative pacing...`);
-    }, 900);
-
-    setTimeout(() => {
-      setGenerationStep("Generating synchronized code and live browser sandbox...");
-    }, 1800);
-
-    setTimeout(() => {
-      setGenerationStep("Compiling timeline checkpoints & practice forks...");
-    }, 2600);
-
-    setTimeout(() => {
-      const queryText = prompt.trim() || uploadedFiles[0]?.name || "Interactive Studio";
-      const bundle = generateTopicBundle(queryText);
+    try {
       const playlist = generateTopicPlaylist(queryText);
-
-      setActivePlaylist(playlist);
       const firstItem = playlist.items[0];
-      setSelectedPlaylistItemId(firstItem ? firstItem.id : null);
+      const fallbackBundle = generateTopicBundle(queryText);
 
-      setActiveExplainer({
-        title: firstItem ? firstItem.title : bundle.title,
-        topic: queryText,
-        persona: selectedPersona,
-        sizeFormat,
-        code: firstItem ? firstItem.bundle.files[firstItem.bundle.defaultFile] : bundle.files[bundle.defaultFile],
-        lang: firstItem ? firstItem.bundle.lang : bundle.lang,
-        practiceChallenges: firstItem ? firstItem.bundle.practiceChallenges : bundle.practiceChallenges,
-      });
+      setGenerationStep(`Calling AI Gateway (${selectedPersona.toUpperCase()} voice + ${humorStyle} mode)...`);
+      let aiRes: any = null;
+      try {
+        aiRes = await generateAiExplainerFn({
+          data: {
+            query: queryText,
+            persona: selectedPersona,
+            humorStyle,
+            language: "en",
+            attachedFiles: uploadedFiles.map((f) => f.name),
+          },
+        });
+      } catch {
+        aiRes = null;
+      }
 
+      if (aiRes?.aiGenerated && aiRes.explainer && Array.isArray(aiRes.explainer.chapters)) {
+        const exp = aiRes.explainer;
+        const chaps = exp.chapters.map((ch: any, idx: number) => ({
+          id: ch.id || `ch-${idx + 1}`,
+          title: ch.title || `Scene ${idx + 1}`,
+          timestamp: `0:${String(idx * 15).padStart(2, "0")}`,
+          timeSec: idx * 15,
+          durationSec: 15,
+          subtitle: ch.subtitle || ch.title || "",
+          spokenWords: ch.spokenWords || ch.subtitle || "",
+          funFact: ch.funFact || undefined,
+          zoomTarget: (ch.zoomTarget || (idx === 0 ? "all" : `q${Math.min(4, idx)}`)) as any,
+        }));
+        const totalDurationSec = Math.max(45, chaps.length * 15);
+        const mins = Math.floor(totalDurationSec / 60);
+        const secs = totalDurationSec % 60;
+
+        const dynamicExplainerData: ExplainerTopicData = {
+          id: `ai-${Date.now()}`,
+          title: exp.title || queryText.slice(0, 48),
+          emoji: exp.emoji || "🚀",
+          category: exp.category || "AI Explainer",
+          tagline: exp.tagline || queryText,
+          author: {
+            name: "Learnify AI Director",
+            handle: "@learnify.ai",
+            avatar: "",
+            isFollowed: false,
+          },
+          durationFormatted: `${mins}:${String(secs).padStart(2, "0")}`,
+          totalDurationSec,
+          views: 1,
+          timeAgo: "Just now",
+          comedyHook: exp.comedyHook,
+          quadrants: exp.quadrants,
+          chapters: chaps,
+        };
+
+        const challengeList: PracticeChallenge[] = exp.practiceChallenge
+          ? [
+              {
+                id: `chal-${Date.now()}`,
+                timeSec: Math.max(15, Math.round(totalDurationSec * 0.6)),
+                cuteIcon: "🎯",
+                title: exp.practiceChallenge.title || "Practice Checkpoint",
+                prompt: exp.practiceChallenge.prompt || "Apply what you just learned!",
+                hints: exp.practiceChallenge.hints || [],
+                suggestedDurationSec: 60,
+                solutionCode: exp.practiceChallenge.solutionCode || "",
+                explanation: exp.practiceChallenge.explanation || "",
+                targetFileName: exp.lang === "python" ? "main.py" : exp.lang === "javascript" ? "index.js" : "index.html",
+              },
+            ]
+          : fallbackBundle.practiceChallenges;
+
+        setActivePlaylist(isPlaylistMode ? playlist : null);
+        setSelectedPlaylistItemId(isPlaylistMode && firstItem ? firstItem.id : null);
+        setActiveExplainer({
+          title: dynamicExplainerData.title,
+          topic: queryText,
+          persona: selectedPersona,
+          sizeFormat,
+          aiGenerated: true,
+          explainerData: dynamicExplainerData,
+          code: exp.code || (firstItem ? firstItem.bundle.files[firstItem.bundle.defaultFile] : fallbackBundle.files[fallbackBundle.defaultFile]),
+          lang: exp.lang || (firstItem ? firstItem.bundle.lang : fallbackBundle.lang),
+          practiceChallenges: challengeList,
+        });
+        toast.success(`✨ AI Explainer generated with comedy analogies & interactive code!`);
+      } else {
+        // Offline / Fallback Library Bundle
+        setActivePlaylist(playlist);
+        setSelectedPlaylistItemId(firstItem ? firstItem.id : null);
+        const chosenBundle = firstItem ? firstItem.bundle : fallbackBundle;
+        setActiveExplainer({
+          title: firstItem ? firstItem.title : chosenBundle.title,
+          topic: queryText,
+          persona: selectedPersona,
+          sizeFormat,
+          aiGenerated: false,
+          explainerData: chosenBundle.explainerData,
+          code: chosenBundle.files[chosenBundle.defaultFile],
+          lang: chosenBundle.lang,
+          practiceChallenges: chosenBundle.practiceChallenges,
+        });
+        toast.success(`Loaded curated curriculum explainer (${playlist.totalVideos}-part series)!`);
+      }
+    } finally {
       setIsGenerating(false);
       setGenerationStep("");
-      toast.success(`✨ Learnify AI Explainer generated with ${playlist.totalVideos}-part playlist curriculum!`);
-    }, 3200);
+    }
   };
 
   const handleSelectPlaylistItem = (item: TopicPlaylistItem) => {
@@ -266,6 +353,7 @@ export function UnpackAnythingStudio() {
       topic: item.bundle.title,
       persona: selectedPersona,
       sizeFormat,
+      explainerData: item.bundle.explainerData,
       code: item.bundle.files[item.bundle.defaultFile],
       lang: item.bundle.lang,
       practiceChallenges: item.bundle.practiceChallenges,
@@ -396,9 +484,9 @@ export function UnpackAnythingStudio() {
                   </Button>
                 </div>
 
-                {/* Size Format Buttons */}
-                <div className="flex items-center gap-1 bg-muted/60 p-0.5 rounded-lg border border-border/60">
-                  <span className="text-[10px] font-bold text-muted-foreground px-2 uppercase tracking-wider">
+                {/* Size Format & Auto Reels Converter Buttons */}
+                <div className="flex flex-wrap items-center gap-1 bg-muted/60 p-1 rounded-lg border border-border/60">
+                  <span className="text-[10px] font-bold text-muted-foreground px-1.5 uppercase tracking-wider">
                     Format:
                   </span>
                   <button
@@ -411,19 +499,19 @@ export function UnpackAnythingStudio() {
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
-                    <Monitor className="h-3 w-3" /> Desktop
+                    <Monitor className="h-3 w-3" /> 16:9
                   </button>
                   <button
                     type="button"
-                    onClick={() => setSizeFormat("mobile")}
+                    onClick={() => setSizeFormat("reels")}
                     className={cn(
                       "px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1 transition cursor-pointer",
-                      sizeFormat === "mobile"
-                        ? "bg-background text-foreground shadow-sm font-bold"
+                      sizeFormat === "reels" || sizeFormat === "mobile"
+                        ? "bg-pink-500/15 text-pink-600 dark:text-pink-300 shadow-sm font-bold"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
-                    <Smartphone className="h-3 w-3" /> Mobile
+                    <Smartphone className="h-3 w-3" /> Reels / Shorts (9:16)
                   </button>
                   <button
                     type="button"
@@ -439,6 +527,42 @@ export function UnpackAnythingStudio() {
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* Explanation Style / Humor + Skills Powered Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground mr-1">
+                Explanation Vibe:
+              </span>
+              {(
+                [
+                  { id: "comedy", label: "Comedy & Real-World" },
+                  { id: "visual", label: "Visual Infographics" },
+                  { id: "deep", label: "Deep Engineering" },
+                ] as const
+              ).map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setHumorStyle(v.id)}
+                  className={cn(
+                    "px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer",
+                    humorStyle === v.id
+                      ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                      : "bg-background/80 text-muted-foreground hover:text-foreground border-border/70",
+                  )}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+            <div className="text-[11px] text-muted-foreground font-mono flex flex-wrap gap-1.5 items-center">
+              <span>Skills:</span>
+              <Badge variant="outline" className="text-[10px]">motion-video-director</Badge>
+              <Badge variant="outline" className="text-[10px]">remotion-captions</Badge>
+              <Badge variant="outline" className="text-[10px]">gsap-timeline</Badge>
             </div>
           </div>
 
@@ -521,7 +645,13 @@ export function UnpackAnythingStudio() {
                 Persona: {activeExplainer.persona.toUpperCase()}
               </Badge>
               <Badge variant="outline" className="text-xs">
-                {activeExplainer.sizeFormat === "mobile" ? "Mobile Viewport" : "Split Watch & Code"}
+                {activeExplainer.sizeFormat === "reels"
+                  ? "Reels / Shorts (9:16)"
+                  : activeExplainer.sizeFormat === "mobile"
+                  ? "Mobile Viewport (9:16)"
+                  : activeExplainer.sizeFormat === "desktop"
+                  ? "Widescreen (16:9)"
+                  : "Split Watch & Code"}
               </Badge>
             </div>
 
@@ -592,7 +722,18 @@ export function UnpackAnythingStudio() {
             </div>
           )}
 
-          {/* The Live Interactive Learnify AI Workspace */}
+          {/* Visual AI Explainer Theater + Live Watch & Code Workspace */}
+          {activeExplainer.explainerData && (
+            <ExplainerVideoPlayer
+              topic={activeExplainer.explainerData}
+              practiceChallenges={activeExplainer.practiceChallenges}
+              aspectMode={sizeFormat === "reels" || sizeFormat === "mobile" ? "reels" : "landscape"}
+              persona={activeExplainer.persona}
+              isSplitMode={sizeFormat === "custom"}
+              onSwitchToWatchAndCode={() => setSizeFormat(sizeFormat === "custom" ? "desktop" : "custom")}
+            />
+          )}
+
           <div className="rounded-2xl border border-slate-800 bg-[#0e111a] overflow-hidden shadow-2xl">
             <ScrimbaWorkspace
               courseTitle="AI Suite Explainer"
