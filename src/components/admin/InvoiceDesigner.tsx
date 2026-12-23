@@ -24,9 +24,10 @@ import {
   Building2,
   ShieldAlert,
   Save,
-  Undo2,
   Printer,
   QrCode,
+  Plus,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { adminContentQuery, adminContentUpsert } from "@/lib/admin-content.functions";
@@ -52,21 +53,27 @@ const DEFAULT_INVOICE_SETTINGS: Record<string, string> = {
   invoice_terms:
     "1. Fees paid are governed under Consumer Protection (E-Commerce) Rules 2020. 2. Subscriptions auto-renew until cancelled.",
   invoice_refund_policy:
-    "Auto-approved refunds are processed within 5-7 working days via Cashfree.",
+    "Auto-approved refunds are processed within 5-7 working days to your original Razorpay payment method.",
   invoice_template: "luxury",
   invoice_qr_enabled: "true",
-  invoice_sample_item_name: "Premium SaaS Accelerator Program (Course Access)",
+  invoice_sample_item_name: "Career Pro Annual Platform Membership",
   invoice_sample_item_qty: "1",
   invoice_sample_item_price: "4999.00",
-  invoice_sample_customer_name: "Priya Sharma (Sample Learner)",
+  invoice_sample_customer_name: "Priya Sharma",
   invoice_sample_customer_email: "priya.sharma@example.com",
   invoice_sample_customer_phone: "+91 98765 43210",
   invoice_sample_customer_address: "H.No. 405, Sector 4, HSR Layout, Bangalore, Karnataka, 560102",
-  invoice_sample_place_of_supply: "Karnataka (Code: 29)",
-  invoice_sample_gateway: "Cashfree Payments",
-  invoice_sample_method: "UPI (GPay)",
-  invoice_sample_tx_id: "TXN_CF_881923",
+  invoice_sample_place_of_supply: "Karnataka (State Code: 29)",
+  invoice_sample_gateway: "Razorpay",
+  invoice_sample_method: "UPI / Cards / NetBanking",
+  invoice_sample_tx_id: "pay_Rzp918273645",
 };
+
+interface EditableLineItem {
+  description: string;
+  quantity: number;
+  rate: number;
+}
 
 export default function InvoiceDesigner() {
   const qc = useQueryClient();
@@ -78,6 +85,22 @@ export default function InvoiceDesigner() {
   const [logoUploading, setLogoUploading] = useState(false);
   const [sigUploading, setSigUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [invoiceNumber, setInvoiceNumber] = useState("INV-2026-01007");
+  const [invoiceDate, setInvoiceDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [invoiceStatus, setInvoiceStatus] = useState<"paid" | "pending" | "refunded">("paid");
+  const [taxMode, setTaxMode] = useState<"cgst_sgst" | "igst" | "none">("cgst_sgst");
+  const [lineItems, setLineItems] = useState<EditableLineItem[]>([
+    { description: "Career Pro Annual Platform Membership", quantity: 1, rate: 4999 },
+  ]);
+
+  const subtotalAmount = lineItems.reduce(
+    (sum, it) => sum + Math.max(0, Number(it.quantity) || 0) * Math.max(0, Number(it.rate) || 0),
+    0,
+  );
+  const taxAmount = taxMode === "none" ? 0 : Math.round(subtotalAmount * 0.18 * 100) / 100;
+  const cgstAmount = taxMode === "cgst_sgst" ? Math.round((taxAmount / 2) * 100) / 100 : 0;
+  const sgstAmount = taxMode === "cgst_sgst" ? Math.round((taxAmount - cgstAmount) * 100) / 100 : 0;
+  const grandTotalAmount = Math.round((subtotalAmount + taxAmount) * 100) / 100;
 
   // Load current settings
   const { data: rawSettings, isLoading } = useQuery({
@@ -183,29 +206,34 @@ export default function InvoiceDesigner() {
 
   const triggerDownloadTest = async () => {
     const mockInvoice = {
-      invoice_number: "INV-B91D4407",
-      created_at: new Date("2026-07-12T10:00:00Z").toISOString(),
-      due_date: new Date("2026-07-12T10:00:00Z").toISOString(),
-      status: "paid",
-      amount_inr: 4999.0,
-      tax_inr: 899.82,
-      total_inr: 5898.82,
-      line_items: [
-        {
-          name: "Premium SaaS Accelerator Program (Course Access)",
-          quantity: 1,
-          amount: 4999.0,
-        },
-      ],
-      payment_method: "UPI (GPay)",
-      paid_at: new Date("2026-07-12T10:00:00Z").toISOString(),
-      cashfree_order_id: "TXN_CF_881923",
+      invoice_number: invoiceNumber.trim() || `${settings.invoice_prefix || "INV"}-SAMPLE`,
+      created_at: new Date(invoiceDate || Date.now()).toISOString(),
+      due_date: new Date(invoiceDate || Date.now()).toISOString(),
+      status: invoiceStatus,
+      amount_inr: subtotalAmount,
+      subtotal_inr: subtotalAmount,
+      tax_inr: taxAmount,
+      total_inr: grandTotalAmount,
+      line_items: lineItems.map((it) => ({
+        name: it.description,
+        quantity: it.quantity,
+        amount: it.rate,
+      })),
+      payment_method: settings.invoice_sample_method || "UPI / Cards / NetBanking",
+      payment_gateway: settings.invoice_sample_gateway || "Razorpay",
+      transaction_id: settings.invoice_sample_tx_id || "pay_Rzp918273645",
+      customer_name: settings.invoice_sample_customer_name,
+      customer_phone: settings.invoice_sample_customer_phone,
+      customer_address: settings.invoice_sample_customer_address,
+      place_of_supply: settings.invoice_sample_place_of_supply,
+      tax_mode: taxMode,
+      paid_at: invoiceStatus === "paid" ? new Date(invoiceDate || Date.now()).toISOString() : null,
       notes: "Official GST Tax Invoice - Learnify AI",
       terms: settings.invoice_terms,
     };
 
     try {
-      await downloadInvoicePdf(mockInvoice, "priya.sharma@example.com", {
+      await downloadInvoicePdf(mockInvoice, settings.invoice_sample_customer_email || "customer@learnifyai.in", {
         company_name: settings.invoice_company_name,
         legal_name: settings.invoice_legal_name,
         gstin: settings.invoice_gstin,
@@ -224,9 +252,9 @@ export default function InvoiceDesigner() {
         watermark: settings.invoice_watermark,
         qr_enabled: settings.invoice_qr_enabled,
       });
-      toast.success("Test PDF download triggered!");
+      toast.success("Editable GST Invoice PDF exported!");
     } catch (err: any) {
-      toast.error(err.message || "Failed to download test PDF");
+      toast.error(err.message || "Failed to download PDF");
     }
   };
 
@@ -261,8 +289,11 @@ export default function InvoiceDesigner() {
               </div>
             </div>
 
-            <Tabs defaultValue="company" className="w-full">
-              <TabsList className="grid grid-cols-3 mb-4 h-9">
+            <Tabs defaultValue="bill" className="w-full">
+              <TabsList className="grid grid-cols-4 mb-4 h-9">
+                <TabsTrigger value="bill" className="text-xs">
+                  Bill / Items
+                </TabsTrigger>
                 <TabsTrigger value="company" className="text-xs">
                   Company
                 </TabsTrigger>
@@ -273,6 +304,163 @@ export default function InvoiceDesigner() {
                   Policies
                 </TabsTrigger>
               </TabsList>
+
+              {/* Editable Bill & Line Items Tab (EasyInvoicePDF Workflow) */}
+              <TabsContent value="bill" className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label>Invoice Number</Label>
+                    <Input value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Invoice Date</Label>
+                    <Input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Payment Status</Label>
+                    <Select value={invoiceStatus} onValueChange={(v: any) => setInvoiceStatus(v)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="paid">PAID</SelectItem>
+                        <SelectItem value="pending">PENDING</SelectItem>
+                        <SelectItem value="refunded">REFUNDED</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>GST Tax Mode (SAC 998431)</Label>
+                    <Select value={taxMode} onValueChange={(v: any) => setTaxMode(v)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="cgst_sgst">CGST 9% + SGST 9% (18%)</SelectItem>
+                        <SelectItem value="igst">IGST 18% (Interstate)</SelectItem>
+                        <SelectItem value="none">Tax Exempt (0%)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="space-y-2 border-t pt-3">
+                  <Label className="font-semibold text-xs">Bill To Customer Details</Label>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <Input
+                      value={settings.invoice_sample_customer_name}
+                      onChange={(e) => handleChange("invoice_sample_customer_name", e.target.value)}
+                      placeholder="Customer Name"
+                    />
+                    <Input
+                      value={settings.invoice_sample_customer_email}
+                      onChange={(e) => handleChange("invoice_sample_customer_email", e.target.value)}
+                      placeholder="Email"
+                    />
+                    <Input
+                      value={settings.invoice_sample_customer_phone}
+                      onChange={(e) => handleChange("invoice_sample_customer_phone", e.target.value)}
+                      placeholder="Phone"
+                    />
+                    <Input
+                      value={settings.invoice_sample_place_of_supply}
+                      onChange={(e) => handleChange("invoice_sample_place_of_supply", e.target.value)}
+                      placeholder="Place of Supply"
+                    />
+                  </div>
+                  <Textarea
+                    rows={2}
+                    value={settings.invoice_sample_customer_address}
+                    onChange={(e) => handleChange("invoice_sample_customer_address", e.target.value)}
+                    placeholder="Billing Address"
+                  />
+                </div>
+
+                <div className="space-y-2 border-t pt-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="font-semibold text-xs">Line Items ({lineItems.length})</Label>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs gap-1 cursor-pointer"
+                      onClick={() =>
+                        setLineItems((prev) => [
+                          ...prev,
+                          { description: "Course / Add-on Access", quantity: 1, rate: 499 },
+                        ])
+                      }
+                    >
+                      <Plus className="h-3 w-3" /> Add Row
+                    </Button>
+                  </div>
+                  <div className="space-y-2">
+                    {lineItems.map((it, idx) => (
+                      <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+                        <Input
+                          className="col-span-6 h-8 text-xs"
+                          value={it.description}
+                          placeholder="Item description"
+                          onChange={(e) =>
+                            setLineItems((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, description: e.target.value } : row)),
+                            )
+                          }
+                        />
+                        <Input
+                          type="number"
+                          min={1}
+                          className="col-span-2 h-8 text-xs text-center"
+                          value={it.quantity}
+                          onChange={(e) =>
+                            setLineItems((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, quantity: Number(e.target.value) || 1 } : row)),
+                            )
+                          }
+                        />
+                        <Input
+                          type="number"
+                          min={0}
+                          className="col-span-3 h-8 text-xs text-right"
+                          value={it.rate}
+                          onChange={(e) =>
+                            setLineItems((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, rate: Number(e.target.value) || 0 } : row)),
+                            )
+                          }
+                        />
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          disabled={lineItems.length === 1}
+                          className="col-span-1 h-8 w-8 text-destructive"
+                          onClick={() => setLineItems((prev) => prev.filter((_, i) => i !== idx))}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 border-t pt-3">
+                  <Input
+                    value={settings.invoice_sample_gateway}
+                    onChange={(e) => handleChange("invoice_sample_gateway", e.target.value)}
+                    placeholder="Razorpay"
+                    className="h-8 text-xs"
+                  />
+                  <Input
+                    value={settings.invoice_sample_tx_id}
+                    onChange={(e) => handleChange("invoice_sample_tx_id", e.target.value)}
+                    placeholder="pay_..."
+                    className="h-8 text-xs font-mono"
+                  />
+                  <Input
+                    value={settings.invoice_sample_method}
+                    onChange={(e) => handleChange("invoice_sample_method", e.target.value)}
+                    placeholder="UPI / Cards"
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </TabsContent>
 
               {/* Company Info tab */}
               <TabsContent value="company" className="space-y-4">
@@ -539,14 +727,14 @@ export default function InvoiceDesigner() {
             </h4>
             <Badge
               variant="outline"
-              className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px]"
+              className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 font-bold text-[10px]"
             >
-              PAID Live Render
+              {invoiceStatus.toUpperCase()} Live Render
             </Badge>
           </div>
 
           <div
-            className={`w-full border rounded-2xl p-8 shadow-2xl transition-all duration-300 font-sans aspect-[1/1.4] overflow-hidden relative ${templateStyle === "dark"
+            className={`w-full border rounded-2xl p-6 sm:p-8 shadow-2xl transition-all duration-300 font-sans min-h-[760px] overflow-x-auto relative pb-16 ${templateStyle === "dark"
                 ? "bg-slate-900 text-slate-100 border-slate-700"
                 : templateStyle === "luxury"
                   ? "bg-[#faf9f6] text-[#0f1b3d] border-[#d4af37]/60"
@@ -579,7 +767,7 @@ export default function InvoiceDesigner() {
                   </div>
                   <div className="text-right">
                     <h2 className="text-lg font-bold">TAX INVOICE</h2>
-                    <p className="text-xs font-mono text-muted-foreground">#INV-B91D4407</p>
+                    <p className="text-xs font-mono text-muted-foreground">#{invoiceNumber}</p>
                   </div>
                 </div>
               </div>
@@ -607,14 +795,14 @@ export default function InvoiceDesigner() {
                     <span className="text-xs tracking-widest border border-[#d4af37] px-3 py-1 rounded text-[#d4af37] font-semibold bg-[#0f1b3d]/5">
                       OFFICIAL INVOICE
                     </span>
-                    <p className="text-xs font-mono mt-2">#INV-B91D4407</p>
+                    <p className="text-xs font-mono mt-2">#{invoiceNumber}</p>
                   </div>
                 </div>
               </div>
             ) : (
               /* Default/Modern/Dark layout bands */
               <div
-                className="p-6 -mx-8 -mt-8 flex justify-between items-center relative overflow-hidden"
+                className="p-6 -mx-6 sm:-mx-8 -mt-6 sm:-mt-8 flex justify-between items-center relative overflow-hidden"
                 style={{
                   backgroundColor: templateStyle === "dark" ? "#1e293b" : primaryColor,
                   color: "#ffffff",
@@ -622,20 +810,22 @@ export default function InvoiceDesigner() {
               >
                 <div className="flex items-center gap-3 z-10">
                   {settings.invoice_logo_url && (
-                    <img
-                      src={settings.invoice_logo_url}
-                      alt="Logo"
-                      className="w-12 h-12 bg-white/10 rounded p-1 object-contain"
-                    />
+                    <div className="bg-white rounded-lg px-2 py-1 shadow-xs shrink-0">
+                      <img
+                        src={settings.invoice_logo_url}
+                        alt="Logo"
+                        className="h-9 w-auto max-w-[120px] object-contain"
+                      />
+                    </div>
                   )}
                   <div>
                     <h1 className="text-xl font-bold">{settings.invoice_company_name}</h1>
-                    <p className="text-[10px] text-white/70">{settings.invoice_legal_name}</p>
+                    <p className="text-[10px] text-white/80">{settings.invoice_legal_name}</p>
                   </div>
                 </div>
                 <div className="text-right z-10">
                   <h2 className="text-lg font-bold tracking-wider">TAX INVOICE</h2>
-                  <p className="text-xs font-mono text-white/80">#INV-B91D4407</p>
+                  <p className="text-xs font-mono text-white/85">#{invoiceNumber}</p>
                 </div>
                 {/* Accent band */}
                 <div
@@ -651,21 +841,21 @@ export default function InvoiceDesigner() {
                 <span className="text-muted-foreground uppercase block font-semibold">
                   Invoice Date
                 </span>
-                <strong className="text-xs block mt-0.5">12 Jul 2026</strong>
+                <strong className="text-xs block mt-0.5">{invoiceDate}</strong>
               </div>
               <div>
                 <span className="text-muted-foreground uppercase block font-semibold">
                   Payment Status
                 </span>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/10 text-emerald-600 mt-0.5">
-                  {settings.invoice_watermark || "PAID"}
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/10 text-emerald-600 mt-0.5 uppercase">
+                  {invoiceStatus}
                 </span>
               </div>
               <div>
                 <span className="text-muted-foreground uppercase block font-semibold">
                   Place of Supply
                 </span>
-                <strong className="text-xs block mt-0.5">Karnataka (Code: 29)</strong>
+                <strong className="text-xs block mt-0.5">{settings.invoice_sample_place_of_supply}</strong>
               </div>
             </div>
 
@@ -691,14 +881,14 @@ export default function InvoiceDesigner() {
                 <span className="text-[9px] font-bold text-muted-foreground tracking-wider uppercase block">
                   Bill To
                 </span>
-                <strong className="block text-xs">Priya Sharma (Sample Learner)</strong>
+                <strong className="block text-xs">{settings.invoice_sample_customer_name}</strong>
                 <p className="text-[10px] text-muted-foreground leading-relaxed">
-                  priya.sharma@example.com · +91 98765 43210
+                  {settings.invoice_sample_customer_email} · {settings.invoice_sample_customer_phone}
                   <br />
-                  H.No. 405, Sector 4, HSR Layout, Bangalore, Karnataka, 560102
+                  {settings.invoice_sample_customer_address}
                 </p>
                 <span className="text-[10px] text-muted-foreground block mt-1">
-                  Place of Supply: State Code 29 (KA)
+                  {settings.invoice_sample_place_of_supply}
                 </span>
               </div>
             </div>
@@ -718,14 +908,14 @@ export default function InvoiceDesigner() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  <tr>
-                    <td className="py-3 font-medium">
-                      Premium SaaS Accelerator Program (Course Access)
-                    </td>
-                    <td className="py-3 text-center text-muted-foreground">1</td>
-                    <td className="py-3 text-right">₹4,999.00</td>
-                    <td className="py-3 text-right">₹4,999.00</td>
-                  </tr>
+                  {lineItems.map((it, idx) => (
+                    <tr key={idx}>
+                      <td className="py-2.5 font-medium">{it.description}</td>
+                      <td className="py-2.5 text-center text-muted-foreground">{it.quantity}</td>
+                      <td className="py-2.5 text-right">₹{Number(it.rate).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                      <td className="py-2.5 text-right font-semibold">₹{(Number(it.quantity) * Number(it.rate)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -737,33 +927,43 @@ export default function InvoiceDesigner() {
                   Payment Details
                 </span>
                 <p className="text-[10px] text-muted-foreground">
-                  Gateway: <strong>Cashfree Payments</strong>
+                  Gateway: <strong>{settings.invoice_sample_gateway || "Razorpay"}</strong>
                   <br />
-                  Transaction ID: <strong>TXN_CF_881923</strong>
+                  Transaction ID: <strong className="font-mono">{settings.invoice_sample_tx_id || "pay_Rzp918273645"}</strong>
                   <br />
-                  Method: <strong>UPI (GPay)</strong>
+                  Method: <strong>{settings.invoice_sample_method || "UPI / Cards"}</strong>
                 </p>
               </div>
 
-              <div className="w-48 text-right space-y-1.5">
+              <div className="w-52 text-right space-y-1.5">
                 <div className="flex justify-between text-muted-foreground text-[10px]">
                   <span>Subtotal:</span>
-                  <span>₹4,999.00</span>
+                  <span>₹{subtotalAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
                 </div>
-                <div className="flex justify-between text-muted-foreground text-[10px]">
-                  <span>CGST @ 9%:</span>
-                  <span>₹449.91</span>
-                </div>
-                <div className="flex justify-between text-muted-foreground text-[10px]">
-                  <span>SGST @ 9%:</span>
-                  <span>₹449.91</span>
-                </div>
+                {taxMode === "cgst_sgst" && (
+                  <>
+                    <div className="flex justify-between text-muted-foreground text-[10px]">
+                      <span>CGST @ 9%:</span>
+                      <span>₹{cgstAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+                    </div>
+                    <div className="flex justify-between text-muted-foreground text-[10px]">
+                      <span>SGST @ 9%:</span>
+                      <span>₹{sgstAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+                    </div>
+                  </>
+                )}
+                {taxMode === "igst" && (
+                  <div className="flex justify-between text-muted-foreground text-[10px]">
+                    <span>IGST @ 18%:</span>
+                    <span>₹{taxAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+                  </div>
+                )}
                 <div
                   className="flex justify-between font-bold text-xs p-2 rounded mt-1 text-white"
                   style={{ backgroundColor: primaryColor }}
                 >
-                  <span>TOTAL PAID:</span>
-                  <span>₹5,898.82</span>
+                  <span>TOTAL:</span>
+                  <span>₹{grandTotalAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
                 </div>
               </div>
             </div>

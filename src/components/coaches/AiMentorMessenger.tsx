@@ -92,8 +92,8 @@ import {
 } from "./mentorCustomization";
 import { playBassPulse } from "./speechUtils";
 import { MotionGrid, MotionGridCells } from "@/components/animate-ui/motion-grid";
-import { IconButtonParticles } from "@/components/animate-ui/icon-button";
 import { AutoHeight } from "@/components/animate-ui/auto-height";
+import GlyphMoundVoiceInput from "@/components/ui/glyph-mound-voice-input";
 import { startSpeechRecognition, type VoiceRecognitionSession } from "./speechUtils";
 
 export interface ChatMessage {
@@ -443,7 +443,7 @@ Mentor Tone: ${mentorConfig.preferredTone}.
 ${languageDirective}
 Custom Directives: ${mentorConfig.customPrompt || "Provide clear, structured, actionable engineering advice."}
 Active Work Plugins: ${activePluginNames}. Mode: ${activeMode}.
-Google Workspace Sync: ${mentorConfig.googleConnected ? "Active (support.learnifyai@gmail.com)" : "Disabled"}.
+Google Workspace Export: ${mentorConfig.googleConnected && mentorConfig.googleAccountEmail ? `Authorized (${mentorConfig.googleAccountEmail})` : "Clipboard & Local Download"}.
 ${customSkillsSummary ? `\nSkill Engine Knowledge Base:\n${customSkillsSummary}` : ""}`;
 
       const response = await runCareerCoach({
@@ -633,9 +633,18 @@ ${customSkillsSummary ? `\nSkill Engine Knowledge Base:\n${customSkillsSummary}`
           setInputMessage(transcript);
         }
       },
-      onError: () => {
+      onError: (err: any) => {
         setIsRecording(false);
-        toast.error("Microphone input error.");
+        const code = err?.code || err?.error || "";
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          toast.error("Microphone permission blocked in browser site settings. Allow microphone access and retry.");
+        } else if (code === "audio-capture") {
+          toast.error("No working microphone detected. Connect a mic or type your message.");
+        } else if (code === "no-speech") {
+          toast.info("No speech detected — tap the mic again when ready.");
+        } else {
+          toast.error(err?.message || "Voice input interrupted. Check browser microphone permissions.");
+        }
       },
       onEnd: () => {
         setIsRecording(false);
@@ -699,7 +708,7 @@ ${customSkillsSummary ? `\nSkill Engine Knowledge Base:\n${customSkillsSummary}`
       }));
       toast.success("Google Docs spec ready!");
     } else if (pluginId === "sheets") {
-      const csvContent = `Company,Role,Stage,Target Base,Status,Follow-up Date\nGoogle,Staff SWE,Onsite Scheduled,₹85,00,000,In Progress,Nov 24\nMicrosoft,Principal SDE,Technical Screen,₹78,00,000,In Progress,Nov 28\nSwiggy,Lead Architect,Offer Discussion,₹65,00,000,Offer Received,Dec 01\nRazorpay,Staff Engineer,System Design 2,₹70,00,000,In Progress,Dec 05`;
+      const csvContent = `Company,Role,Stage,Target Base,Status,Follow-up Date\nGoogle,Staff SWE,Onsite Scheduled,"₹85,00,000",In Progress,Nov 24\nMicrosoft,Principal SDE,Technical Screen,"₹78,00,000",In Progress,Nov 28\nSwiggy,Lead Architect,Offer Discussion,"₹65,00,000",Offer Received,Dec 01\nRazorpay,Staff Engineer,System Design 2,"₹70,00,000",In Progress,Dec 05`;
       const sheetData = {
         title: "Tech Compensation & Interview Pipeline Tracker",
         csvData: csvContent,
@@ -1390,7 +1399,6 @@ ${customSkillsSummary ? `\nSkill Engine Knowledge Base:\n${customSkillsSummary}`
                                     title={react.label}
                                   >
                                     <IconComp className={cn("w-3 h-3 transition-transform", hasReacted && "fill-primary text-primary scale-110")} />
-                                    {hasReacted && <IconButtonParticles className="text-primary pointer-events-none" />}
                                   </button>
                                 );
                               })}
@@ -1487,6 +1495,20 @@ ${customSkillsSummary ? `\nSkill Engine Knowledge Base:\n${customSkillsSummary}`
                       </button>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {/* Live Voice Dictation Visualizer (GlyphMoundVoiceInput) */}
+              {isRecording && (
+                <div className="px-3 py-2 border-t bg-muted/20">
+                  <GlyphMoundVoiceInput
+                    variant="glyph"
+                    isListening={isRecording}
+                    liveTranscript={inputMessage}
+                    onToggleListening={handleToggleSpeech}
+                    placeholder="Listening for your engineering question..."
+                    listeningLabel="Listening via microphone…"
+                  />
                 </div>
               )}
 

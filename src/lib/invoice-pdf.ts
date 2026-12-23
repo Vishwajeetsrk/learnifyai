@@ -20,8 +20,16 @@ interface InvoiceData {
   notes?: string | null;
   terms?: string | null;
   payment_method?: string | null;
+  payment_gateway?: string | null;
   paid_at?: string | null;
   cashfree_order_id?: string | null;
+  transaction_id?: string | null;
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  customer_address?: string | null;
+  place_of_supply?: string | null;
+  tax_mode?: "cgst_sgst" | "igst" | "none" | string | null;
+  tax_rate?: number | null;
 }
 
 interface BrandingData {
@@ -220,6 +228,12 @@ export async function downloadInvoicePdf(
   // ─── 2. LOGO (top-left in header) ────────────────────────────────────────
   const logoSrc = branding.logo_url || "/logo.png";
   const logoBase64 = await loadImageAsBase64(logoSrc);
+  const isDarkT =
+    templateStyle === "dark" ||
+    templateStyle === "luxury" ||
+    templateStyle === "modern" ||
+    templateStyle === "corporate";
+
   if (logoBase64) {
     try {
       const ext = logoBase64.includes("image/png")
@@ -228,6 +242,11 @@ export async function downloadInvoicePdf(
           ? "SVG"
           : "PNG";
       const logoY = templateStyle === "minimal" ? 5 : 11;
+      if (isDarkT) {
+        // High-contrast white card badge behind dark-text logo on navy/dark headers
+        doc.setFillColor(255, 255, 255);
+        drawRoundedRect(doc, margin - 1.5, logoY - 1.5, 35, 21, 3, "F");
+      }
       // Proportional rectangular logo rendering (16:9 / 1.77 aspect ratio)
       doc.addImage(logoBase64, ext, margin, logoY, 32, 18);
     } catch {
@@ -236,12 +255,7 @@ export async function downloadInvoicePdf(
   }
 
   // ─── 3. COMPANY NAME & LEGAL INFO (header) ────────────────────────────────
-  const textStartX = logoBase64 ? margin + 36 : margin;
-  const isDarkT =
-    templateStyle === "dark" ||
-    templateStyle === "luxury" ||
-    templateStyle === "modern" ||
-    templateStyle === "corporate";
+  const textStartX = logoBase64 ? margin + 38 : margin;
 
   doc.setTextColor(isDarkT ? 255 : 30, isDarkT ? 255 : 41, isDarkT ? 255 : 59);
   doc.setFont("helvetica", "bold");
@@ -359,16 +373,26 @@ export async function downloadInvoicePdf(
   doc.setFontSize(8.5);
   doc.setTextColor(templateStyle === "dark" ? 255 : 40);
 
-  const emailTrimmed = (userEmail || "Customer").substring(0, 36);
+  const emailTrimmed = (inv.customer_name || userEmail || "Customer").substring(0, 36);
   doc.text(emailTrimmed, margin + 100, billY + 12);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
   doc.setTextColor(templateStyle === "dark" ? 200 : 100);
 
-  doc.text("Premium Learnify Account Holder", margin + 100, billY + 17);
-  if (inv.gstin) doc.text(`GSTIN: ${inv.gstin}`, margin + 100, billY + 23);
-  else if (inv.payment_method) {
-    doc.text(`Payment: ${inv.payment_method}`, margin + 100, billY + 23);
+  const subBillTo = [
+    inv.customer_name && userEmail ? userEmail : null,
+    inv.customer_phone || null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  doc.text(subBillTo || "Learnify AI Verified Learner", margin + 100, billY + 17);
+  if (inv.customer_address) {
+    const addrLines = doc.splitTextToSize(inv.customer_address, 80).slice(0, 2);
+    doc.text(addrLines, margin + 100, billY + 21.5);
+  } else if (inv.gstin) {
+    doc.text(`GSTIN: ${inv.gstin}`, margin + 100, billY + 22);
+  } else if (inv.payment_method) {
+    doc.text(`Payment: ${inv.payment_method}`, margin + 100, billY + 22);
   }
 
   // ─── 8. LINE ITEMS TABLE ──────────────────────────────────────────────────
@@ -394,8 +418,15 @@ export async function downloadInvoicePdf(
   }
 
   const rawTotal = Number(inv.total_inr || inv.amount_inr || 0);
-  const subtotal = Number(inv.subtotal_inr || (rawTotal > 0 ? Math.round((rawTotal / 1.18) * 100) / 100 : 0));
-  const tax = Number(inv.tax_inr || (rawTotal > 0 ? Math.round((rawTotal - subtotal) * 100) / 100 : 0));
+  const taxMode = inv.tax_mode || "cgst_sgst";
+  const subtotal = Number(
+    inv.subtotal_inr ??
+      (taxMode === "none" ? rawTotal : rawTotal > 0 ? Math.round((rawTotal / 1.18) * 100) / 100 : 0),
+  );
+  const tax = Number(
+    inv.tax_inr ??
+      (taxMode === "none" ? 0 : rawTotal > 0 ? Math.round((rawTotal - subtotal) * 100) / 100 : 0),
+  );
   const cgst = Math.round((tax / 2) * 100) / 100;
   const sgst = Math.round((tax - cgst) * 100) / 100;
 
@@ -426,10 +457,17 @@ export async function downloadInvoicePdf(
     head: [["#", "Description", "Qty", "Rate (INR)", "Amount (INR)"]],
     body: tableBody.map((row, i) => [(i + 1).toString(), row[0], row[1], row[2], row[3]]),
     foot: [
-      ...(tax > 0 ? [["", "Subtotal", "", "", `INR ${subtotal.toFixed(2)}`]] : []),
-      ...(tax > 0 ? [["", "CGST @ 9% (SAC 998431 - Online Education)", "", "", `INR ${cgst.toFixed(2)}`]] : []),
-      ...(tax > 0 ? [["", "SGST @ 9% (SAC 998431 - Online Education)", "", "", `INR ${sgst.toFixed(2)}`]] : []),
-      ["", "TOTAL AMOUNT PAID", "", "", `INR ${Number(inv.total_inr).toFixed(2)}`],
+      ...(tax > 0 ? [["", "Taxable Subtotal", "", "", `INR ${subtotal.toFixed(2)}`]] : []),
+      ...(tax > 0 && taxMode !== "igst"
+        ? [
+            ["", "CGST @ 9% (SAC 998431 - Online Education)", "", "", `INR ${cgst.toFixed(2)}`],
+            ["", "SGST @ 9% (SAC 998431 - Online Education)", "", "", `INR ${sgst.toFixed(2)}`],
+          ]
+        : []),
+      ...(tax > 0 && taxMode === "igst"
+        ? [["", "IGST @ 18% (SAC 998431 - Online Education)", "", "", `INR ${tax.toFixed(2)}`]]
+        : []),
+      ["", "TOTAL AMOUNT", "", "", `INR ${Number(inv.total_inr).toFixed(2)}`],
     ],
     columnStyles: {
       0: { cellWidth: 8, halign: "center" },
@@ -480,9 +518,12 @@ export async function downloadInvoicePdf(
   const payDetails = [
     `Invoice: ${inv.invoice_number || ""}`,
     `Status: ${(inv.status || "").toUpperCase()}`,
-    `Place of Supply: Karnataka (State Code 29)`,
+    `Place of Supply: ${inv.place_of_supply || "Karnataka (State Code 29)"}`,
     `HSN/SAC: 998431 (Online Education)`,
-    ...(inv.cashfree_order_id ? [`Order ID: ${inv.cashfree_order_id}`] : []),
+    `Gateway: ${inv.payment_gateway || "Razorpay"}`,
+    ...(inv.transaction_id || inv.cashfree_order_id
+      ? [`Txn ID: ${inv.transaction_id || inv.cashfree_order_id}`]
+      : []),
     ...(inv.payment_method ? [`Method: ${inv.payment_method}`] : []),
   ];
   payDetails.forEach((txt, i) => {
@@ -563,11 +604,11 @@ export async function downloadInvoicePdf(
   // ─── 14. WATERMARK ────────────────────────────────────────────────────────
   if (branding.watermark) {
     doc.saveGraphicsState();
-    doc.setGState(new (doc as any).GState({ opacity: 0.05 }));
-    doc.setFontSize(56);
+    doc.setGState(new (doc as any).GState({ opacity: 0.035 }));
+    doc.setFontSize(52);
     doc.setTextColor(34, 197, 94);
     doc.setFont("helvetica", "bold");
-    doc.text(branding.watermark.toUpperCase(), pageW / 2, 160, { align: "center" });
+    doc.text(branding.watermark.toUpperCase(), pageW / 2, 185, { align: "center" });
     doc.restoreGraphicsState();
   }
 

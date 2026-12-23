@@ -50,25 +50,17 @@ export const DEFAULT_CUSTOMIZATION = (mentorId: string): MentorCustomization => 
   customName: "",
   customTitle: "",
   customAvatarColor: "",
-  learnerBackground: "Full-stack engineer preparing for Staff / Principal interviews and architecture challenges.",
-  careerGoal: "Crack Tier-1 Tech Offer (Google / Uber / Microsoft / Atlassian) & scale distributed systems.",
+  learnerBackground: "",
+  careerGoal: "",
   preferredTone: "candid",
   customPrompt: "",
   plugins: { ...DEFAULT_PLUGINS },
-  googleConnected: true,
-  googleAccountEmail: "support.learnifyai@gmail.com",
-  googleDriveEnabled: true,
-  customSkills: [
-    {
-      id: "skill-sys-design",
-      name: "Distributed Systems Architecture Guidelines (v2.4).md",
-      size: "14.2 KB",
-      content: "# Distributed Systems Evaluation Framework\n- P99 Latency targets < 80ms\n- Consistent hashing for state partitioning\n- Circuit breakers & backpressure queues",
-      uploadedAt: new Date().toISOString(),
-    },
-  ],
-  mentorLevel: 2,
-  mentorXp: 1850,
+  googleConnected: false,
+  googleAccountEmail: "",
+  googleDriveEnabled: false,
+  customSkills: [],
+  mentorLevel: 1,
+  mentorXp: 0,
   updatedAt: new Date().toISOString(),
 });
 
@@ -113,18 +105,47 @@ export function openGmailCompose(opts: { to?: string; subject: string; body: str
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
+export function parseCsvRows(csvData: string): string[][] {
+  return csvData
+    .trim()
+    .split(/\r?\n/)
+    .filter((line) => line.trim().length > 0)
+    .map((line) => {
+      const cells: string[] = [];
+      let current = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === "," && !inQuotes) {
+          cells.push(current.trim());
+          current = "";
+        } else {
+          current += ch;
+        }
+      }
+      cells.push(current.trim());
+      return cells;
+    });
+}
+
 export function openGoogleDocsWithContent(title: string, markdownContent: string): void {
-  // 1. Copy formatted text to clipboard so user can simply Paste (Ctrl+V / Cmd+V)
-  navigator.clipboard.writeText(`# ${title}\n\n${markdownContent}`);
-  // 2. Open new Google Doc in full screen
+  // Copy formatted text to clipboard so user can paste cleanly into a new Doc
+  navigator.clipboard?.writeText(`# ${title}\n\n${markdownContent}`).catch(() => {});
   window.open("https://docs.google.com/document/create", "_blank", "noopener,noreferrer");
 }
 
 export function openGoogleSheetsWithData(title: string, csvData: string): void {
-  // 1. Copy CSV/TSV table to clipboard so it immediately pastes into cells
-  const tsv = csvData.replace(/,/g, "\t");
-  navigator.clipboard.writeText(tsv);
-  // 2. Open new Google Sheet in full screen
+  // Preserve commas inside quoted fields (e.g. "₹85,00,000") by building true TSV rows
+  const rows = parseCsvRows(csvData);
+  const tsv = rows.map((r) => r.join("\t")).join("\n");
+  navigator.clipboard?.writeText(tsv).catch(() => {});
   window.open("https://sheets.new", "_blank", "noopener,noreferrer");
 }
 

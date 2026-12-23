@@ -21,6 +21,7 @@ import {
   openGoogleDocsWithContent,
   openGoogleSheetsWithData,
   openGoogleSlidesWithDeck,
+  parseCsvRows,
   downloadFile,
 } from "./mentorCustomization";
 
@@ -142,7 +143,7 @@ export function GoogleDocsActionCard({
         <div className="flex items-center justify-between pt-1 border-t border-border/40">
           <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-            Google Drive: Ready
+            Ready · Copy &amp; Export (.MD)
           </span>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={handleDownload} className="h-7 text-xs gap-1">
@@ -180,10 +181,7 @@ export function GoogleSheetsActionCard({
   title: string;
   csvData: string;
 }) {
-  const rows = csvData
-    .trim()
-    .split("\n")
-    .map((r) => r.split(",").map((c) => c.trim().replace(/^"|"$/g, "")));
+  const rows = parseCsvRows(csvData);
   const headers = rows[0] || [];
   const bodyRows = rows.slice(1);
 
@@ -236,7 +234,7 @@ export function GoogleSheetsActionCard({
         <div className="flex items-center justify-between pt-1 border-t border-border/40">
           <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-            Google Drive: Ready
+            TSV / CSV Ready
           </span>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={handleDownloadCsv} className="h-7 text-xs gap-1">
@@ -338,7 +336,7 @@ export function GoogleSlidesActionCard({
             </Button>
             <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1 ml-1">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              Drive Synced
+              Export Ready
             </span>
           </div>
 

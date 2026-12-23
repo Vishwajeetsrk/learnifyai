@@ -1138,27 +1138,27 @@ This portfolio website was generated with Learnify AI Portfolio Builder.
           <TabsList className="bg-muted/90 dark:bg-slate-900/90 border border-border/80 p-1 rounded-xl max-w-full overflow-x-auto justify-start sm:justify-center flex-nowrap scrollbar-none shadow-xs">
             <TabsTrigger
               value="form"
-              className="text-xs sm:text-sm shrink-0 font-medium text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all"
+              className="text-xs sm:text-sm shrink-0 font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm transition-all cursor-pointer"
             >
-              <Sparkles className="h-3.5 w-3.5 mr-1.5 text-primary" /> Build
+              <Sparkles className="h-3.5 w-3.5 mr-1.5" /> Build
             </TabsTrigger>
             <TabsTrigger
               value="ide"
-              className="text-xs sm:text-sm shrink-0 font-medium text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all"
+              className="text-xs sm:text-sm shrink-0 font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm transition-all cursor-pointer"
             >
-              <Code2 className="h-3.5 w-3.5 mr-1.5 text-indigo-500 dark:text-indigo-400" /> Code Studio (IDE)
+              <Code2 className="h-3.5 w-3.5 mr-1.5" /> Code Studio (IDE)
             </TabsTrigger>
             <TabsTrigger
               value="plan"
-              className="text-xs sm:text-sm shrink-0 font-medium text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all"
+              className="text-xs sm:text-sm shrink-0 font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm transition-all cursor-pointer"
             >
-              <FolderOpen className="h-3.5 w-3.5 mr-1.5 text-amber-500 dark:text-amber-400" /> Plan
+              <FolderOpen className="h-3.5 w-3.5 mr-1.5" /> Plan
             </TabsTrigger>
             <TabsTrigger
               value="live"
-              className="text-xs sm:text-sm shrink-0 font-medium text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-slate-950 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all"
+              className="text-xs sm:text-sm shrink-0 font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm transition-all cursor-pointer"
             >
-              <Eye className="h-3.5 w-3.5 mr-1.5 text-emerald-500 dark:text-emerald-400" /> Live Preview
+              <Eye className="h-3.5 w-3.5 mr-1.5" /> Live Preview
             </TabsTrigger>
           </TabsList>
           {tab === "ide" && (

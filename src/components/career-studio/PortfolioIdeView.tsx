@@ -721,20 +721,20 @@ export function PortfolioIdeView({
       )}
     >
       {/* ================= TOP IDE TOOLBAR ================= */}
-      <header className="flex items-center justify-between px-3 sm:px-4 py-2 bg-slate-900 border-b border-border/70 flex-wrap gap-2.5 shrink-0">
+      <header className="flex items-center justify-between px-3 sm:px-4 py-2 bg-slate-900 border-b border-slate-800 flex-wrap gap-2.5 shrink-0 text-slate-100">
         {/* Left: Window Controls + Project Label + Save Status */}
         <div className="flex items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => setIsSidebarOpen((v) => !v)}
-            className="hidden lg:flex items-center justify-center p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-muted-foreground hover:text-foreground border border-border/50 transition cursor-pointer"
+            className="hidden lg:flex items-center justify-center p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition cursor-pointer"
             title={isSidebarOpen ? "Collapse Explorer (Ctrl+B)" : "Expand Explorer (Ctrl+B)"}
           >
             <FolderTree className="h-3.5 w-3.5 text-indigo-400" />
           </button>
           <div className="flex items-center gap-2">
             <Code2 className="h-4 w-4 text-indigo-400 shrink-0" />
-            <span className="text-xs font-mono font-bold text-foreground truncate max-w-[140px] sm:max-w-none">
+            <span className="text-xs font-mono font-bold text-slate-100 truncate max-w-[140px] sm:max-w-none">
               {portfolioData.fullName || "Developer"} Studio
             </span>
           </div>

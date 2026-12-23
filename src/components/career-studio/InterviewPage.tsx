@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import GlyphMoundVoiceInput from "@/components/ui/glyph-mound-voice-input";
 import {
   Mic,
   MicOff,
@@ -1897,22 +1898,22 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
   const mainContent = (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
       {/* Studio Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-3xl bg-gradient-to-r from-slate-900 via-emerald-950/40 to-slate-900 border border-emerald-900/40 shadow-xl backdrop-blur-xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-3xl bg-gradient-to-r from-[#174422] via-[#245F30] to-[#174422] border border-[#347A3D]/50 shadow-xl">
         <div className="flex items-center gap-3.5">
-          <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#347A3D] via-emerald-600 to-[#174422] grid place-items-center shadow-lg shadow-emerald-950/50">
+          <div className="h-12 w-12 rounded-2xl bg-white/15 border border-white/20 grid place-items-center shadow-lg shrink-0">
             <Briefcase className="h-6 w-6 text-white" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-2xl sm:text-3xl font-display font-bold tracking-tight text-white">
                 Interview Prep Studio
               </h1>
-              <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/30 text-[10px] font-semibold">
+              <Badge className="bg-white/15 text-emerald-100 border-white/25 text-[10px] font-semibold">
                 AI 4.0 Pro
               </Badge>
             </div>
-            <p className="text-slate-400 text-xs sm:text-sm">
-              Practice mock interviews with realistic AI interviewers, speech recognition & instant scoring
+            <p className="text-emerald-100/90 text-xs sm:text-sm mt-0.5">
+              Practice mock interviews with realistic AI interviewers, speech recognition &amp; instant scoring
             </p>
           </div>
         </div>
@@ -1922,17 +1923,17 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
             <Button
               size="sm"
               variant="outline"
-              className="h-8 text-xs font-semibold gap-1.5 border-slate-700 bg-slate-900/80 text-slate-300 hover:bg-slate-800"
+              className="h-8 text-xs font-semibold gap-1.5 border-white/25 bg-black/25 text-white hover:bg-black/40 hover:text-white cursor-pointer"
               onClick={() => setShowTroubleshooter(true)}
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-400" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-300" />
               <span>Devices</span>
             </Button>
 
             <Button
               size="sm"
               variant="outline"
-              className="h-8 text-xs font-bold gap-1 text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 border-rose-500/30 shrink-0 cursor-pointer"
+              className="h-8 text-xs font-bold gap-1 text-rose-200 hover:text-white hover:bg-rose-600/80 border-rose-400/40 bg-rose-950/50 shrink-0 cursor-pointer"
               onClick={() => setShowExitDialog(true)}
             >
               <XCircle className="h-3.5 w-3.5" />
@@ -2288,6 +2289,20 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
                       )}
                     </div>
                   </div>
+
+                  {/* Interactive Voice Dictation Visualizer (GlyphMoundVoiceInput) */}
+                  {(isRecording || micActive) && micStatus !== "denied" && (
+                    <div className="rounded-2xl overflow-hidden border border-border/60 bg-slate-950/90 p-1">
+                      <GlyphMoundVoiceInput
+                        variant="dots"
+                        isListening={isRecording}
+                        liveTranscript={userAnswer}
+                        onToggleListening={toggleVoiceRecording}
+                        placeholder="Tap the mic button on the right to start voice dictation..."
+                        listeningLabel="Recording your answer live..."
+                      />
+                    </div>
+                  )}
 
                   {/* Textarea */}
                   <div className="space-y-1.5">

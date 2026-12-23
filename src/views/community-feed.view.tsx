@@ -109,6 +109,7 @@ export default function CommunityPage() {
         bulletList: {},
         codeBlock: {},
         blockquote: {},
+        underline: false,
       }),
       Highlight.configure({ multicolor: true }),
       UnderlineExt,

@@ -11,12 +11,22 @@ import {
   Server,
   Cpu,
   Layers,
+  Globe,
+  ShieldCheck,
+  BarChart3,
+  Users,
+  Compass,
+  Cloud,
 } from "lucide-react";
 
-export const SKILL_LOGOS: Record<
-  string,
-  { devicon?: string; simpleIcons?: string; lucide?: React.ElementType; brand?: string }
-> = {
+export type SkillLogoInfo = {
+  devicon?: string;
+  simpleIcons?: string;
+  lucide?: React.ElementType;
+  brand?: string;
+};
+
+export const SKILL_LOGOS: Record<string, SkillLogoInfo> = {
   // Programming Languages
   Python: { devicon: "python/python-original.svg" },
   JavaScript: { devicon: "javascript/javascript-original.svg" },
@@ -119,7 +129,7 @@ export const SKILL_LOGOS: Record<
   Android: { devicon: "android/android-original.svg" },
   iOS: { devicon: "apple/apple-original.svg" },
   Figma: { devicon: "figma/figma-original.svg" },
-  Canva: { simpleIcons: "canva" },
+  Canva: { lucide: Palette },
   Supabase: { simpleIcons: "supabase" },
   Firebase: { simpleIcons: "firebase" },
   Vercel: { simpleIcons: "vercel" },
@@ -152,7 +162,7 @@ export const SKILL_LOGOS: Record<
   Razorpay: { simpleIcons: "razorpay" },
 };
 
-export function getNormalizedLogo(skill: string) {
+export function getNormalizedLogo(skill: string): SkillLogoInfo {
   if (SKILL_LOGOS[skill]) return SKILL_LOGOS[skill];
 
   // Fuzzy match
@@ -181,10 +191,24 @@ export function getNormalizedLogo(skill: string) {
   if (lower.includes("figma") || lower.includes("design")) return SKILL_LOGOS["Figma"];
   if (lower.includes("ai") || lower.includes("llm") || lower.includes("prompt"))
     return SKILL_LOGOS["Generative AI"];
+  if (lower.includes("cloud")) return { lucide: Cloud };
+  if (lower.includes("network") || lower.includes("web") || lower.includes("internet"))
+    return { lucide: Globe };
+  if (lower.includes("compliance") || lower.includes("security") || lower.includes("privacy") || lower.includes("legal"))
+    return { lucide: ShieldCheck };
+  if (lower.includes("analytics") || lower.includes("data") || lower.includes("metric") || lower.includes("bi"))
+    return { lucide: BarChart3 };
+  if (lower.includes("leader") || lower.includes("team") || lower.includes("communi") || lower.includes("hr"))
+    return { lucide: Users };
+  if (lower.includes("strateg") || lower.includes("product") || lower.includes("business") || lower.includes("roadmap"))
+    return { lucide: Compass };
+  if (lower.includes("tech") || lower.includes("architect") || lower.includes("system"))
+    return { lucide: Cpu };
+  if (lower.includes("canva") || lower.includes("ui") || lower.includes("ux"))
+    return { lucide: Palette };
 
-  // Direct simpleicon slug attempt
-  const simpleSlug = lower.replace(/[^a-z0-9]/g, "");
-  return { simpleIcons: simpleSlug };
+  // Fallback safely to crisp inline SVG icon instead of firing 404 requests to simpleicons CDN
+  return { lucide: Code };
 }
 
 export function SkillBadge({

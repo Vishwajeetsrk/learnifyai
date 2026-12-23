@@ -120,10 +120,12 @@ const PERSONA_RULES: KeywordRule[] = [
 ];
 
 export function detectPersona(data: Partial<PortfolioData>): PersonaDetectionResult {
+  const sanitizedBio = (data.bio || "").replace(/\blearnify\s*ai\b/gi, "");
+  const sanitizedName = (data.fullName || "").replace(/\blearnify\s*ai\b/gi, "");
   const corpus = [
-    data.fullName || "",
+    sanitizedName,
     data.tagline || "",
-    data.bio || "",
+    sanitizedBio,
     data.skills || "",
     data.tools || "",
     ...(data.projects || []).map((p) => `${p.name} ${p.description} ${p.techStack || ""}`),

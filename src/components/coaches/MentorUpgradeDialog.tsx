@@ -99,14 +99,34 @@ export function MentorUpgradeDialog({
   };
 
   const handleToggleGoogleAuth = () => {
-    const nextState = !config.googleConnected;
+    if (config.googleConnected) {
+      const updated = {
+        ...config,
+        googleConnected: false,
+        googleAccountEmail: "",
+        googleDriveEnabled: false,
+      };
+      setConfig(updated);
+      saveMentorCustomization(updated);
+      toast.success("Google Workspace account disconnected.");
+      return;
+    }
+
+    const email = (config.googleAccountEmail || "").trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      toast.error("Enter a valid Google email below to link Workspace quick-export.");
+      return;
+    }
+
     const updated = {
       ...config,
-      googleConnected: nextState,
-      googleAccountEmail: nextState ? "support.learnifyai@gmail.com" : "",
+      googleConnected: true,
+      googleAccountEmail: email,
+      googleDriveEnabled: true,
     };
     setConfig(updated);
-    toast.success(nextState ? "Google Workspace & Drive connected successfully!" : "Google account disconnected.");
+    saveMentorCustomization(updated);
+    toast.success(`Workspace export preferences linked for ${email}`);
   };
 
   const handleSkillUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -114,25 +134,31 @@ export function MentorUpgradeDialog({
     if (!files || files.length === 0) return;
 
     Array.from(files).forEach((file) => {
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error(`${file.name} exceeds 5 MB limit.`);
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (event) => {
         const content = (event.target?.result as string) || "";
         const newSkill: CustomSkillFile = {
           id: `skill-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           name: file.name,
-          size: `${(file.size / 1024).toFixed(1)} KB`,
-          content: content.slice(0, 30000), // Protect context budget
+          size: `${Math.max(0.1, file.size / 1024).toFixed(1)} KB`,
+          content: content.slice(0, 30000),
           uploadedAt: new Date().toISOString(),
         };
 
         setConfig((prev) => {
           const list = prev.customSkills || [];
-          return {
+          const updated = {
             ...prev,
             customSkills: [...list.filter((s) => s.name !== file.name), newSkill],
           };
+          saveMentorCustomization(updated);
+          return updated;
         });
-        toast.success(`Skill file loaded: ${file.name}`);
+        toast.success(`Skill file loaded & active in memory: ${file.name}`);
       };
       reader.readAsText(file);
     });
@@ -141,10 +167,14 @@ export function MentorUpgradeDialog({
   };
 
   const handleDeleteSkill = (skillId: string) => {
-    setConfig((prev) => ({
-      ...prev,
-      customSkills: (prev.customSkills || []).filter((s) => s.id !== skillId),
-    }));
+    setConfig((prev) => {
+      const updated = {
+        ...prev,
+        customSkills: (prev.customSkills || []).filter((s) => s.id !== skillId),
+      };
+      saveMentorCustomization(updated);
+      return updated;
+    });
     toast.info("Skill engine file removed from mentor memory.");
   };
 
@@ -376,9 +406,9 @@ export function MentorUpgradeDialog({
         {/* Tab 2: Skills & Plugins (Gmail, Google Docs, Sheets, Slides, GitHub, Web Search) */}
         {activeTab === "plugins" && (
           <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
-            {/* Google Workspace & Drive Cloud Account Auth Card */}
+            {/* Google Workspace Export Configuration Card */}
             <div className="p-4 rounded-2xl border border-primary/30 bg-primary/5 space-y-3">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-card border flex items-center justify-center shrink-0 shadow-xs">
                     {/* Official Google Brand SVG */}
@@ -391,21 +421,21 @@ export function MentorUpgradeDialog({
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-foreground">Google Workspace &amp; Drive</span>
-                      {config.googleConnected ? (
+                      <span className="text-xs font-bold text-foreground">Google Workspace Export</span>
+                      {config.googleConnected && config.googleAccountEmail ? (
                         <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-500/30 font-semibold">
-                          Connected
+                          Linked
                         </Badge>
                       ) : (
                         <Badge variant="outline" className="text-[10px] bg-muted text-muted-foreground">
-                          Disconnected
+                          Clipboard / File Mode
                         </Badge>
                       )}
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-0.5">
-                      {config.googleConnected
-                        ? `Account: ${config.googleAccountEmail || "support.learnifyai@gmail.com"} · Scopes: Drive, Docs, Sheets, Slides`
-                        : "Connect your Google account to auto-save and view live cloud preview links in chat."}
+                      {config.googleConnected && config.googleAccountEmail
+                        ? `Target Google account: ${config.googleAccountEmail} (opens Docs / Sheets / Slides tabs with clipboard sync)`
+                        : "Enter your Google email or use 1-click clipboard + Docs/Sheets/Slides launchers and .MD/.CSV downloads."}
                     </p>
                   </div>
                 </div>
@@ -414,25 +444,37 @@ export function MentorUpgradeDialog({
                   size="sm"
                   variant={config.googleConnected ? "outline" : "default"}
                   onClick={handleToggleGoogleAuth}
-                  className="h-8 text-xs font-semibold gap-1.5 shrink-0"
+                  className="h-8 text-xs font-semibold gap-1.5 shrink-0 cursor-pointer"
                 >
                   {config.googleConnected ? (
                     <>
-                      <Lock className="w-3.5 h-3.5 text-muted-foreground" /> Disconnect
+                      <Lock className="w-3.5 h-3.5 text-muted-foreground" /> Unlink
                     </>
                   ) : (
                     <>
-                      <Unlock className="w-3.5 h-3.5 text-primary" /> Connect Google
+                      <Unlock className="w-3.5 h-3.5" /> Link Email
                     </>
                   )}
                 </Button>
               </div>
 
+              {!config.googleConnected && (
+                <div className="pt-2 border-t border-border/50">
+                  <Input
+                    type="email"
+                    value={config.googleAccountEmail || ""}
+                    onChange={(e) => setConfig({ ...config, googleAccountEmail: e.target.value })}
+                    placeholder="your.name@gmail.com (for Gmail / Docs / Sheets handoff)"
+                    className="h-8 text-xs bg-background"
+                  />
+                </div>
+              )}
+
               {config.googleConnected && (
                 <div className="pt-2 border-t border-border/50 flex items-center justify-between text-xs">
                   <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                    Auto-save generated artifacts directly to user's Google Drive folder
+                    Auto-copy formatted Docs/Sheets/Slides payloads when launching Google tabs
                   </span>
                   <Switch
                     checked={config.googleDriveEnabled ?? true}

@@ -167,17 +167,31 @@ export function PortfolioFactoryControls({
           </div>
         </div>
 
-        {/* Regenerate / Re-roll button */}
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={handleRegenerateDesign}
-          className="h-8 text-xs gap-1.5 font-medium border-primary/20 hover:border-primary/40 hover:bg-primary/5"
-          title="Regenerate theme, palette, and composition while preserving user data"
-        >
-          <Shuffle className="h-3.5 w-3.5 text-primary" />
-          <span>Regenerate Design</span>
-        </Button>
+        {/* Brand & Regenerate actions */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {currentPaletteId !== "learnify-brand" && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleSelectPalette("learnify-brand")}
+              className="h-8 text-xs gap-1.5 font-medium border-primary/25 hover:border-primary/50 hover:bg-primary/5 text-primary cursor-pointer"
+              title="Apply official Learnify AI signature brand palette"
+            >
+              <Palette className="h-3.5 w-3.5" />
+              <span>Learnify Brand</span>
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleRegenerateDesign}
+            className="h-8 text-xs gap-1.5 font-medium border-primary/20 hover:border-primary/40 hover:bg-primary/5 cursor-pointer"
+            title="Regenerate theme, palette, and composition while preserving user data"
+          >
+            <Shuffle className="h-3.5 w-3.5 text-primary" />
+            <span>Regenerate Design</span>
+          </Button>
+        </div>
       </div>
 
       {/* Control Pickers Bar */}

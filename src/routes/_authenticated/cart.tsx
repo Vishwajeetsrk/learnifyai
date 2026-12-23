@@ -18,6 +18,7 @@ import { createRazorpayWalletOrder, verifyRazorpayWalletPayment } from "@/lib/pa
 import { CelebrationOverlay } from "@/components/CelebrationOverlay";
 import { PaymentLoader } from "@/components/PaymentLoader";
 import { ContextualLegalNotice } from "@/components/legal/ContextualLegalNotice";
+import CouponDustCheckout, { type CouponDustCoupon } from "@/components/ui/coupon-dust-checkout";
 
 export const Route = createFileRoute("/_authenticated/cart")({
   head: () => ({ meta: [{ title: "Cart — Learnify AI" }] }),
@@ -304,6 +305,41 @@ function CartPage() {
             <div className="rounded-2xl border bg-card p-5 shadow-card h-fit sticky top-4 space-y-4">
               <h3 className="font-display font-semibold">Order summary</h3>
 
+              {/* Interactive Coupon Dust Ticket Strip & Checkout Preview */}
+              {Object.keys(coupons).length > 0 && (
+                <CouponDustCheckout
+                  coupons={Object.entries(coupons)
+                    .filter(([, c]) => c.type === "percent")
+                    .slice(0, 5)
+                    .map(([code, c]): CouponDustCoupon => ({
+                      code,
+                      percent: Number(c.value) || 10,
+                    }))}
+                  subtotal={subtotal}
+                  currency="₹"
+                  itemLabel={`${items.length} Course${items.length === 1 ? "" : "s"}`}
+                  address="Instant Learnify AI Portal Enrollment"
+                  buttonLabel={`Pay ${inr(total)}`}
+                  onApply={(code) => {
+                    if (!code) {
+                      setAppliedCoupon(null);
+                      setCouponInput("");
+                      return;
+                    }
+                    setCouponInput(code);
+                    setAppliedCoupon(code);
+                    toast.success(`Coupon applied: ${coupons[code]?.label || code}`);
+                  }}
+                  onPlaceOrder={() => {
+                    if (!legalAccepted) {
+                      toast.error("Accept the Terms & Refund Policy below before paying via Razorpay.");
+                      return;
+                    }
+                    void pay();
+                  }}
+                />
+              )}
+
               {/* Coupon */}
               <div className="space-y-2">
                 <label className="text-xs font-medium flex items-center gap-1.5">
@@ -361,13 +397,13 @@ function CartPage() {
                 </div>
               </div>
 
-              {/* Payment method — Cashfree only */}
+              {/* Payment method — Razorpay */}
               <div className="space-y-2">
                 <label className="text-xs font-medium">Payment method</label>
                 <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-primary shrink-0" />
                   <span>
-                    Secure checkout via <strong>Cashfree</strong> (card, UPI, netbanking).
+                    Secure checkout via <strong>Razorpay</strong> (UPI, Cards, NetBanking).
                   </span>
                 </div>
               </div>

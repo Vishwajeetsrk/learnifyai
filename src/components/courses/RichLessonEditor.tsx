@@ -47,8 +47,10 @@ export function RichLessonEditor({
   onAiGenerate,
   isAiGenerating = false,
 }: RichLessonEditorProps) {
-  const [activeTab, setActiveTab] = useState<"edit" | "preview">("edit");
+  const [activeTab, setActiveTab] = useState<"edit" | "split" | "preview">("edit");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const wordCount = value.trim() ? value.trim().split(/\s+/).length : 0;
+  const readMins = Math.max(1, Math.round(wordCount / 180));
 
   const insertText = (prefix: string, suffix: string = "", defaultText: string = "") => {
     const textarea = textareaRef.current;
@@ -93,27 +95,39 @@ export function RichLessonEditor({
 
   return (
     <div className="rounded-xl border border-border/80 bg-card overflow-hidden shadow-sm space-y-0">
-      {/* Mode Switcher & Quick AI Actions */}
+      {/* AFFiNE-Inspired Mode Switcher (Doc / Split Canvas / Live Preview) */}
       <div className="flex flex-wrap items-center justify-between gap-2 p-2 border-b border-border/60 bg-muted/30">
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 flex-wrap">
           <Button
             type="button"
             size="sm"
             variant={activeTab === "edit" ? "default" : "ghost"}
             onClick={() => setActiveTab("edit")}
-            className="h-7 text-xs px-2.5 font-medium"
+            className="h-7 text-xs px-2.5 font-medium cursor-pointer"
           >
-            <Edit3 className="h-3.5 w-3.5 mr-1" /> Edit Content
+            <Edit3 className="h-3.5 w-3.5 mr-1" /> Doc Editor
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={activeTab === "split" ? "default" : "ghost"}
+            onClick={() => setActiveTab("split")}
+            className="hidden lg:inline-flex h-7 text-xs px-2.5 font-medium cursor-pointer"
+          >
+            <Layers className="h-3.5 w-3.5 mr-1" /> Split Canvas
           </Button>
           <Button
             type="button"
             size="sm"
             variant={activeTab === "preview" ? "default" : "ghost"}
             onClick={() => setActiveTab("preview")}
-            className="h-7 text-xs px-2.5 font-medium"
+            className="h-7 text-xs px-2.5 font-medium cursor-pointer"
           >
             <Eye className="h-3.5 w-3.5 mr-1" /> Live Preview
           </Button>
+          <Badge variant="outline" className="text-[10px] font-mono hidden sm:inline-flex ml-1">
+            {wordCount} words · {readMins} min read
+          </Badge>
         </div>
 
         {onAiGenerate && (
@@ -131,7 +145,7 @@ export function RichLessonEditor({
         )}
       </div>
 
-      {activeTab === "edit" && (
+      {(activeTab === "edit" || activeTab === "split") && (
         <>
           {/* MS Word-Style Formatting Toolbar */}
           <div className="flex flex-wrap items-center gap-1 p-2 border-b border-border/40 bg-muted/15 text-xs">
@@ -421,25 +435,38 @@ export function RichLessonEditor({
             </div>
           </div>
 
-          {/* Textarea */}
-          <div className="relative p-2">
-            <Textarea
-              ref={textareaRef}
-              rows={12}
-              value={value}
-              onChange={(e) => onChange(e.target.value)}
-              placeholder="Write comprehensive lesson content with formatted headings, code blocks, tables, interactive quizzes (:::quiz), and polls (:::poll)..."
-              className="w-full font-mono text-xs leading-relaxed min-h-[260px] border-none shadow-none focus-visible:ring-0 resize-y p-2"
-            />
+          {/* Editor Canvas (Single Doc or Split Canvas with Live Synchronized Block Render) */}
+          <div className={cn(activeTab === "split" ? "grid grid-cols-2 divide-x divide-border/50" : "")}>
+            <div className="relative p-2">
+              <Textarea
+                ref={textareaRef}
+                rows={12}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                placeholder="Write comprehensive lesson content with headings, code blocks, tables, interactive quizzes (:::quiz), and polls (:::poll)..."
+                className="w-full font-mono text-xs leading-relaxed min-h-[280px] border-none shadow-none focus-visible:ring-0 resize-y p-2"
+              />
+            </div>
+            {activeTab === "split" && (
+              <div className="p-4 max-h-[380px] overflow-y-auto bg-card/70">
+                {value.trim() ? (
+                  <InteractiveLessonContent content={value} />
+                ) : (
+                  <p className="text-xs text-muted-foreground italic text-center py-10">
+                    Start typing on the left to inspect interactive blocks live.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Status footer */}
-          <div className="flex items-center justify-between px-3 py-1.5 border-t border-border/40 bg-muted/20 text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-t border-border/40 bg-muted/20 text-[11px] text-muted-foreground">
             <span>
-              {value.length} characters · {value.split(/\r\n|\r|\n/).length} lines
+              {wordCount} words · {value.length} chars · {value.split(/\r\n|\r|\n/).length} lines
             </span>
             <span className="text-[10px]">
-              Supports Markdown, Tables, Code Blocks, Quizzes (:::quiz) &amp; Polls (:::poll)
+              Supports Markdown, Tables, Code IDE Blocks, Quizzes (:::quiz) &amp; Polls (:::poll)
             </span>
           </div>
         </>

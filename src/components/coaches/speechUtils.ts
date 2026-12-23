@@ -227,7 +227,18 @@ export function startSpeechRecognition({
     };
 
     recognition.onerror = (event: any) => {
-      onError?.(event);
+      const code = event?.error || "unknown";
+      const message =
+        code === "not-allowed" || code === "service-not-allowed"
+          ? "Microphone access was blocked by browser permissions or Permissions-Policy."
+          : code === "audio-capture"
+            ? "No microphone input device found."
+            : code === "no-speech"
+              ? "No speech detected."
+              : code === "network"
+                ? "Speech recognition network error."
+                : "Microphone input error.";
+      onError?.({ code, message, raw: event });
     };
 
     recognition.onend = () => {
