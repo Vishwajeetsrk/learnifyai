@@ -73,19 +73,20 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   const router = useRouter();
   useEffect(() => {
     reportLovableError(err, { boundary: "tanstack_root_error_component" });
-    // Auto-reload on stale build chunk error (when a new deployment replaces old JS chunks)
+    // Auto-reload ONLY once per 15s on genuine stale dynamic import chunk errors
     if (
       err?.message?.includes("Failed to fetch dynamically imported module") ||
       err?.message?.includes("Importing a module script failed") ||
-      err?.message?.includes("Cannot access") ||
-      err?.message?.includes("before initialization") ||
-      err?.name === "ChunkLoadError" ||
-      (err?.name === "ReferenceError" && err?.message?.includes("before initialization"))
+      err?.name === "ChunkLoadError"
     ) {
-      if (typeof window !== "undefined" && "caches" in window) {
-        caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))));
+      const lastReload = Number(sessionStorage.getItem("chunk_reload_ts") || "0");
+      if (Date.now() - lastReload > 15_000) {
+        sessionStorage.setItem("chunk_reload_ts", String(Date.now()));
+        if (typeof window !== "undefined" && "caches" in window) {
+          caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))));
+        }
+        window.location.reload();
       }
-      window.location.reload();
     }
   }, [err]);
 

@@ -59,6 +59,11 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { generatePortfolio, extractResumeFields } from "@/lib/resume.functions";
+import { getCareerProfileData, saveCareerProfileSection } from "@/lib/career-os.functions";
+import { getMyEntitlements } from "@/lib/entitlements.server";
+import { useAuth } from "@/hooks/use-auth";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { ResumeFileUpload } from "@/components/ResumeFileUpload";
 import { motion, AnimatePresence } from "framer-motion";
 import { CourseBrandLogo } from "@/components/courses/CourseBrandLogo";
@@ -212,8 +217,21 @@ function skillHtmlLogo(name: string): string {
 }
 
 export function PortfolioBuilderPage({ embedded = false }: { embedded?: boolean }) {
+  const { user } = useAuth();
   const generateFn = useServerFn(generatePortfolio);
   const extractFn = useServerFn(extractResumeFields);
+  const fetchCareerDataFn = useServerFn(getCareerProfileData);
+  const saveCareerDataFn = useServerFn(saveCareerProfileSection);
+  const fetchEntitlementsFn = useServerFn(getMyEntitlements);
+  const hydratedPortfolioUserRef = useRef<string | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+
+  const { data: entitlements } = useQuery({
+    enabled: !!user,
+    queryKey: ["my-entitlements", user?.id],
+    queryFn: () => fetchEntitlementsFn(),
+    staleTime: 1000 * 60 * 5,
+  });
   const [tab, setTab] = useState(() => {
     if (typeof window !== "undefined") {
       const search = new URLSearchParams(window.location.search);
@@ -235,7 +253,11 @@ export function PortfolioBuilderPage({ embedded = false }: { embedded?: boolean 
       const saved = localStorage.getItem("portfolio_builder_form");
       if (saved) {
         try {
-          return JSON.parse(saved);
+          const parsed = JSON.parse(saved);
+          // Clear legacy demo seed so logged-in user gets their real profile
+          if (parsed?.fullName?.toLowerCase() !== "linus torvalds") {
+            return parsed;
+          }
         } catch {}
       }
     }
@@ -253,6 +275,48 @@ export function PortfolioBuilderPage({ embedded = false }: { embedded?: boolean 
       style: "developer",
     };
   });
+
+  // Hydrate Portfolio Builder once per logged-in user from Canonical Career Profile
+  const currentUserId = user?.id ?? null;
+  useEffect(() => {
+    if (!currentUserId || hydratedPortfolioUserRef.current === currentUserId) return;
+    hydratedPortfolioUserRef.current = currentUserId;
+    let active = true;
+    fetchCareerDataFn({})
+      .then((res: any) => {
+        if (!active || !res) return;
+        const p = res.profile;
+        const cp = res.careerProfile;
+        const dbSkills = (res.skills || []).map((s: any) => s.skill_name).filter(Boolean);
+        setForm((prev: any) => ({
+          ...prev,
+          fullName: prev.fullName || p?.full_name || user?.user_metadata?.full_name || "",
+          tagline: prev.tagline || cp?.headline || "",
+          bio: prev.bio || p?.bio || "",
+          skills: prev.skills || dbSkills.join(", "),
+          experience:
+            prev.experience ||
+            (Array.isArray(cp?.experience)
+              ? cp.experience.map((e: any) => `${e.role} @ ${e.company} (${e.period || ""})`).join("\n")
+              : ""),
+          education:
+            prev.education ||
+            (Array.isArray(cp?.education)
+              ? cp.education.map((e: any) => `${e.degree} — ${e.institution}`).join("\n")
+              : ""),
+        }));
+        if (p?.avatar_url) {
+          setPhotoPreview((prev) => prev || p.avatar_url);
+        }
+        if (Array.isArray(cp?.projects) && cp.projects.length > 0) {
+          setProjects((prev) => (prev.length > 0 ? prev : cp.projects));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentUserId, user, fetchCareerDataFn]);
 
   const [projects, setProjects] = useState<ProjectEntry[]>(() => {
     if (typeof window !== "undefined") {
@@ -556,6 +620,22 @@ ${
   const handleGenerate = async () => {
     if (!form.fullName.trim()) return toast.error("Enter your full name");
     if (!form.skills.trim()) return toast.error("Enter your skills");
+    if (
+      entitlements &&
+      !entitlements.hasCareerPro &&
+      !entitlements.hasPro &&
+      entitlements.creditsAvailable <= 0
+    ) {
+      toast.error("Your monthly AI credits are used up. Upgrade your plan for unlimited portfolio generation.", {
+        action: {
+          label: "View Plans",
+          onClick: () => {
+            if (typeof window !== "undefined") window.location.assign("/pricing");
+          },
+        },
+      });
+      return;
+    }
 
     const portfolioForm = {
       ...form,
@@ -869,24 +949,89 @@ This portfolio website was generated with Learnify AI Portfolio Builder.
     }
   };
 
-  const handlePublish = () => {
+  const handleSavePortfolioDraft = async () => {
+    setSavingDraft(true);
+    try {
+      if (typeof window !== "undefined") {
+        localStorage.setItem("portfolio_builder_form", JSON.stringify(form));
+        localStorage.setItem("portfolio_builder_projects", JSON.stringify(projects));
+      }
+      if (user) {
+        await saveCareerDataFn({
+          data: {
+            headline: form.tagline,
+            projects,
+            source: "user_entered",
+          },
+        });
+      }
+      toast.success("Portfolio draft saved & synced!");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save draft");
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const handlePublish = async () => {
     if (!form.fullName.trim()) {
       toast.error("Enter your name first");
       return;
     }
     try {
-      const portfolio = { ...form, projects, photoPreview, publishedAt: new Date().toISOString() };
+      const portfolio = {
+        ...form,
+        projects,
+        photoPreview,
+        compiledHtml: canonicalSrcDoc,
+        publishedAt: new Date().toISOString(),
+      };
       const username = form.fullName
         .toLowerCase()
         .replace(/\s+/g, "-")
         .replace(/[^a-z0-9-]/g, "");
       localStorage.setItem(`learnify_portfolio_${username}`, JSON.stringify(portfolio));
+      if (user) {
+        await saveCareerDataFn({
+          data: {
+            headline: form.tagline,
+            projects,
+            portfolio_url: `https://www.learnifyai.in/p/${username}`,
+            source: "user_entered",
+          },
+        }).catch(() => {});
+      }
       setPublished(true);
-      toast.success(`Published at https://www.learnifyai.in/p/${username}`);
+      toast.success(`Portfolio deployed! Live link: https://www.learnifyai.in/p/${username}`);
     } catch {
       toast.error("Publish failed");
     }
   };
+
+  // Global keyboard shortcuts inside Portfolio Builder (Ctrl+S Save, Ctrl+Enter Preview, Ctrl+K AI Studio)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        handleSavePortfolioDraft();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        setTab("live");
+        toast.info("Switched to Live Preview");
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setTab("ide");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [form, projects, user]);
+
+  const activeSlug = form.fullName
+    ? form.fullName.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "")
+    : "your-name";
+  const deployUrl = `https://www.learnifyai.in/p/${activeSlug}`;
 
   const mainContent = (
     <div
@@ -901,24 +1046,76 @@ This portfolio website was generated with Learnify AI Portfolio Builder.
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex items-end justify-between gap-4 flex-wrap mb-6"
+          className="space-y-4 mb-6"
         >
-          <div>
-            <div className="text-xs uppercase tracking-widest text-primary font-medium flex items-center gap-1.5">
-              <FolderOpen className="h-3.5 w-3.5" /> Career Tools
+          <div className="flex items-end justify-between gap-4 flex-wrap">
+            <div>
+              <div className="text-xs uppercase tracking-widest text-primary font-medium flex items-center gap-1.5">
+                <FolderOpen className="h-3.5 w-3.5" /> Career Tools
+              </div>
+              <h1 className="mt-1 text-2xl sm:text-3xl font-display font-semibold tracking-tight">
+                Portfolio Builder
+              </h1>
+              <p className="text-muted-foreground mt-1 text-sm">
+                Personalized from your Career Profile — edit sections, optimize with AI, preview across devices &amp; deploy.
+              </p>
             </div>
-            <h1 className="mt-1 text-2xl sm:text-3xl font-display font-semibold tracking-tight">
-              Portfolio Builder
-            </h1>
-            <p className="text-muted-foreground mt-1 text-sm">
-              Create a stunning portfolio with projects, skills, and export to HTML.
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={savingDraft}
+                onClick={handleSavePortfolioDraft}
+                className="h-8 text-xs gap-1.5 cursor-pointer"
+              >
+                {savingDraft ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5 text-emerald-500" />}
+                Save Draft (Ctrl+S)
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handlePublish}
+                className="h-8 text-xs gap-1.5 cursor-pointer"
+              >
+                <Send className="h-3.5 w-3.5" /> {published ? "Update Deploy" : "Deploy Portfolio"}
+              </Button>
+              {published && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(deployUrl);
+                    toast.success("Copied deploy link: " + deployUrl);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-xs font-medium cursor-pointer"
+                >
+                  <Copy className="h-3 w-3" /> {deployUrl.replace("https://www.", "")}
+                </button>
+              )}
+            </div>
           </div>
-          {published && (
-            <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-200 gap-1 px-3 py-1.5 text-xs">
-              <Check className="h-3 w-3" /> Published
-            </Badge>
-          )}
+
+          {/* Subscription Plan, AI Credits & Shortcuts Bar */}
+          <div className="rounded-2xl border border-border/80 bg-card/80 p-3 sm:px-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Badge variant={entitlements?.hasCareerPro || entitlements?.hasPro ? "default" : "secondary"} className="text-[11px] font-bold">
+                Plan: {entitlements?.planName || "Free"}
+              </Badge>
+              <span className="text-muted-foreground">
+                AI Credits: <strong className="text-foreground font-mono">{entitlements?.creditsAvailable ?? 100}</strong> remaining
+              </span>
+              {!(entitlements?.hasCareerPro || entitlements?.hasPro) && (
+                <Link to="/pricing" className="text-primary font-semibold hover:underline inline-flex items-center gap-1">
+                  Upgrade to Pro / Career Pro <ArrowRight className="h-3 w-3" />
+                </Link>
+              )}
+            </div>
+            <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono text-muted-foreground">
+              <span className="px-1.5 py-0.5 rounded bg-muted border">Ctrl+S</span> Save
+              <span className="px-1.5 py-0.5 rounded bg-muted border">Ctrl+Enter</span> Preview
+              <span className="px-1.5 py-0.5 rounded bg-muted border">Ctrl+K</span> Code IDE
+            </div>
+          </div>
         </motion.div>
       )}
 

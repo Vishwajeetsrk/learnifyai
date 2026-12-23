@@ -196,7 +196,7 @@ export function PortfolioLivePreview({
       </div>
 
       {/* ================= VIEWPORT AREA ================= */}
-      <div className="flex-1 bg-slate-950 flex items-center justify-center p-2 sm:p-4 overflow-auto min-h-[480px]">
+      <div className="flex-1 bg-slate-950 flex items-center justify-center p-2 sm:p-4 overflow-auto min-h-[560px] h-[72vh] max-h-[880px]">
         {/* State: FAILED */}
         {buildStatus === "failed" && buildError ? (
           <div className="w-full max-w-xl p-6 rounded-2xl bg-slate-900 border border-rose-500/40 text-slate-100 shadow-2xl flex flex-col gap-4 animate-in fade-in duration-200">
@@ -266,9 +266,9 @@ export function PortfolioLivePreview({
           // State: READY or OUTDATED (Active Frame)
           <div
             className={cn(
-              "h-full w-full bg-background rounded-xl overflow-hidden shadow-2xl border border-border/80 transition-all duration-300 relative",
+              "h-full min-h-[520px] w-full bg-background rounded-xl overflow-hidden shadow-2xl border border-border/80 transition-all duration-300 relative",
               device === "tablet" && "max-w-[768px] border-4 border-slate-700 max-h-[1024px]",
-              device === "mobile" && "max-w-[390px] border-8 border-slate-800 rounded-3xl max-h-[844px]",
+              device === "mobile" && "max-w-[390px] border-8 border-slate-800 rounded-3xl h-[680px]",
             )}
           >
             {/* Mobile Device Notch Simulation */}

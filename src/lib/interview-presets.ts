@@ -1288,11 +1288,60 @@ export const PRESET_QUESTIONS: Record<string, Question[]> = {
       ],
       "followUp": "How do you respond when an executive says 'I personally don't like this color or layout' during a design review?"
     }
+  ],
+  "marketing": [
+    {
+      "question": "Design a full-funnel Social Media Marketing & content strategy from scratch for launching a new B2C SaaS or EdTech product across Instagram Reels, LinkedIn, and YouTube Shorts.",
+      "type": "strategy",
+      "tips": [
+        "Define target ICP, awareness/consideration/conversion funnel stages, and platform-native hooks",
+        "Balance short-form organic reach (Reels/Shorts) with authority-building carousel/video posts",
+        "Tie content pillars directly to measurable CAC, CTR, and trial signups"
+      ],
+      "expectedPoints": [
+        "Audience segmentation & platform-specific content pillars (hooks in first 3 seconds for Reels/Shorts, storytelling for LinkedIn)",
+        "Distribution & creator/community amplification cadence + repurposing workflow",
+        "Funnel attribution: impressions -> engagement rate -> profile/link CTR -> signup conversion",
+        "Iterative A/B testing of thumbnails, CTAs, and posting windows"
+      ],
+      "followUp": "If your first 2 weeks of Reels get views but zero signups, how do you diagnose and fix the bottleneck?"
+    },
+    {
+      "question": "How do you measure true ROI of social media campaigns beyond vanity metrics like likes and follower counts?",
+      "type": "analytics",
+      "tips": [
+        "Contrast vanity metrics with pipeline, assisted conversions, and LTV:CAC",
+        "Mention UTM tracking, cohort attribution, and landing page conversion rates"
+      ],
+      "expectedPoints": [
+        "Strict UTM parameter discipline across bio links, stories, ads, and creator posts",
+        "Funnel tracking from share/save rate & qualified profile visits to lead captures and paid conversions",
+        "Blended attribution (first-touch awareness + assisted conversions + branded search lift)",
+        "CAC payback period and retention differences by acquisition channel"
+      ],
+      "followUp": "How would you defend an organic brand campaign to a CFO demanding immediate 30-day ROAS?"
+    },
+    {
+      "question": "Walk through how you handled a campaign that underperformed or triggered negative community sentiment online. How did you turn it around?",
+      "type": "behavioral",
+      "tips": [
+        "Use STAR format with authentic communication speed and metrics",
+        "Show data-driven creative pivots and community moderation discipline"
+      ],
+      "expectedPoints": [
+        "Rapid sentiment assessment separating noisy trolls from legitimate customer pain points",
+        "Transparent, empathetic public response aligned with brand voice without defensiveness",
+        "Auditing creative hook/targeting mismatch and launching rapid iteration tests",
+        "Documented crisis playbook and clear post-mortem metrics showing recovery"
+      ],
+      "followUp": "What preventive review checklist do you run before publishing a high-visibility campaign today?"
+    }
   ]
 };
 
 export function getRoleKey(roleInput: string): string {
   const lower = (roleInput || "").toLowerCase().trim();
+  if (lower.includes("marketing") || lower.includes("social media") || lower.includes("seo") || lower.includes("growth") || lower.includes("content") || lower.includes("brand")) return "marketing";
   if (lower === "frontend" || lower.includes("front")) return "frontend";
   if (lower === "backend" || lower.includes("back")) return "backend";
   if (lower === "fullstack" || lower.includes("full") || lower.includes("stack")) return "fullstack";

@@ -1328,42 +1328,36 @@ function PublicProfilePage() {
                     </div>
                   </div>
 
-                  {/* Roles */}
-                  {roles && roles.length > 0 && (
-                    <div>
-                      <div className="text-xs text-muted-foreground font-medium mb-1">Role</div>
-                      <div className="flex flex-wrap gap-1">
-                        {roles.map((r: string) => {
-                          const isSuper = r === "super_admin";
-                          const isAdminRole = r === "admin";
-                          const isCreatorRole = r === "creator";
-                          return (
-                            <Badge
-                              key={r}
-                              className={cn(
-                                "text-[10px] font-semibold px-2 py-0.5 uppercase tracking-wider",
-                                isSuper
-                                  ? "bg-gradient-to-r from-red-500 to-rose-600 text-white border-0 shadow-md"
-                                  : isAdminRole
-                                    ? "bg-gradient-to-r from-violet-500 to-indigo-600 text-white border-0 shadow-sm"
-                                    : isCreatorRole
-                                      ? "bg-gradient-to-r from-amber-500 to-orange-600 text-white border-0 shadow-sm"
-                                      : "bg-secondary text-secondary-foreground",
-                              )}
-                            >
-                              {r === "super_admin"
-                                ? "Super Admin"
-                                : r === "admin"
-                                  ? "Admin"
-                                  : r === "creator"
-                                    ? "Creator"
-                                    : r}
-                            </Badge>
-                          );
-                        })}
+                  {/* Public Roles (admin/super_admin excluded from public badges) */}
+                  {(() => {
+                    const publicRoles = (roles ?? []).filter(
+                      (r: string) => r !== "admin" && r !== "super_admin"
+                    );
+                    if (publicRoles.length === 0) return null;
+                    return (
+                      <div>
+                        <div className="text-xs text-muted-foreground font-medium mb-1">Role</div>
+                        <div className="flex flex-wrap gap-1">
+                          {publicRoles.map((r: string) => {
+                            const isCreatorRole = r === "creator";
+                            return (
+                              <Badge
+                                key={r}
+                                className={cn(
+                                  "text-[10px] font-semibold px-2 py-0.5 uppercase tracking-wider",
+                                  isCreatorRole
+                                    ? "bg-gradient-to-r from-amber-500 to-orange-600 text-white border-0 shadow-sm"
+                                    : "bg-secondary text-secondary-foreground",
+                                )}
+                              >
+                                {r === "creator" ? "Creator" : r}
+                              </Badge>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {/* Username */}
                   {profile.username && (

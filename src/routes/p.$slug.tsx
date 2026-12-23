@@ -1,5 +1,6 @@
-import { createFileRoute, useParams, HeadContent } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
+import { createFileRoute, useParams, HeadContent, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { ExternalLink, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { BlockRenderer } from "@/components/wcms/BlockRenderer";
 import { wcmsGetPublicPage } from "@/lib/wcms-public.functions";
@@ -28,6 +29,54 @@ export const Route = createFileRoute("/p/$slug")({
 function WcmsPage() {
   const { slug } = useParams({ from: "/p/$slug" });
   const { page } = Route.useLoaderData() as { page: any };
+  const [localPortfolio, setLocalPortfolio] = useState<{
+    fullName?: string;
+    tagline?: string;
+    compiledHtml?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (page || typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem(`learnify_portfolio_${slug}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && parsed.compiledHtml) {
+          setLocalPortfolio(parsed);
+        }
+      }
+    } catch {
+      // ignore malformed local cache
+    }
+  }, [page, slug]);
+
+  if (!page && localPortfolio?.compiledHtml) {
+    return (
+      <div className="min-h-[100dvh] w-full flex flex-col bg-background">
+        <div className="flex items-center justify-between px-4 py-2 border-b bg-card/90 backdrop-blur text-xs">
+          <div className="flex items-center gap-2 font-medium text-foreground">
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            <span>{localPortfolio.fullName || slug}</span>
+            {localPortfolio.tagline && (
+              <span className="hidden sm:inline text-muted-foreground">— {localPortfolio.tagline}</span>
+            )}
+          </div>
+          <Link
+            to="/career-studio"
+            className="inline-flex items-center gap-1.5 text-primary font-semibold hover:underline"
+          >
+            Edit in Portfolio Builder <ExternalLink className="h-3 w-3" />
+          </Link>
+        </div>
+        <iframe
+          srcDoc={localPortfolio.compiledHtml}
+          title={`${localPortfolio.fullName || slug} — Portfolio`}
+          className="w-full flex-1 min-h-[calc(100dvh-2.5rem)] border-0 bg-white"
+          sandbox="allow-scripts allow-same-origin allow-popups"
+        />
+      </div>
+    );
+  }
 
   if (!page) {
     return (

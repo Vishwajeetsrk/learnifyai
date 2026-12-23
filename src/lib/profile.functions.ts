@@ -152,6 +152,7 @@ export const getPublicProfile = createServerFn({ method: "GET" })
       projectsRes,
       postsRes,
       rolesRes,
+      viewerRolesRes,
     ] = await Promise.all([
       supabaseAdmin
         .from("creator_subscriptions")
@@ -205,7 +206,18 @@ export const getPublicProfile = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false })
         .limit(24),
       supabaseAdmin.from("user_roles").select("role").eq("user_id", id),
+      currentUserId
+        ? supabaseAdmin.from("user_roles").select("role").eq("user_id", currentUserId)
+        : Promise.resolve({ data: [] }),
     ]);
+
+    const rawRoles = rolesRes.data?.map((r: any) => r.role) ?? [];
+    const viewerIsAdmin = (viewerRolesRes.data ?? []).some(
+      (r: any) => r.role === "admin" || r.role === "super_admin"
+    );
+    const sanitizedRoles = viewerIsAdmin
+      ? rawRoles
+      : rawRoles.filter((r: string) => r !== "admin" && r !== "super_admin");
 
     const sanitizedProfile = {
       ...profileData,
@@ -222,7 +234,7 @@ export const getPublicProfile = createServerFn({ method: "GET" })
       created: createdRes.data ?? [],
       projects: projectsRes.data ?? [],
       posts: postsRes.data ?? [],
-      roles: rolesRes.data?.map((r: any) => r.role) ?? [],
+      roles: sanitizedRoles,
     };
   });
 

@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShellSkeleton } from "@/components/Skeletons";
@@ -15,15 +15,29 @@ function AuthenticatedLayout() {
   const { loading, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const [checkingOnboarding, setCheckingOnboarding] = useState(true);
+  const checkedOnboardingUserRef = useRef<string | null>(null);
+  const authenticatedOnceRef = useRef(false);
+
+  if (isAuthenticated && !loading) {
+    authenticatedOnceRef.current = true;
+  } else if (!loading && !isAuthenticated) {
+    authenticatedOnceRef.current = false;
+  }
 
   useEffect(() => {
     if (!loading && !isAuthenticated) navigate({ to: "/login", replace: true });
   }, [loading, isAuthenticated, navigate]);
 
-  // Check onboarding status for new users
+  // Check onboarding status once per user ID (never re-runs or unmounts children on token refresh)
+  const userId = user?.id ?? null;
   useEffect(() => {
-    if (!user || loading) return;
+    if (!userId || loading) return;
+    if (checkedOnboardingUserRef.current === userId) {
+      setCheckingOnboarding(false);
+      return;
+    }
     if (_onboardingTableMissing) {
+      checkedOnboardingUserRef.current = userId;
       setCheckingOnboarding(false);
       return;
     }
@@ -34,8 +48,10 @@ function AuthenticatedLayout() {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           .from("onboarding_progress" as any)
           .select("onboarding_completed, current_step")
-          .eq("user_id", user.id)
+          .eq("user_id", userId)
           .maybeSingle();
+
+        checkedOnboardingUserRef.current = userId;
 
         if (error) {
           if (
@@ -71,9 +87,10 @@ function AuthenticatedLayout() {
     };
 
     checkOnboarding();
-  }, [user, loading, navigate]);
+  }, [userId, loading, navigate]);
 
-  if (loading || !isAuthenticated || checkingOnboarding) {
+  // Keep active page mounted once authenticated so tab switches / token refreshes never discard form drafts
+  if (!authenticatedOnceRef.current && (loading || !isAuthenticated || checkingOnboarding)) {
     return <AppShellSkeleton />;
   }
   return <Outlet />;

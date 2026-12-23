@@ -423,7 +423,9 @@ export const submitChallenge = createServerFn({ method: "POST" })
   .validator((data: unknown) =>
     z
       .object({
-        challengeId: z.string().uuid(),
+        challengeId: z.string().min(1),
+        challengeSlug: z.string().optional(),
+        difficulty: z.enum(["easy", "medium", "hard"]).optional(),
         language: z.string(),
         code: z.string().min(1),
         testResults: z.any(),
@@ -437,11 +439,80 @@ export const submitChallenge = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const supabase = context.supabase as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { userId } = context;
+
+    // Resolve real UUID in playground_challenges (supports DEFAULT_CHALLENGES fallback slugs)
+    let resolvedChallengeId = data.challengeId;
+    let resolvedDiff: "easy" | "medium" | "hard" = data.difficulty || "easy";
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      resolvedChallengeId,
+    );
+
+    if (!isUuid) {
+      const slug =
+        data.challengeSlug ||
+        DEFAULT_CHALLENGES.find((c) => c.id === data.challengeId)?.slug;
+      if (slug) {
+        const { data: existingChallenge } = await (supabaseAdmin as any)
+          .from("playground_challenges")
+          .select("id, difficulty")
+          .eq("slug", slug)
+          .maybeSingle();
+
+        if (existingChallenge?.id) {
+          resolvedChallengeId = existingChallenge.id;
+          resolvedDiff = existingChallenge.difficulty || resolvedDiff;
+        } else {
+          const def = DEFAULT_CHALLENGES.find((c) => c.slug === slug);
+          if (def) {
+            const { data: seeded } = await (supabaseAdmin as any)
+              .from("playground_challenges")
+              .insert({
+                title: def.title,
+                slug: def.slug,
+                difficulty: def.difficulty,
+                category: def.category,
+                language: def.language,
+                points: def.points,
+                description: def.description,
+                hints: def.hints,
+                initial_code: def.initial_code,
+                solution: def.solution,
+                examples: def.examples,
+                is_published: true,
+              })
+              .select("id, difficulty")
+              .single();
+            if (seeded?.id) {
+              resolvedChallengeId = seeded.id;
+              resolvedDiff = seeded.difficulty || resolvedDiff;
+            }
+          }
+        }
+      }
+    } else {
+      const { data: chRow } = await (supabaseAdmin as any)
+        .from("playground_challenges")
+        .select("difficulty")
+        .eq("id", resolvedChallengeId)
+        .maybeSingle();
+      if (chRow?.difficulty) resolvedDiff = chRow.difficulty;
+    }
+
+    // Check if user already passed this challenge previously
+    const { data: priorPass } = await supabase
+      .from("playground_submissions")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("challenge_id", resolvedChallengeId)
+      .eq("passed", true)
+      .limit(1);
+    const alreadySolved = Array.isArray(priorPass) && priorPass.length > 0;
 
     const { error } = await supabase.from("playground_submissions").insert({
       user_id: userId,
-      challenge_id: data.challengeId,
+      challenge_id: resolvedChallengeId,
       language: data.language,
       code: data.code,
       passed: data.passed,
@@ -452,45 +523,64 @@ export const submitChallenge = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
 
-    // Update leaderboard
-    if (data.passed) {
-      const { data: challenge } = await supabase
-        .from("playground_challenges")
-        .select("difficulty")
-        .eq("id", data.challengeId)
-        .single();
-      const diff = challenge?.difficulty || "easy";
-      const { data: existing } = await supabase
+    // Update leaderboard & XP only on first verified pass
+    let awardedXp = 0;
+    if (data.passed && !alreadySolved) {
+      const { data: existing } = await (supabaseAdmin as any)
         .from("playground_leaderboard")
         .select("*")
         .eq("user_id", userId)
         .maybeSingle();
 
       if (existing) {
-        await supabase
+        await (supabaseAdmin as any)
           .from("playground_leaderboard")
           .update({
             total_points: (existing.total_points || 0) + data.score,
             challenges_solved: (existing.challenges_solved || 0) + 1,
-            easy_solved: (existing.easy_solved || 0) + (diff === "easy" ? 1 : 0),
-            medium_solved: (existing.medium_solved || 0) + (diff === "medium" ? 1 : 0),
-            hard_solved: (existing.hard_solved || 0) + (diff === "hard" ? 1 : 0),
+            easy_solved: (existing.easy_solved || 0) + (resolvedDiff === "easy" ? 1 : 0),
+            medium_solved: (existing.medium_solved || 0) + (resolvedDiff === "medium" ? 1 : 0),
+            hard_solved: (existing.hard_solved || 0) + (resolvedDiff === "hard" ? 1 : 0),
             updated_at: new Date().toISOString(),
           })
           .eq("user_id", userId);
       } else {
-        await supabase.from("playground_leaderboard").insert({
+        await (supabaseAdmin as any).from("playground_leaderboard").insert({
           user_id: userId,
           total_points: data.score,
           challenges_solved: 1,
-          easy_solved: diff === "easy" ? 1 : 0,
-          medium_solved: diff === "medium" ? 1 : 0,
-          hard_solved: diff === "hard" ? 1 : 0,
+          easy_solved: resolvedDiff === "easy" ? 1 : 0,
+          medium_solved: resolvedDiff === "medium" ? 1 : 0,
+          hard_solved: resolvedDiff === "hard" ? 1 : 0,
         });
+      }
+
+      // Sync XP to profile & xp_log
+      awardedXp = data.score;
+      try {
+        const { data: prof } = await supabaseAdmin
+          .from("profiles")
+          .select("xp")
+          .eq("id", userId)
+          .maybeSingle();
+        await Promise.all([
+          supabaseAdmin
+            .from("profiles")
+            .update({ xp: ((prof as any)?.xp ?? 0) + awardedXp })
+            .eq("id", userId),
+          supabaseAdmin.from("xp_log").insert({
+            user_id: userId,
+            amount: awardedXp,
+            source: "challenge_solved",
+            reference_id: resolvedChallengeId,
+          } as any),
+        ]);
+      } catch {
+        // Non-fatal XP sync fallback
       }
     }
 
-    return { success: true };
+    return { success: true, alreadySolved, awardedXp };
   });
 
 export const getUserSubmissions = createServerFn({ method: "GET" })
@@ -511,23 +601,29 @@ export const getUserSubmissions = createServerFn({ method: "GET" })
   });
 
 export const getLeaderboard = createServerFn({ method: "GET" }).handler(async () => {
-  const supabase = (await import("@/integrations/supabase/client")).supabase as any;
-  const { data, error } = await supabase
-    .from("playground_leaderboard")
-    .select(
-      "user_id, total_points, challenges_solved, easy_solved, medium_solved, hard_solved, total_runs, updated_at",
-    )
-    .order("total_points", { ascending: false })
-    .limit(100);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const [{ data, error }, { data: adminRoles }] = await Promise.all([
+    (supabaseAdmin as any)
+      .from("playground_leaderboard")
+      .select(
+        "user_id, total_points, challenges_solved, easy_solved, medium_solved, hard_solved, total_runs, updated_at",
+      )
+      .order("total_points", { ascending: false })
+      .limit(100),
+    supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .in("role", ["admin", "super_admin"]),
+  ]);
   if (error) throw new Error(error.message);
-  // Fetch profiles separately
-  const userIds = (data ?? []).map((r: any) => r.user_id);
-  const { data: profiles } = await supabase
-    .from("profiles")
-    .select("id, full_name, avatar_url")
-    .in("id", userIds);
+  const adminIds = new Set((adminRoles ?? []).map((r: any) => r.user_id));
+  const filtered = (data ?? []).filter((r: any) => !adminIds.has(r.user_id));
+  const userIds = filtered.map((r: any) => r.user_id);
+  const { data: profiles } = userIds.length
+    ? await supabaseAdmin.from("profiles").select("id, full_name, avatar_url").in("id", userIds)
+    : { data: [] };
   const profileMap = new Map((profiles ?? []).map((p: any) => [p.id, p]));
-  return (data ?? []).map((r: any) => ({
+  return filtered.map((r: any) => ({
     ...r,
     profile: profileMap.get(r.user_id) || null,
   }));

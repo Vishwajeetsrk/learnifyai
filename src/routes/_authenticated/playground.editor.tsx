@@ -13,6 +13,7 @@ import {
   updateProject,
   bulkSyncFiles,
 } from "@/lib/playground/projects";
+import { getChallenge, submitChallenge } from "@/lib/playground/challenges";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery as useRQ, useQueryClient } from "@tanstack/react-query";
 import {
@@ -31,9 +32,18 @@ import {
   Lock,
   FilePlus,
   Code2,
+  Award,
+  BookOpen,
+  CheckCircle2,
+  Eye,
+  Lightbulb,
+  RotateCcw,
+  Send,
+  Trophy,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
@@ -47,12 +57,15 @@ const StandardIDE = lazy(() =>
   import("@/components/playground/StandardIDE").then((m) => ({ default: m.StandardIDE })),
 );
 
-const searchSchema = z.object({ project: z.string().optional() });
+const searchSchema = z.object({
+  project: z.string().optional(),
+  challenge: z.string().optional(),
+});
 
 export const Route = createFileRoute("/_authenticated/playground/editor")({
   validateSearch: (s: Record<string, unknown>) => searchSchema.parse(s),
   beforeLoad: ({ search }) => {
-    if (!search.project) {
+    if (!search.project && !search.challenge) {
       throw redirect({ to: "/playground/projects", statusCode: 301 });
     }
   },
@@ -66,7 +79,14 @@ function PlaygroundEditor() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { user } = useAuth();
-  const { project: projectId } = Route.useSearch();
+  const { project: projectId, challenge: challengeSlug } = Route.useSearch();
+
+  // Challenge State
+  const [showChallengeBrief, setShowChallengeBrief] = useState(true);
+  const [showHints, setShowHints] = useState(false);
+  const [showSolution, setShowSolution] = useState(false);
+  const [submittingChallenge, setSubmittingChallenge] = useState(false);
+  const [challengeSolvedNow, setChallengeSolvedNow] = useState(false);
 
   // Project State
   const [projectTitle, setProjectTitle] = useState("");
@@ -155,6 +175,8 @@ function PlaygroundEditor() {
   const getProjectFilesFn = useServerFn(getProjectFiles);
   const updateProjectFn = useServerFn(updateProject);
   const bulkSyncFn = useServerFn(bulkSyncFiles);
+  const getChallengeFn = useServerFn(getChallenge);
+  const submitChallengeFn = useServerFn(submitChallenge);
 
   const { data: project, isLoading: loadingProject } = useRQ({
     enabled: !!projectId,
@@ -167,6 +189,17 @@ function PlaygroundEditor() {
     queryKey: ["playground-project-files", projectId],
     queryFn: async () => getProjectFilesFn({ data: { projectId: projectId! } }),
   });
+
+  const { data: challengeData, isLoading: loadingChallenge } = useRQ({
+    enabled: !!challengeSlug && !projectId,
+    queryKey: ["playground-challenge", challengeSlug],
+    queryFn: async () => getChallengeFn({ data: { slug: challengeSlug! } }),
+  });
+
+  const challengeStorageKey = useMemo(
+    () => (challengeSlug ? `learnify_challenge_${user?.id || "guest"}_${challengeSlug}` : null),
+    [challengeSlug, user?.id],
+  );
 
   useEffect(() => {
     if (project) {
@@ -183,6 +216,42 @@ function PlaygroundEditor() {
       if (!activeFileId) setActiveFileId(fetchedFiles[0].id);
     }
   }, [fetchedFiles]);
+
+  useEffect(() => {
+    if (!challengeData || projectId) return;
+    const chLang = challengeData.language || "javascript";
+    setProjectTitle(challengeData.title || "Coding Challenge");
+    setLanguage(chLang);
+    setTemplate("blank");
+    const ext =
+      chLang === "python"
+        ? "py"
+        : chLang === "typescript"
+          ? "ts"
+          : chLang === "java"
+            ? "java"
+            : chLang === "cpp"
+              ? "cpp"
+              : "js";
+    let savedCode = "";
+    if (challengeStorageKey && typeof window !== "undefined") {
+      try {
+        savedCode = localStorage.getItem(challengeStorageKey) || "";
+      } catch {
+        savedCode = "";
+      }
+    }
+    const content = savedCode || challengeData.initial_code || "// Write your solution here\n";
+    const mainFile = {
+      id: `challenge-${challengeData.slug}`,
+      name: `solution.${ext}`,
+      path: "/",
+      content,
+      language: chLang,
+    };
+    setFiles([mainFile]);
+    setActiveFileId(mainFile.id);
+  }, [challengeData, projectId, challengeStorageKey]);
 
   const isWebProject = WEB_TEMPLATES.includes(template);
 
@@ -231,6 +300,19 @@ function PlaygroundEditor() {
   };
 
   const handleStandardSave = async () => {
+    if (challengeData && challengeStorageKey) {
+      const code = files.find((f) => f.id === activeFileId)?.content ?? files[0]?.content ?? "";
+      setSaving(true);
+      try {
+        localStorage.setItem(challengeStorageKey, code);
+        toast.success("Challenge draft saved!");
+      } catch {
+        toast.error("Failed to save local draft");
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     if (!projectId) return;
     setSaving(true);
     try {
@@ -249,8 +331,88 @@ function PlaygroundEditor() {
     }
   };
 
+  const handleResetChallengeCode = () => {
+    if (!challengeData) return;
+    const starter = challengeData.initial_code || "// Write your solution here\n";
+    setFiles((prev) => prev.map((f, i) => (i === 0 ? { ...f, content: starter } : f)));
+    if (challengeStorageKey && typeof window !== "undefined") {
+      localStorage.removeItem(challengeStorageKey);
+    }
+    setOutput(null);
+    toast.info("Reset editor to starter code");
+  };
+
+  const handleSubmitChallenge = async () => {
+    if (!challengeData) return;
+    const code = (files.find((f) => f.id === activeFileId)?.content ?? files[0]?.content ?? "").trim();
+    if (!code) {
+      toast.error("Write your solution before submitting");
+      return;
+    }
+    if (code === (challengeData.initial_code || "").trim()) {
+      toast.error("Please implement your solution before submitting!");
+      return;
+    }
+
+    setSubmittingChallenge(true);
+    setRunning(true);
+    try {
+      // Save draft first
+      if (challengeStorageKey && typeof window !== "undefined") {
+        localStorage.setItem(challengeStorageKey, code);
+      }
+      const res = await execFn({ data: { language, code, stdin: "" } });
+      if (res.success) {
+        setOutput({ stdout: res.stdout, stderr: res.stderr, code: res.code });
+        setTimeMs(res.time_ms);
+      }
+      const passed = res.success && res.code === 0 && !res.stderr;
+      const points = challengeData.points || 50;
+
+      const submitRes = await submitChallengeFn({
+        data: {
+          challengeId: challengeData.id,
+          challengeSlug: challengeData.slug,
+          difficulty: (challengeData.difficulty as "easy" | "medium" | "hard") || "easy",
+          language,
+          code,
+          testResults: { stdout: res.stdout, stderr: res.stderr, code: res.code },
+          passed,
+          score: passed ? points : 0,
+          totalPoints: points,
+          executionTimeMs: res.time_ms,
+        },
+      });
+
+      qc.invalidateQueries({ queryKey: ["playground-challenges"] });
+      qc.invalidateQueries({ queryKey: ["playground-submissions"] });
+      qc.invalidateQueries({ queryKey: ["leaderboard"] });
+
+      if (passed) {
+        setChallengeSolvedNow(true);
+        toast.success(
+          submitRes.alreadySolved
+            ? "Solution passed! (Already solved previously)"
+            : `Solution passed! +${submitRes.awardedXp || points} XP awarded!`,
+        );
+      } else {
+        toast.error(res.stderr ? "Runtime/syntax error in solution. Check console output." : "Submission recorded, fix errors and try again.");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to submit challenge");
+    } finally {
+      setSubmittingChallenge(false);
+      setRunning(false);
+    }
+  };
+
   const handleUpdateFile = (id: string, content: string) => {
     setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, content } : f)));
+    if (challengeStorageKey && typeof window !== "undefined") {
+      try {
+        localStorage.setItem(challengeStorageKey, content);
+      } catch {}
+    }
   };
 
   const handleAddFile = () => {
@@ -350,11 +512,12 @@ function PlaygroundEditor() {
         {/* Universal Header */}
         <div className="flex items-center gap-2 px-4 py-2 border-b bg-card shrink-0 flex-wrap">
           <Link
-            to="/playground/projects"
-            className="text-muted-foreground hover:text-foreground shrink-0"
-            title="Back to Projects"
+            to={challengeSlug ? "/playground/challenges" : "/playground/projects"}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground shrink-0"
+            title={challengeSlug ? "Back to Challenges" : "Back to Projects"}
           >
-            <Folders className="h-4 w-4" />
+            {challengeSlug ? <Trophy className="h-4 w-4 text-primary" /> : <Folders className="h-4 w-4" />}
+            {challengeSlug && <span className="hidden sm:inline">Challenges</span>}
           </Link>
           <div className="h-4 w-[1px] bg-border mx-1" />
 
@@ -422,6 +585,53 @@ function PlaygroundEditor() {
 
           <div className="flex-1 min-w-[4px]" />
 
+          {challengeData && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <Badge
+                variant="outline"
+                className="text-[10px] capitalize font-semibold"
+              >
+                {challengeData.difficulty} · {challengeData.points} pts
+              </Badge>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setShowChallengeBrief((v) => !v)}
+                className="h-7 px-2 text-xs gap-1 cursor-pointer"
+              >
+                <BookOpen className="h-3 w-3" />
+                <span className="hidden md:inline">{showChallengeBrief ? "Hide Prompt" : "Prompt"}</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleResetChallengeCode}
+                className="h-7 px-2 text-xs gap-1 cursor-pointer"
+                title="Reset to starter code"
+              >
+                <RotateCcw className="h-3 w-3" />
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleSubmitChallenge}
+                disabled={submittingChallenge}
+                className="h-7 px-3 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
+              >
+                {submittingChallenge ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : challengeSolvedNow ? (
+                  <CheckCircle2 className="h-3 w-3" />
+                ) : (
+                  <Send className="h-3 w-3" />
+                )}
+                Submit Solution
+              </Button>
+            </div>
+          )}
+
           <div className="flex items-center gap-1">
             <button
               onClick={() => setActivePanel(activePanel === "ai" ? null : "ai")}
@@ -471,16 +681,106 @@ function PlaygroundEditor() {
           </div>
         </div>
 
+        {/* Collapsible Challenge Description, Examples, Hints & Solution Bar */}
+        {challengeData && showChallengeBrief && (
+          <div className="border-b bg-muted/30 px-4 py-3 text-xs space-y-2.5 max-h-60 overflow-y-auto shrink-0">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="space-y-1 max-w-3xl">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-bold text-sm text-foreground">{challengeData.title}</span>
+                  {challengeSolvedNow && (
+                    <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px]">
+                      Solved
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-muted-foreground leading-relaxed">{challengeData.description}</p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {Array.isArray(challengeData.hints) && challengeData.hints.length > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={showHints ? "secondary" : "outline"}
+                    onClick={() => setShowHints((v) => !v)}
+                    className="h-7 px-2.5 text-[11px] gap-1 cursor-pointer"
+                  >
+                    <Lightbulb className="h-3 w-3 text-amber-500" />
+                    Hints ({challengeData.hints.length})
+                  </Button>
+                )}
+                {challengeData.solution?.code && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={showSolution ? "secondary" : "outline"}
+                    onClick={() => setShowSolution((v) => !v)}
+                    className="h-7 px-2.5 text-[11px] gap-1 cursor-pointer"
+                  >
+                    <Eye className="h-3 w-3 text-primary" />
+                    Solution
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {Array.isArray(challengeData.examples) && challengeData.examples.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {challengeData.examples.slice(0, 2).map((ex: any, idx: number) => (
+                  <div key={idx} className="rounded-lg bg-card border px-2.5 py-2 font-mono text-[11px] space-y-0.5">
+                    <div><span className="text-muted-foreground">Input:</span> {ex.input}</div>
+                    <div><span className="text-muted-foreground">Output:</span> <span className="text-emerald-600 dark:text-emerald-400">{ex.output}</span></div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {showHints && Array.isArray(challengeData.hints) && (
+              <div className="rounded-lg bg-amber-500/10 border border-amber-500/20 p-2.5 space-y-1">
+                {challengeData.hints.map((h: string, i: number) => (
+                  <p key={i} className="text-foreground/90">{h}</p>
+                ))}
+              </div>
+            )}
+
+            {showSolution && challengeData.solution?.code && (
+              <div className="rounded-lg bg-card border p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-primary">Reference Solution</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-2 text-[11px]"
+                    onClick={() => {
+                      setFiles((prev) => prev.map((f, i) => (i === 0 ? { ...f, content: challengeData.solution.code } : f)));
+                      toast.success("Loaded reference solution into editor");
+                    }}
+                  >
+                    Load into Editor
+                  </Button>
+                </div>
+                <pre className="text-[11px] font-mono overflow-x-auto bg-muted/60 p-2 rounded">
+                  {challengeData.solution.code}
+                </pre>
+                {challengeData.solution.explanation && (
+                  <p className="text-muted-foreground">{challengeData.solution.explanation}</p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* IDE & AI Pane Layout */}
         <div className="flex-1 flex overflow-hidden flex-col lg:flex-row relative">
           <div className="flex-1 overflow-hidden relative">
-            {loadingProject || loadingFiles ? (
+            {loadingProject || loadingFiles || loadingChallenge ? (
               <IDESkeleton />
-            ) : !project ? (
+            ) : !project && !challengeData ? (
               <div className="h-full flex items-center justify-center text-muted-foreground text-sm flex-col gap-2">
-                <p>Project not found or failed to load.</p>
-                <Link to="/playground/projects" className="text-primary hover:underline text-xs">
-                  Back to Projects
+                <p>Project or challenge not found.</p>
+                <Link to={challengeSlug ? "/playground/challenges" : "/playground/projects"} className="text-primary hover:underline text-xs">
+                  {challengeSlug ? "Back to Challenges" : "Back to Projects"}
                 </Link>
               </div>
             ) : (

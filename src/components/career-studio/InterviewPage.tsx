@@ -56,6 +56,7 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { generateInterviewQuestion, evaluateInterviewAnswer } from "@/lib/resume.functions";
+import { getCareerProfileData } from "@/lib/career-os.functions";
 import {
   type Question,
   PRESET_QUESTIONS,
@@ -1068,10 +1069,13 @@ export function InterviewPage({ embedded = false }: { embedded?: boolean }) {
 
   // Media Stream & Hardware Control States
   const [videoStream, setVideoStream] = useState<MediaStream | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
-  const [micActive, setMicActive] = useState(true);
+  const [micActive, setMicActive] = useState(false);
   const [cameraStatus, setCameraStatus] = useState<"granted" | "denied" | "unavailable" | "prompt">("prompt");
   const [micStatus, setMicStatus] = useState<"granted" | "denied" | "unavailable" | "prompt">("prompt");
+  const [candidateContext, setCandidateContext] = useState("");
+  const fetchCareerDataFn = useServerFn(getCareerProfileData);
   const [studioAvatarMode, setStudioAvatarMode] = useState(() => {
     if (typeof window === "undefined") return true;
     const isSavedStudio = localStorage.getItem("interview_studio_avatar");
@@ -1139,6 +1143,45 @@ export function InterviewPage({ embedded = false }: { embedded?: boolean }) {
       }
     }
   }, []);
+
+  // Hydrate candidate profile skills/experience & check browser camera/mic permission states
+  useEffect(() => {
+    let active = true;
+    fetchCareerDataFn({})
+      .then((res: any) => {
+        if (!active || !res) return;
+        const cp = res.careerProfile;
+        const sk = (res.skills || []).map((s: any) => s.skill_name).filter(Boolean);
+        const parts = [
+          cp?.headline ? `Headline: ${cp.headline}` : "",
+          sk.length > 0 ? `Skills: ${sk.slice(0, 12).join(", ")}` : "",
+          cp?.target_roles?.length ? `Target roles: ${cp.target_roles.join(", ")}` : "",
+        ].filter(Boolean);
+        if (parts.length > 0) setCandidateContext(parts.join(" | "));
+      })
+      .catch(() => {});
+
+    if (typeof navigator !== "undefined" && navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: "camera" as PermissionName })
+        .then((st) => {
+          if (active && st.state === "granted") setCameraStatus("granted");
+          else if (active && st.state === "denied") setCameraStatus("denied");
+        })
+        .catch(() => {});
+      navigator.permissions
+        .query({ name: "microphone" as PermissionName })
+        .then((st) => {
+          if (active && st.state === "granted") setMicStatus("granted");
+          else if (active && st.state === "denied") setMicStatus("denied");
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [fetchCareerDataFn]);
 
   // Initialize Speech Synthesis
   useEffect(() => {
@@ -1222,18 +1265,9 @@ export function InterviewPage({ embedded = false }: { embedded?: boolean }) {
     };
   }, [videoStream, micActive]);
 
-  // Gracefully probe and initialize devices when entering interview mode
+  // Acquire & initialize devices when entering interview stage or retrying
   const initializeMediaDevices = useCallback(async (explicitRetry = false) => {
     if (typeof window === "undefined") return;
-
-    const isStudioAvatarSaved = localStorage.getItem("interview_studio_avatar") === "true";
-
-    // If candidate opted for studio/chat mode or saved studio preference, and not an explicit hardware retry
-    if (!explicitRetry && (mode === "studio" || mode === "chat" || isStudioAvatarSaved)) {
-      setCameraActive(false);
-      setStudioAvatarMode(true);
-      return;
-    }
 
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraStatus("unavailable");
@@ -1248,7 +1282,6 @@ export function InterviewPage({ embedded = false }: { embedded?: boolean }) {
       return;
     }
 
-    // Check available physical hardware devices
     let hasCamera = false;
     let hasMic = false;
     try {
@@ -1263,61 +1296,55 @@ export function InterviewPage({ embedded = false }: { embedded?: boolean }) {
     if (!hasCamera) setCameraStatus("unavailable");
     if (!hasMic) setMicStatus("unavailable");
 
-    // Acquire stream safely
+    // In pure Text mode without explicit retry, stay quiet without claiming devices failed
+    if (!explicitRetry && mode === "chat") {
+      setCameraActive(false);
+      setMicActive(false);
+      setStudioAvatarMode(true);
+      return;
+    }
+
     try {
-      if (mode === "video" && hasCamera) {
-        // Request video and audio
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
-          audio: hasMic ? { echoCancellation: true, noiseSuppression: true } : false,
-        });
+      const wantVideo = (mode === "video" || explicitRetry) && hasCamera;
+      const wantAudio = (mode === "video" || mode === "voice" || mode === "studio" || explicitRetry) && hasMic;
 
-        setVideoStream(stream);
-        setCameraActive(true);
-        setCameraStatus("granted");
-        setStudioAvatarMode(false);
-        if (typeof window !== "undefined") {
-          localStorage.setItem("interview_studio_avatar", "false");
-        }
-
-        if (stream.getAudioTracks().length > 0) {
-          setMicActive(true);
-          setMicStatus("granted");
-        } else {
-          setMicActive(false);
-        }
-
-        if (explicitRetry) {
-          toast.success("Webcam & Microphone connected successfully!", {
-            id: "interview-connect-success",
-          });
-        }
-      } else if (hasMic && (mode === "voice" || explicitRetry)) {
-        // Audio only mode
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true },
-        });
-
-        setVideoStream(stream);
-        setCameraActive(false);
-        setStudioAvatarMode(true);
-        setMicActive(true);
-        setMicStatus("granted");
-
-        if (explicitRetry) {
-          toast.success("Microphone connected successfully!", {
-            id: "interview-mic-success",
-          });
-        }
-      } else {
-        // Studio mode or no camera
+      if (!wantVideo && !wantAudio) {
         setCameraActive(false);
         setMicActive(false);
         setStudioAvatarMode(true);
+        return;
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: wantVideo ? { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" } : false,
+        audio: wantAudio ? { echoCancellation: true, noiseSuppression: true } : false,
+      });
+
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = stream;
+      setVideoStream(stream);
+
+      const hasLiveVideo = stream.getVideoTracks().some((t) => t.readyState === "live");
+      const hasLiveAudio = stream.getAudioTracks().some((t) => t.readyState === "live");
+
+      setCameraActive(hasLiveVideo && mode === "video");
+      if (!(hasLiveVideo && mode === "video")) {
+        stream.getVideoTracks().forEach((t) => (t.enabled = false));
+      }
+      setStudioAvatarMode(!(hasLiveVideo && mode === "video"));
+      if (hasLiveVideo) setCameraStatus("granted");
+
+      setMicActive(hasLiveAudio);
+      if (hasLiveAudio) setMicStatus("granted");
+
+      if (explicitRetry) {
+        toast.success(
+          hasLiveVideo ? "Webcam & Microphone connected!" : "Microphone connected cleanly!",
+          { id: "interview-connect-success" },
+        );
       }
     } catch (err: any) {
-      console.warn("Initial media access handled with Studio Avatar fallback:", err);
-
+      console.warn("Media init fallback to Studio Avatar:", err);
       if (err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError") {
         if (mode === "video") setCameraStatus("denied");
         setMicStatus("denied");
@@ -1325,21 +1352,12 @@ export function InterviewPage({ embedded = false }: { embedded?: boolean }) {
         setCameraStatus("unavailable");
         setMicStatus("unavailable");
       }
-
       setCameraActive(false);
       setMicActive(false);
       setStudioAvatarMode(true);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("interview_studio_avatar", "true");
-      }
-
       if (explicitRetry) {
-        toast.error("Camera or microphone is blocked in browser permissions.", {
+        toast.error("Camera or microphone access is blocked in browser site settings.", {
           id: "interview-retry-blocked",
-        });
-      } else {
-        toast.info("Switched to Studio Avatar Mode (No camera or mic needed).", {
-          id: "interview-silent-fallback",
         });
       }
     }
@@ -1349,150 +1367,136 @@ export function InterviewPage({ embedded = false }: { embedded?: boolean }) {
     if (step === "interview") {
       initializeMediaDevices(false);
     }
-    return () => {
-      if (videoStream) {
-        videoStream.getTracks().forEach((track) => track.stop());
-      }
-    };
   }, [step, initializeMediaDevices]);
 
-  // Toggle Camera with device resilience
+  // Clean up media tracks ONLY on component unmount
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    };
+  }, []);
+
+  // Toggle Camera cleanly (creates fresh MediaStream reference so <video> always attaches & plays)
   const toggleCamera = async () => {
     if (cameraActive) {
-      // Switch to Studio Avatar Mode
-      if (videoStream) {
-        videoStream.getVideoTracks().forEach((track) => {
-          track.enabled = false;
-        });
-      }
+      streamRef.current?.getVideoTracks().forEach((track) => {
+        track.enabled = false;
+      });
       setCameraActive(false);
       setStudioAvatarMode(true);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("interview_studio_avatar", "true");
-      }
+      localStorage.setItem("interview_studio_avatar", "true");
       toast.info("Switched to Studio Candidate Avatar", { id: "interview-camera-toggle" });
       return;
     }
 
-    // Try turning camera ON
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
-        toast.info("Media devices not supported in this browser. Studio Avatar Mode is active.", {
-          id: "interview-camera-unsupported",
-        });
-        setStudioAvatarMode(true);
+        toast.info("Media devices not supported in this browser.", { id: "interview-camera-unsupported" });
         return;
       }
 
-      // If existing stream has a video track, re-enable it
-      const existingVideoTracks = videoStream?.getVideoTracks() || [];
-      if (existingVideoTracks.length > 0) {
-        existingVideoTracks.forEach((t) => (t.enabled = true));
+      const existingLiveVideo = (streamRef.current?.getVideoTracks() || []).filter((t) => t.readyState === "live");
+      if (existingLiveVideo.length > 0 && streamRef.current) {
+        existingLiveVideo.forEach((t) => (t.enabled = true));
+        const nextStream = new MediaStream(streamRef.current.getTracks());
+        streamRef.current = nextStream;
+        setVideoStream(nextStream);
         setCameraActive(true);
         setStudioAvatarMode(false);
         setCameraStatus("granted");
-        if (typeof window !== "undefined") {
-          localStorage.setItem("interview_studio_avatar", "false");
-        }
-        toast.success("Webcam HD connected", { id: "interview-camera-connected" });
+        localStorage.setItem("interview_studio_avatar", "false");
+        toast.success("Webcam HD opened!", { id: "interview-camera-connected" });
         return;
       }
 
-      // Fetch new video track
-      const newStream = await navigator.mediaDevices.getUserMedia({
+      const camStream = await navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
       });
+      const videoTrack = camStream.getVideoTracks()[0];
+      if (!videoTrack) throw new Error("No video track");
 
-      const videoTrack = newStream.getVideoTracks()[0];
-      if (videoTrack) {
-        if (videoStream) {
-          videoStream.addTrack(videoTrack);
-        } else {
-          setVideoStream(newStream);
-        }
-        setCameraActive(true);
-        setStudioAvatarMode(false);
-        setCameraStatus("granted");
-        if (typeof window !== "undefined") {
-          localStorage.setItem("interview_studio_avatar", "false");
-        }
-        toast.success("Webcam HD connected", { id: "interview-camera-connected" });
-      }
+      const existingAudio = (streamRef.current?.getAudioTracks() || []).filter((t) => t.readyState === "live");
+      const nextStream = new MediaStream([...existingAudio, videoTrack]);
+      streamRef.current = nextStream;
+      setVideoStream(nextStream);
+      setCameraActive(true);
+      setStudioAvatarMode(false);
+      setCameraStatus("granted");
+      localStorage.setItem("interview_studio_avatar", "false");
+      toast.success("Webcam HD opened!", { id: "interview-camera-connected" });
     } catch (err: any) {
-      console.warn("Camera request error:", err);
       setCameraActive(false);
       setStudioAvatarMode(true);
       if (err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError") {
         setCameraStatus("denied");
         setShowTroubleshooter(true);
-        toast.info("Camera permission is blocked in browser. Switched to Studio Avatar Mode.", {
+        toast.error("Camera blocked in browser permissions. Allow Camera in site settings.", {
           id: "interview-camera-blocked",
         });
       } else if (err?.name === "NotFoundError") {
         setCameraStatus("unavailable");
-        toast.info("No physical webcam detected. Switched to Studio Avatar Mode.", {
-          id: "interview-camera-notfound",
-        });
+        toast.info("No physical webcam detected. Studio Avatar Mode remains active.");
       } else if (err?.name === "NotReadableError") {
-        toast.warning("Camera is in use by another app. Switched to Studio Avatar Mode.", {
-          id: "interview-camera-inuse",
-        });
-      } else {
-        toast.info("Switched to Studio Avatar Mode.", { id: "interview-camera-fallback" });
+        toast.warning("Camera is currently used by another app.");
       }
     }
   };
 
-  // Toggle Microphone with graceful status
+  // Toggle Microphone cleanly (always re-acquires live audio track when needed so unmuting always works!)
   const toggleMic = async () => {
     if (micActive) {
-      // Mute mic
-      if (videoStream) {
-        videoStream.getAudioTracks().forEach((t) => (t.enabled = false));
-      }
+      streamRef.current?.getAudioTracks().forEach((t) => {
+        t.enabled = false;
+      });
       setMicActive(false);
+      if (isRecording) stopVoiceRecognition();
       toast.info("Microphone muted", { id: "interview-mic-muted" });
       return;
     }
 
-    // Unmute or acquire mic
     try {
-      const existingAudioTracks = videoStream?.getAudioTracks() || [];
-      if (existingAudioTracks.length > 0) {
-        existingAudioTracks.forEach((t) => (t.enabled = true));
-        setMicActive(true);
-        setMicStatus("granted");
-        toast.success("Microphone active", { id: "interview-mic-active" });
+      if (!navigator.mediaDevices?.getUserMedia) {
+        toast.error("Microphone API unavailable in this browser.");
         return;
       }
 
-      const newStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
-      });
-      const audioTrack = newStream.getAudioTracks()[0];
-      if (audioTrack) {
-        if (videoStream) {
-          videoStream.addTrack(audioTrack);
-        } else {
-          setVideoStream(newStream);
-        }
+      const existingLiveAudio = (streamRef.current?.getAudioTracks() || []).filter((t) => t.readyState === "live");
+      if (existingLiveAudio.length > 0 && streamRef.current) {
+        existingLiveAudio.forEach((t) => (t.enabled = true));
+        const nextStream = new MediaStream(streamRef.current.getTracks());
+        streamRef.current = nextStream;
+        setVideoStream(nextStream);
         setMicActive(true);
         setMicStatus("granted");
-        toast.success("Microphone active", { id: "interview-mic-active" });
+        toast.success("Microphone unmuted & active!", { id: "interview-mic-active" });
+        return;
       }
+
+      const micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+      });
+      const audioTrack = micStream.getAudioTracks()[0];
+      if (!audioTrack) throw new Error("No audio track");
+
+      const existingVideo = (streamRef.current?.getVideoTracks() || []).filter((t) => t.readyState === "live");
+      const nextStream = new MediaStream([...existingVideo, audioTrack]);
+      streamRef.current = nextStream;
+      setVideoStream(nextStream);
+      setMicActive(true);
+      setMicStatus("granted");
+      toast.success("Microphone unmuted & active!", { id: "interview-mic-active" });
     } catch (err: any) {
-      console.warn("Microphone request error:", err);
       setMicActive(false);
       if (err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError") {
         setMicStatus("denied");
-        toast.info("Microphone permission blocked. Text response mode is active.", {
+        setShowTroubleshooter(true);
+        toast.error("Microphone permission blocked in browser site settings.", {
           id: "interview-mic-blocked",
         });
       } else {
         setMicStatus("unavailable");
-        toast.info("Audio device unavailable. Text response mode is active.", {
-          id: "interview-mic-unavailable",
-        });
+        toast.info("Audio device unavailable — text response mode remains ready.");
       }
     }
   };
@@ -1624,16 +1628,22 @@ export function InterviewPage({ embedded = false }: { embedded?: boolean }) {
     }
   };
 
-  // Load question with AI generator + rich fallback presets
+  // Load question with AI generator (aware of custom roles & user profile skills) + rich domain presets
   const loadQuestion = useCallback(
-    async (idx: number) => {
+    async (idx: number, explicitRole?: string) => {
       setLoading(true);
 
-      const roleToUse = (role || customRole || "Software Engineer").trim();
-      const roleKey = getRoleKey(roleToUse);
+      const resolvedRoleLabel =
+        explicitRole ||
+        customRole.trim() ||
+        JOB_ROLES.find((r) => r.id === role)?.label ||
+        role ||
+        "Software Engineer";
+      const roleKey = getRoleKey(customRole.trim() || role || "Software Engineer");
       const presets = PRESET_QUESTIONS[roleKey];
 
-      if (presets && presets[idx]) {
+      // For custom / specialized roles, prioritize AI-generated domain question; otherwise use role preset when available
+      if (roleKey !== "custom" && !customRole.trim() && presets && presets[idx]) {
         setCurrentQuestion(presets[idx]);
         setPreviousQuestions((prev) => [...prev, presets[idx].question]);
         setLoading(false);
@@ -1644,11 +1654,12 @@ export function InterviewPage({ embedded = false }: { embedded?: boolean }) {
       try {
         const res = await generateQuestion({
           data: {
-            role: roleToUse,
+            role: resolvedRoleLabel,
             mode,
             difficulty,
             questionIndex: idx,
             previousQuestions,
+            candidateContext,
           },
         });
 
@@ -1658,7 +1669,7 @@ export function InterviewPage({ embedded = false }: { embedded?: boolean }) {
             : typeof res.question === "string"
               ? {
                   question: res.question,
-                  type: (res as any).type || "technical",
+                  type: (res as any).type || "domain",
                   tips: (res as any).tips || (res as any).hints || [],
                   expectedPoints: (res as any).expectedPoints || (res as any).idealAnswerOutline || [],
                   followUp: (res as any).followUp || "",
@@ -1666,26 +1677,26 @@ export function InterviewPage({ embedded = false }: { embedded?: boolean }) {
               : (res as any)?.questionText
                 ? {
                     question: (res as any).questionText,
-                    type: (res as any).type || "technical",
+                    type: (res as any).type || "domain",
                     tips: (res as any).tips || [],
                     expectedPoints: (res as any).expectedPoints || [],
                     followUp: (res as any).followUp || "",
                   }
-                : getDefaultQuestionForRole(roleToUse, idx);
+                : presets?.[idx % presets.length] || getDefaultQuestionForRole(resolvedRoleLabel, idx);
 
         if (qObj && qObj.question) {
           setCurrentQuestion(qObj);
           setPreviousQuestions((prev) => [...prev, qObj.question]);
           speakText(qObj.question);
         } else {
-          const fallback = getDefaultQuestionForRole(roleToUse, idx);
+          const fallback = presets?.[idx % presets.length] || getDefaultQuestionForRole(resolvedRoleLabel, idx);
           setCurrentQuestion(fallback);
           setPreviousQuestions((prev) => [...prev, fallback.question]);
           speakText(fallback.question);
         }
       } catch (err: any) {
         console.warn("AI generation failed, using role preset:", err);
-        const fallback = getDefaultQuestionForRole(roleToUse, idx);
+        const fallback = presets?.[idx % presets.length] || getDefaultQuestionForRole(resolvedRoleLabel, idx);
         setCurrentQuestion(fallback);
         setPreviousQuestions((prev) => [...prev, fallback.question]);
         speakText(fallback.question);
@@ -1693,17 +1704,19 @@ export function InterviewPage({ embedded = false }: { embedded?: boolean }) {
         setLoading(false);
       }
     },
-    [role, customRole, mode, difficulty, previousQuestions, speakText],
+    [role, customRole, mode, difficulty, previousQuestions, candidateContext, speakText],
   );
 
   const handleStart = () => {
+    const chosenRole =
+      customRole.trim() || JOB_ROLES.find((r) => r.id === role)?.label || role || "Software Engineer";
     setStep("interview");
     setQuestionIndex(0);
     setScores([]);
     setPreviousQuestions([]);
     setUserAnswer("");
     setEvaluation(null);
-    loadQuestion(0);
+    loadQuestion(0, chosenRole);
   };
 
   const handleSubmitAnswer = async () => {
@@ -1929,17 +1942,17 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
         )}
       </div>
 
-      {/* ── STEP 1: SETUP SCREEN ── */}
+      {/* ── STEP 1: SETUP SCREEN (Semantic high-contrast Light + Dark mode surfaces) ── */}
       {step === "setup" && (
         <div className="space-y-6">
           {/* Select Job Role */}
-          <div className="rounded-3xl border border-slate-800/80 bg-slate-900/60 p-6 space-y-4 shadow-xl backdrop-blur-xl">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display font-semibold text-white flex items-center gap-2 text-base">
-                <Briefcase className="h-4 w-4 text-[#347A3D] dark:text-emerald-400" /> 1. Select Target Job Role
+          <div className="rounded-3xl border border-border bg-card p-6 space-y-4 shadow-sm">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h2 className="font-display font-semibold text-foreground flex items-center gap-2 text-base">
+                <Briefcase className="h-4 w-4 text-primary" /> 1. Select Target Job Role
               </h2>
               {role && (
-                <span className="text-xs font-medium text-[#347A3D] dark:text-emerald-300 bg-[#347A3D]/10 px-2.5 py-0.5 rounded-full border border-[#347A3D]/30">
+                <span className="text-xs font-medium text-primary bg-primary/10 px-2.5 py-0.5 rounded-full border border-primary/30">
                   Selected: {JOB_ROLES.find((r) => r.id === role)?.label || customRole || role}
                 </span>
               )}
@@ -1952,6 +1965,7 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
                 return (
                   <button
                     key={r.id}
+                    type="button"
                     onClick={() => {
                       setRole(r.id);
                       setCustomRole("");
@@ -1959,14 +1973,14 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
                     className={cn(
                       "p-4 rounded-2xl border text-left transition-all cursor-pointer relative group",
                       isSelected
-                        ? "border-[#347A3D] bg-[#347A3D]/15 shadow-lg shadow-emerald-950/40 ring-2 ring-[#347A3D]/60"
-                        : "border-slate-800 bg-slate-900/40 hover:border-slate-700 hover:bg-slate-800/50",
+                        ? "border-primary bg-primary/10 shadow-sm ring-2 ring-primary/40"
+                        : "border-border bg-muted/30 hover:border-primary/40 hover:bg-muted/60",
                     )}
                   >
-                    <Icon className={cn("h-6 w-6 mb-2.5 transition-colors", isSelected ? "text-[#347A3D] dark:text-emerald-400" : "text-slate-400 group-hover:text-slate-200")} />
-                    <span className="text-xs sm:text-sm font-bold block truncate text-slate-100">{r.label}</span>
+                    <Icon className={cn("h-6 w-6 mb-2.5 transition-colors", isSelected ? "text-primary" : "text-muted-foreground group-hover:text-foreground")} />
+                    <span className="text-xs sm:text-sm font-bold block truncate text-foreground">{r.label}</span>
                     {isSelected && (
-                      <span className="absolute top-3 right-3 w-2 h-2 rounded-full bg-[#347A3D] animate-pulse" />
+                      <span className="absolute top-3 right-3 w-2 h-2 rounded-full bg-primary animate-pulse" />
                     )}
                   </button>
                 );
@@ -1974,49 +1988,50 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
             </div>
 
             <div className="pt-2">
-              <label className="text-xs font-semibold text-slate-400 mb-1.5 block">
+              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">
                 Or type ANY custom role for interview preparation:
               </label>
               <Input
-                placeholder="e.g. Social Media Marketing, Cloud Solutions Architect, Blockchain Developer..."
+                placeholder="e.g. Social Media Marketing, Cloud Solutions Architect, Financial Analyst..."
                 value={customRole}
                 onChange={(e) => {
                   setCustomRole(e.target.value);
                   setRole(e.target.value);
                 }}
-                className="h-10 text-xs sm:text-sm font-semibold rounded-xl bg-slate-950/80 border-slate-700/80 focus-visible:ring-[#347A3D]"
+                className="h-10 text-xs sm:text-sm font-medium rounded-xl bg-background border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary"
               />
             </div>
           </div>
 
           {/* Select Mode */}
-          <div className="rounded-3xl border border-slate-800/80 bg-slate-900/60 p-6 space-y-4 shadow-xl backdrop-blur-xl">
-            <h2 className="font-display font-semibold text-white flex items-center gap-2 text-base">
-              <MessageSquare className="h-4 w-4 text-[#347A3D] dark:text-emerald-400" /> 2. Select Interview Mode
+          <div className="rounded-3xl border border-border bg-card p-6 space-y-4 shadow-sm">
+            <h2 className="font-display font-semibold text-foreground flex items-center gap-2 text-base">
+              <MessageSquare className="h-4 w-4 text-primary" /> 2. Select Interview Mode
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {MODES.map((m) => {
                 const Icon = m.icon;
                 const isSelected = mode === m.id;
                 return (
                   <button
                     key={m.id}
+                    type="button"
                     onClick={() => setMode(m.id as any)}
                     className={cn(
                       "p-4 rounded-2xl border text-center transition-all cursor-pointer",
                       isSelected
-                        ? "border-[#347A3D] bg-[#347A3D]/15 shadow-lg shadow-emerald-950/40 ring-2 ring-[#347A3D]/60"
-                        : "border-slate-800 bg-slate-900/40 hover:border-slate-700 hover:bg-slate-800/50",
+                        ? "border-primary bg-primary/10 shadow-sm ring-2 ring-primary/40"
+                        : "border-border bg-muted/30 hover:border-primary/40 hover:bg-muted/60",
                     )}
                   >
                     <Icon
                       className={cn(
                         "h-6 w-6 mx-auto mb-2 transition-colors",
-                        isSelected ? "text-[#347A3D] dark:text-emerald-400" : "text-slate-400",
+                        isSelected ? "text-primary" : "text-muted-foreground",
                       )}
                     />
-                    <span className="text-sm font-bold block text-slate-100">{m.label}</span>
-                    <span className="text-xs text-slate-400 mt-0.5 block">{m.desc}</span>
+                    <span className="text-sm font-bold block text-foreground">{m.label}</span>
+                    <span className="text-xs text-muted-foreground mt-0.5 block">{m.desc}</span>
                   </button>
                 );
               })}
@@ -2024,12 +2039,12 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
           </div>
 
           {/* Select Human AI Interviewer */}
-          <div className="rounded-3xl border border-slate-800/80 bg-slate-900/60 p-6 space-y-4 shadow-xl backdrop-blur-xl">
+          <div className="rounded-3xl border border-border bg-card p-6 space-y-4 shadow-sm">
             <div>
-              <h2 className="font-display font-semibold text-white flex items-center gap-2 text-base">
-                <Target className="h-4 w-4 text-[#347A3D] dark:text-emerald-400" /> 3. Select Human AI Interviewer
+              <h2 className="font-display font-semibold text-foreground flex items-center gap-2 text-base">
+                <Target className="h-4 w-4 text-primary" /> 3. Select Human AI Interviewer
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Choose an expert interviewer tailored to your target industry and technical depth.
               </p>
             </div>
@@ -2045,12 +2060,12 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
                     className={cn(
                       "p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between relative group",
                       isSelected
-                        ? "border-[#347A3D] bg-[#347A3D]/15 shadow-lg shadow-emerald-950/40 ring-2 ring-[#347A3D]/60"
-                        : "border-slate-800 bg-slate-900/40 hover:border-slate-700 hover:bg-slate-800/50",
+                        ? "border-primary bg-primary/10 shadow-sm ring-2 ring-primary/40"
+                        : "border-border bg-muted/30 hover:border-primary/40 hover:bg-muted/60",
                     )}
                   >
                     <div className="flex items-center gap-3 mb-2.5">
-                      <div className="w-12 h-12 rounded-full overflow-hidden border border-slate-700 bg-slate-800 shrink-0">
+                      <div className="w-12 h-12 rounded-full overflow-hidden border border-border bg-muted shrink-0">
                         <img
                           src={interviewer.avatarUrl}
                           alt={interviewer.name}
@@ -2061,27 +2076,27 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
                         />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-sm font-bold truncate text-slate-100">
+                        <p className="text-sm font-bold truncate text-foreground">
                           {interviewer.name}
                         </p>
-                        <p className="text-[11px] text-[#347A3D] dark:text-emerald-400 font-semibold truncate">
+                        <p className="text-[11px] text-primary font-semibold truncate">
                           {interviewer.company}
                         </p>
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-slate-400 line-clamp-2 mb-2.5">
+                    <p className="text-[11px] text-muted-foreground line-clamp-2 mb-2.5">
                       {interviewer.bio}
                     </p>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-800 text-[10px]">
-                      <span className="font-semibold text-slate-400">{interviewer.badge}</span>
+                    <div className="flex items-center justify-between pt-2 border-t border-border text-[10px]">
+                      <span className="font-semibold text-muted-foreground">{interviewer.badge}</span>
                       {isSelected ? (
-                        <span className="text-[#347A3D] dark:text-emerald-400 font-bold flex items-center gap-1">
+                        <span className="text-primary font-bold flex items-center gap-1">
                           <Check className="h-3 w-3" /> Selected
                         </span>
                       ) : (
-                        <span className="text-slate-500 group-hover:text-slate-300">
+                        <span className="text-muted-foreground group-hover:text-foreground">
                           Select Lead
                         </span>
                       )}
@@ -2093,20 +2108,21 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
           </div>
 
           {/* Difficulty */}
-          <div className="rounded-3xl border border-slate-800/80 bg-slate-900/60 p-6 shadow-xl backdrop-blur-xl">
-            <h2 className="font-display font-semibold text-white mb-4 flex items-center gap-2 text-base">
-              <Award className="h-4 w-4 text-[#347A3D] dark:text-emerald-400" /> 4. Difficulty Level
+          <div className="rounded-3xl border border-border bg-card p-6 shadow-sm">
+            <h2 className="font-display font-semibold text-foreground mb-4 flex items-center gap-2 text-base">
+              <Award className="h-4 w-4 text-primary" /> 4. Difficulty Level
             </h2>
             <div className="flex flex-wrap gap-3">
               {DIFFICULTIES.map((d) => (
                 <button
                   key={d.id}
+                  type="button"
                   onClick={() => setDifficulty(d.id as any)}
                   className={cn(
                     "px-6 py-2.5 rounded-xl border font-semibold text-xs transition-all cursor-pointer",
                     difficulty === d.id
-                      ? "border-[#347A3D] bg-[#347A3D]/20 shadow-md text-white ring-2 ring-[#347A3D]/50"
-                      : "border-slate-800 bg-slate-900/40 text-slate-400 hover:border-slate-700 hover:text-slate-200",
+                      ? "border-primary bg-primary/15 shadow-sm text-foreground ring-2 ring-primary/40"
+                      : "border-border bg-muted/30 text-muted-foreground hover:border-primary/40 hover:text-foreground",
                   )}
                 >
                   <span className={cn("px-2 py-0.5 rounded-md", d.color)}>{d.label}</span>
@@ -2119,7 +2135,7 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
             size="lg"
             onClick={handleStart}
             disabled={!role}
-            className="w-full sm:w-auto h-12 px-8 font-display font-bold text-base rounded-2xl bg-gradient-to-r from-[#347A3D] via-[#245F30] to-[#174422] hover:opacity-95 text-white shadow-xl shadow-emerald-950/50 cursor-pointer"
+            className="w-full sm:w-auto h-12 px-8 font-display font-bold text-base rounded-2xl bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg cursor-pointer"
           >
             Start Practice Interview <ChevronRight className="h-5 w-5 ml-1.5" />
           </Button>
@@ -2130,28 +2146,28 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
       {step === "interview" && (
         <div className="space-y-6">
           {/* Progress & Question Counter Bar */}
-          <div className="flex items-center gap-3 bg-slate-900/80 border border-slate-800/80 p-3 rounded-2xl backdrop-blur-md">
-            <div className="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div className="flex items-center gap-3 bg-card border border-border p-3 rounded-2xl shadow-xs">
+            <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-[#347A3D] to-emerald-400 rounded-full transition-all duration-500"
+                className="h-full bg-gradient-to-r from-[#347A3D] to-emerald-500 rounded-full transition-all duration-500"
                 style={{ width: `${((questionIndex + 1) / totalQuestions) * 100}%` }}
               />
             </div>
-            <span className="text-xs text-slate-300 font-bold shrink-0">
+            <span className="text-xs text-foreground font-bold shrink-0">
               Question {questionIndex + 1} of {totalQuestions}
             </span>
           </div>
 
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-24 rounded-3xl border border-slate-800 bg-slate-900/40">
+            <div className="flex flex-col items-center justify-center py-24 rounded-3xl border border-border bg-card">
               <div className="relative mb-4">
-                <Loader2 className="h-10 w-10 animate-spin text-emerald-400" />
-                <Sparkles className="h-4 w-4 text-emerald-400 absolute -top-1 -right-1 animate-pulse" />
+                <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                <Sparkles className="h-4 w-4 text-primary absolute -top-1 -right-1 animate-pulse" />
               </div>
-              <p className="text-sm font-semibold text-slate-200">
+              <p className="text-sm font-semibold text-foreground">
                 {selectedInterviewer.name} is preparing your next question...
               </p>
-              <p className="text-xs text-slate-400 mt-1">Analyzing role criteria and difficulty curve</p>
+              <p className="text-xs text-muted-foreground mt-1">Analyzing role criteria and difficulty curve</p>
             </div>
           ) : currentQuestion ? (
             <div className="space-y-5">
@@ -2187,14 +2203,17 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
                 />
               </div>
 
-              {/* Question Headline Card */}
-              <div className="rounded-3xl border border-slate-800/80 bg-slate-900/70 p-6 shadow-xl backdrop-blur-xl">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-xs capitalize border-emerald-500/40 bg-emerald-500/10 text-emerald-300 font-bold">
-                      {currentQuestion.type || "Technical"}
+              {/* Question Headline Card (accessible in Light + Dark mode) */}
+              <div className="rounded-3xl border border-border bg-card p-6 shadow-sm">
+                <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge variant="outline" className="text-xs capitalize border-primary/30 bg-primary/10 text-primary font-bold">
+                      {currentQuestion.type || "Domain"}
                     </Badge>
-                    <Badge variant="outline" className="text-xs capitalize border-slate-700 bg-slate-800/60 text-slate-300">
+                    <Badge variant="outline" className="text-xs capitalize">
+                      {customRole.trim() || JOB_ROLES.find((r) => r.id === role)?.label || role}
+                    </Badge>
+                    <Badge variant="outline" className="text-xs capitalize">
                       {difficulty}
                     </Badge>
                   </div>
@@ -2206,28 +2225,28 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
                       onClick={() => setShowTips(!showTips)}
                       className={cn(
                         "text-xs font-semibold h-8 rounded-xl",
-                        showTips ? "bg-amber-500/15 text-amber-300" : "text-slate-400 hover:text-slate-200",
+                        showTips ? "bg-amber-500/15 text-amber-600 dark:text-amber-300" : "text-muted-foreground hover:text-foreground",
                       )}
                     >
-                      <Lightbulb className="h-3.5 w-3.5 mr-1 text-amber-400" />
+                      <Lightbulb className="h-3.5 w-3.5 mr-1 text-amber-500" />
                       Hints & Tips
                     </Button>
                   </div>
                 </div>
 
-                <h3 className="text-base sm:text-lg font-display font-bold leading-relaxed text-slate-100">
+                <h3 className="text-base sm:text-lg font-display font-bold leading-relaxed text-foreground">
                   {currentQuestion.question}
                 </h3>
 
                 {showTips && currentQuestion.tips?.length > 0 && (
                   <div className="mt-4 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 animate-in fade-in slide-in-from-top-2">
-                    <p className="text-xs font-bold text-amber-400 mb-2 flex items-center gap-1.5">
-                      <Lightbulb className="h-3.5 w-3.5" /> Key Architectural Concepts to Cover:
+                    <p className="text-xs font-bold text-amber-600 dark:text-amber-400 mb-2 flex items-center gap-1.5">
+                      <Lightbulb className="h-3.5 w-3.5" /> Key Concepts to Cover:
                     </p>
-                    <ul className="text-xs text-amber-200/90 space-y-1 pl-1">
+                    <ul className="text-xs text-foreground/85 space-y-1 pl-1">
                       {currentQuestion.tips.map((tip, i) => (
                         <li key={i} className="flex items-start gap-1.5">
-                          <span className="text-amber-400 font-bold">•</span>
+                          <span className="text-amber-500 font-bold">•</span>
                           <span>{tip}</span>
                         </li>
                       ))}
@@ -2238,49 +2257,31 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
 
               {/* Candidate Response Workspace */}
               {!evaluation && (
-                <div className="rounded-3xl border border-slate-800/80 bg-slate-900/70 p-6 space-y-4 shadow-xl backdrop-blur-xl">
+                <div className="rounded-3xl border border-border bg-card p-6 space-y-4 shadow-sm">
                   {/* STAR Method Insertion Helpers */}
                   <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
-                    <div className="flex items-center gap-1.5 text-slate-400">
-                      <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-                      <span className="font-semibold text-slate-300">STAR Structure:</span>
-                      <button
-                        type="button"
-                        onClick={() => insertStarPrompt("Situation")}
-                        className="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-[11px] cursor-pointer"
-                      >
-                        Situation
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => insertStarPrompt("Task")}
-                        className="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-[11px] cursor-pointer"
-                      >
-                        Task
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => insertStarPrompt("Action")}
-                        className="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-[11px] cursor-pointer"
-                      >
-                        Action
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => insertStarPrompt("Result")}
-                        className="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-[11px] cursor-pointer"
-                      >
-                        Result
-                      </button>
+                    <div className="flex items-center gap-1.5 text-muted-foreground flex-wrap">
+                      <Sparkles className="h-3.5 w-3.5 text-primary" />
+                      <span className="font-semibold text-foreground">STAR Structure:</span>
+                      {(["Situation", "Task", "Action", "Result"] as const).map((starKey) => (
+                        <button
+                          key={starKey}
+                          type="button"
+                          onClick={() => insertStarPrompt(starKey)}
+                          className="px-2 py-0.5 rounded-md bg-muted hover:bg-muted/80 text-foreground font-medium text-[11px] cursor-pointer"
+                        >
+                          {starKey}
+                        </button>
+                      ))}
                     </div>
 
-                    <div className="flex items-center gap-3 text-[11px] text-slate-400">
+                    <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
                       <span>{wordCount} words (~{estimatedSpeakMinutes} min speech)</span>
                       {userAnswer && (
                         <button
                           type="button"
                           onClick={() => setUserAnswer("")}
-                          className="text-rose-400 hover:text-rose-300 font-semibold cursor-pointer"
+                          className="text-rose-500 hover:text-rose-600 font-semibold cursor-pointer"
                         >
                           Clear Text
                         </button>
@@ -2302,18 +2303,14 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
                           }
                         }
                       }}
-                      placeholder={
-                        studioAvatarMode
-                          ? "Type your structured response here (Press Ctrl + Enter to submit), or click 'Voice Answer' to dictate..."
-                          : "Type your structured answer here, or click 'Voice Answer' to dictate your speech in real time..."
-                      }
+                      placeholder="Type your structured response here (Press Ctrl + Enter to submit), or click Voice Answer / Mic On to dictate..."
                       rows={6}
-                      className="resize-none text-xs sm:text-sm bg-slate-950/80 border-slate-700/80 text-slate-100 placeholder:text-slate-500 focus-visible:ring-emerald-500 rounded-2xl"
+                      className="resize-none text-xs sm:text-sm bg-background border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-primary rounded-2xl"
                     />
-                    <div className="flex items-center justify-between px-1 text-[11px] text-slate-500 font-mono">
+                    <div className="flex items-center justify-between px-1 text-[11px] text-muted-foreground font-mono">
                       <span>Shortcut: <b>Ctrl + Enter</b> to submit</span>
                       {micStatus === "denied" && (
-                        <span className="text-amber-400 font-sans">
+                        <span className="text-amber-500 font-sans">
                           Text response mode active (mic blocked in browser)
                         </span>
                       )}
@@ -2324,7 +2321,7 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
                   <Button
                     onClick={handleSubmitAnswer}
                     disabled={!userAnswer.trim() || evaluating}
-                    className="w-full h-11 font-display font-bold text-sm rounded-xl bg-gradient-to-r from-[#347A3D] via-emerald-600 to-[#245F30] hover:from-emerald-500 hover:to-[#347A3D] text-white shadow-lg shadow-emerald-950/50 cursor-pointer"
+                    className="w-full h-11 font-display font-bold text-sm rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm cursor-pointer"
                   >
                     {evaluating ? (
                       <>
@@ -2343,11 +2340,11 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
 
               {/* ── Evaluation Results Card ── */}
               {evaluation && (
-                <div className="rounded-3xl border border-slate-800/80 bg-slate-900/80 p-6 space-y-5 shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-bottom-3">
-                  <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                <div className="rounded-3xl border border-border bg-card p-6 space-y-5 shadow-xl animate-in fade-in slide-in-from-bottom-3">
+                  <div className="flex items-center justify-between border-b border-border pb-4">
                     <div>
-                      <h3 className="font-display font-bold text-lg text-white">AI Evaluation Scorecard</h3>
-                      <p className="text-xs text-slate-400">Feedback from {selectedInterviewer.name}</p>
+                      <h3 className="font-display font-bold text-lg text-foreground">AI Evaluation Scorecard</h3>
+                      <p className="text-xs text-muted-foreground">Feedback from {selectedInterviewer.name}</p>
                     </div>
 
                     <div className="flex items-center gap-3">
@@ -2356,35 +2353,35 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
                           className={cn(
                             "text-3xl font-display font-black",
                             evaluation.score >= 80
-                              ? "text-emerald-400"
+                              ? "text-emerald-600 dark:text-emerald-400"
                               : evaluation.score >= 60
-                                ? "text-emerald-300"
+                                ? "text-emerald-600 dark:text-emerald-300"
                                 : evaluation.score >= 40
-                                  ? "text-amber-400"
-                                  : "text-rose-400",
+                                  ? "text-amber-600 dark:text-amber-400"
+                                  : "text-rose-600 dark:text-rose-400",
                           )}
                         >
                           {evaluation.score}
                         </span>
-                        <span className="text-xs text-slate-400 block font-semibold">/ 100 Match</span>
+                        <span className="text-xs text-muted-foreground block font-semibold">/ 100 Match</span>
                       </div>
                     </div>
                   </div>
 
-                  <p className="text-sm text-slate-300 leading-relaxed bg-slate-950/60 p-4 rounded-2xl border border-slate-800">
+                  <p className="text-sm text-foreground/90 leading-relaxed bg-muted/50 p-4 rounded-2xl border border-border">
                     {evaluation.feedback}
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {evaluation.strengths?.length > 0 && (
                       <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
-                        <p className="text-xs font-bold text-emerald-400 mb-2 flex items-center gap-1.5">
+                        <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-2 flex items-center gap-1.5">
                           <CheckCircle2 className="h-4 w-4" /> Demonstrated Strengths
                         </p>
-                        <ul className="text-xs space-y-1.5 text-slate-300">
+                        <ul className="text-xs space-y-1.5 text-foreground/85">
                           {evaluation.strengths.map((s, i) => (
                             <li key={i} className="flex items-start gap-1.5">
-                              <span className="text-emerald-400 font-bold">•</span>
+                              <span className="text-emerald-600 dark:text-emerald-400 font-bold">•</span>
                               <span>{s}</span>
                             </li>
                           ))}
@@ -2394,13 +2391,13 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
 
                     {evaluation.improvements?.length > 0 && (
                       <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20">
-                        <p className="text-xs font-bold text-amber-400 mb-2 flex items-center gap-1.5">
+                        <p className="text-xs font-bold text-amber-700 dark:text-amber-400 mb-2 flex items-center gap-1.5">
                           <Target className="h-4 w-4" /> Opportunities for Growth
                         </p>
-                        <ul className="text-xs space-y-1.5 text-slate-300">
+                        <ul className="text-xs space-y-1.5 text-foreground/85">
                           {evaluation.improvements.map((s, i) => (
                             <li key={i} className="flex items-start gap-1.5">
-                              <span className="text-amber-400 font-bold">•</span>
+                              <span className="text-amber-600 dark:text-amber-400 font-bold">•</span>
                               <span>{s}</span>
                             </li>
                           ))}
@@ -2410,9 +2407,9 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
                   </div>
 
                   {evaluation.modelAnswer && (
-                    <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2">
+                    <div className="p-4 rounded-2xl bg-muted/60 border border-border space-y-2">
                       <div className="flex items-center justify-between">
-                        <p className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                        <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
                           <Sparkles className="h-3.5 w-3.5" /> Model Architect Answer:
                         </p>
                         <Button
@@ -2422,12 +2419,12 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
                             navigator.clipboard.writeText(evaluation.modelAnswer);
                             toast.success("Model answer copied to clipboard");
                           }}
-                          className="h-6 text-[10px] text-slate-400 hover:text-white"
+                          className="h-6 text-[10px] text-muted-foreground hover:text-foreground"
                         >
                           <Copy className="h-3 w-3 mr-1" /> Copy Answer
                         </Button>
                       </div>
-                      <p className="text-xs text-slate-300 leading-relaxed">{evaluation.modelAnswer}</p>
+                      <p className="text-xs text-foreground/90 leading-relaxed">{evaluation.modelAnswer}</p>
                     </div>
                   )}
 
@@ -2448,42 +2445,42 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
       {/* ── STEP 3: RESULTS SCORECARD ── */}
       {step === "results" && (
         <div className="space-y-6 animate-in fade-in">
-          <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-8 text-center shadow-2xl backdrop-blur-xl">
-            <div className="w-16 h-16 rounded-3xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mx-auto mb-4 shadow-lg shadow-emerald-950/50">
+          <div className="rounded-3xl border border-border bg-card p-8 text-center shadow-xl">
+            <div className="w-16 h-16 rounded-3xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mx-auto mb-4 shadow-md">
               <Award className="h-8 w-8" />
             </div>
-            <h2 className="text-2xl sm:text-3xl font-display font-bold text-white mb-2">
+            <h2 className="text-2xl sm:text-3xl font-display font-bold text-foreground mb-2">
               Interview Complete!
             </h2>
-            <p className="text-slate-400 text-sm mb-6">
+            <p className="text-muted-foreground text-sm mb-6">
               Executive performance report for {role || customRole || "Software Engineer"}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-md mx-auto mb-8">
-              <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60">
-                <p className="text-3xl font-display font-black text-emerald-400">{avgScore}</p>
-                <p className="text-xs text-slate-400 mt-1 font-semibold">Average Match</p>
+              <div className="p-4 rounded-2xl bg-muted/50 border border-border">
+                <p className="text-3xl font-display font-black text-emerald-600 dark:text-emerald-400">{avgScore}</p>
+                <p className="text-xs text-muted-foreground mt-1 font-semibold">Average Match</p>
               </div>
-              <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60">
-                <p className="text-3xl font-display font-black text-white">{scores.length}</p>
-                <p className="text-xs text-slate-400 mt-1 font-semibold">Questions Covered</p>
+              <div className="p-4 rounded-2xl bg-muted/50 border border-border">
+                <p className="text-3xl font-display font-black text-foreground">{scores.length}</p>
+                <p className="text-xs text-muted-foreground mt-1 font-semibold">Questions Covered</p>
               </div>
-              <div className="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60">
+              <div className="p-4 rounded-2xl bg-muted/50 border border-border">
                 <p
                   className={cn(
                     "text-3xl font-display font-black",
                     avgScore >= 80
-                      ? "text-emerald-400"
+                      ? "text-emerald-600 dark:text-emerald-400"
                       : avgScore >= 60
-                        ? "text-emerald-300"
+                        ? "text-emerald-600 dark:text-emerald-300"
                         : avgScore >= 40
-                          ? "text-amber-400"
-                          : "text-rose-400",
+                          ? "text-amber-600 dark:text-amber-400"
+                          : "text-rose-600 dark:text-rose-400",
                   )}
                 >
                   {avgScore >= 80 ? "A+" : avgScore >= 70 ? "A" : avgScore >= 50 ? "B" : avgScore >= 30 ? "C" : "D"}
                 </p>
-                <p className="text-xs text-slate-400 mt-1 font-semibold">Executive Grade</p>
+                <p className="text-xs text-muted-foreground mt-1 font-semibold">Executive Grade</p>
               </div>
             </div>
 
@@ -2503,7 +2500,7 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
               <Button
                 onClick={downloadInterviewTxt}
                 variant="outline"
-                className="font-bold text-xs gap-1.5 rounded-full border-slate-700 text-slate-300 hover:bg-slate-800 px-4"
+                className="font-bold text-xs gap-1.5 rounded-full px-4"
               >
                 <Download className="h-4 w-4" /> Text (.txt)
               </Button>
@@ -2511,19 +2508,20 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
 
             <Button
               onClick={handleRestart}
-              className="font-display font-bold text-sm rounded-xl px-6 bg-slate-800 hover:bg-slate-700 text-slate-100"
+              variant="secondary"
+              className="font-display font-bold text-sm rounded-xl px-6"
             >
               <RotateCcw className="h-4 w-4 mr-2" /> Start New Interview
             </Button>
           </div>
 
-          <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl backdrop-blur-xl">
-            <h3 className="font-display font-bold text-white mb-4">Question Breakdown</h3>
+          <div className="rounded-3xl border border-border bg-card p-6 shadow-md">
+            <h3 className="font-display font-bold text-foreground mb-4">Question Breakdown</h3>
             <div className="space-y-3">
               {scores.map((score, i) => (
                 <div key={i} className="flex items-center gap-3">
-                  <span className="text-xs text-slate-400 font-semibold w-24">Question {i + 1}</span>
-                  <div className="flex-1 h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                  <span className="text-xs text-muted-foreground font-semibold w-24">Question {i + 1}</span>
+                  <div className="flex-1 h-2.5 bg-muted rounded-full overflow-hidden">
                     <div
                       className={cn(
                         "h-full rounded-full transition-all duration-500",
@@ -2538,7 +2536,7 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
                       style={{ width: `${score}%` }}
                     />
                   </div>
-                  <span className="text-xs font-bold text-slate-200 w-12 text-right">{score}/100</span>
+                  <span className="text-xs font-bold text-foreground w-12 text-right">{score}/100</span>
                 </div>
               ))}
             </div>

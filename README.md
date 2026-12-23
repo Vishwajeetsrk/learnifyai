@@ -2,7 +2,7 @@
 
 <img src="src/assets/learnify-logo.png" alt="Learnify AI Logo" width="180" style="margin-bottom: 12px; filter: drop-shadow(0 4px 12px rgba(99, 102, 241, 0.25));" />
 
-# Learnify AI 6.11.0
+# Learnify AI 6.12.0
 
 **The AI-Native Learning & Career Operating System**
 
@@ -24,7 +24,18 @@
 
 Learnify AI is a **full-stack, AI-powered learning and career growth platform** that integrates intelligent tutoring, 11-in-1 career studio tools, autonomous AI agents, gamification, and creator economy tools into one seamless experience.
 
-### 🌟 What's New in Learnify AI 6.11.0
+### 🌟 What's New in Learnify AI 6.12.0
+* 🔄 **Eliminated Full-App Auto-Refresh & Draft Data Loss (`use-auth.tsx`, `_authenticated.tsx`, `__root.tsx`)**: Prevented background `TOKEN_REFRESHED` / tab-focus auth events from resetting `rolesLoading` or unmounting `<Outlet />` with `<AppShellSkeleton />`, and constrained error-boundary auto-reloads strictly to real `ChunkLoadError` failures.
+* 🎙️ **Interview Prep Studio Overhaul (`InterviewPage.tsx`, `interview-presets.ts`, `resume.functions.ts`)**:
+  * Fixed Light Mode readability across setup cards, inputs, question panels, AI Evaluation Scorecards, and Executive Results cards using semantic surface/foreground tokens.
+  * Fixed Mic unmute (`Mic Muted`) and Live Webcam activation (`Studio Avatar` -> `Live Webcam`) via fresh `MediaStream` track construction and `streamRef` unmount-only cleanup.
+  * Added marketing/social media domain presets and injected candidate Career Profile context into AI question generation so target roles (e.g. Social Media Marketing) receive domain-accurate questions.
+* 💼 **LinkedIn Optimizer & Post Generator Persistence (`career-studio.tsx`)**: Added per-user local draft auto-save (`Auto-saved HH:mm`), custom post creation, inline editing, topic prompt targeting, and Career Profile hydration without overwriting unsaved edits.
+* 🎨 **Portfolio Builder Upgrade & Live `/p/$slug` Rendering (`PortfolioBuilderPage.tsx`, `PortfolioLivePreview.tsx`, `p.$slug.tsx`)**: Fixed collapsed Live Preview height, purged legacy cached demo profiles, added subscription/AI credit bar + `/pricing` upgrade link, keyboard shortcuts (`Ctrl+S` / `Ctrl+Enter` / `Ctrl+K`), DB + local draft save, and live `/p/$slug` rendering for published portfolios.
+* 🏆 **Excluded Admin Accounts from Public XP Rankings & Public Role Badges (`gamification.functions.ts`, `profile.functions.ts`, `u.$id.tsx`, `playground/challenges.ts`)**: Excluded `admin` and `super_admin` users from weekly/all-time XP leaderboards and rank totals, and stripped public Admin/Super Admin role badges from `/u/$id`.
+* 💻 **Coding Challenges Editor & XP Submission Fix (`playground.editor.tsx`, `playground/challenges.ts`)**: Fixed `/playground/editor?challenge=<slug>` redirect bug, wired challenge prompts/examples/hints/reference solutions/local draft persistence, idempotent first-pass XP awards, and code execution submission.
+
+### ✨ Previous Release: Learnify AI 6.11.0
 * 🧭 **Top-Right Dashboard User Cluster (`AppShell.tsx`)**: Moved the Member profile menu, Hark notification bell, cart badge, and theme switcher cleanly to the top-right dashboard header bar (responsive across both desktop sticky top bar and mobile bar).
 * 🎥 **Creator Studio 2 GB Resumable Video Pipeline (`src/lib/video-upload-pipeline.ts`)**: Upgraded `studio.view.tsx` and `use-upload.ts` to accept local video files up to **2 GB** (solving the previous 200 MB limit that blocked 1.45 GB uploads), featuring automatic browser-side HD compression (`Auto Compress 1080p` / `Compact 720p` / `Original Chunked`), Supabase **TUS 6 MB Resumable Chunked Upload** with retries, live MB/s speed + ETA, cancel control, and Supabase Storage `2 GB` bucket migration (`20280107000000_storage_large_video_limit.sql`).
 * 🤖 **"Unpack anything" AI Director, Reels/Shorts 9:16 Auto-Converter & Remotion Preview**:

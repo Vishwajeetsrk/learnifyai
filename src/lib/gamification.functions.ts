@@ -558,6 +558,18 @@ export const getLeaderboard = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    // Exclude admin and super_admin accounts from public XP rankings unless explicitly filtering for admins
+    const excludedAdminIds = new Set<string>();
+    if (data.role !== "admin") {
+      const { data: adminRoles } = await supabaseAdmin
+        .from("user_roles")
+        .select("user_id")
+        .in("role", ["admin", "super_admin"]);
+      for (const r of adminRoles ?? []) {
+        if ((r as any).user_id) excludedAdminIds.add((r as any).user_id);
+      }
+    }
+
     let filteredUserIds: string[] | null = null;
     if (data.role) {
       const { data: roles } = await supabaseAdmin
@@ -586,6 +598,9 @@ export const getLeaderboard = createServerFn({ method: "GET" })
       if (map.size === 0) return [];
 
       let sortedEntries = [...map.entries()].sort((a, b) => b[1] - a[1]);
+      if (excludedAdminIds.size > 0) {
+        sortedEntries = sortedEntries.filter(([id]) => !excludedAdminIds.has(id));
+      }
       if (filteredUserIds) {
         sortedEntries = sortedEntries.filter(([id]) => filteredUserIds!.includes(id));
       }
@@ -621,17 +636,20 @@ export const getLeaderboard = createServerFn({ method: "GET" })
       .gt("xp", 0)
       .order("xp", { ascending: false })
       .order("id", { ascending: true })
-      .limit(50);
+      .limit(80);
 
     if (filteredUserIds) query = query.in("id", filteredUserIds);
 
     const { data: allTime } = await query;
 
-    return (allTime ?? []).map((p) => ({
-      ...p,
-      full_name: p.full_name ?? "Learner",
-      weekly_xp: 0,
-    }));
+    return (allTime ?? [])
+      .filter((p) => !excludedAdminIds.has(p.id))
+      .slice(0, 50)
+      .map((p) => ({
+        ...p,
+        full_name: p.full_name ?? "Learner",
+        weekly_xp: 0,
+      }));
   });
 
 /* ── Achievements / Badges ─────────────────────────────────────── */
@@ -881,8 +899,8 @@ export const getUserRank = createServerFn({ method: "GET" })
 
     const userXp = profile.xp ?? 0;
 
-    // Fast indexed count of users with strictly higher XP
-    const [{ count: higherCount }, { count: totalCount }] = await Promise.all([
+    // Fast indexed count of users with strictly higher XP, excluding admin accounts
+    const [{ count: higherCount }, { count: totalCount }, { data: adminRows }] = await Promise.all([
       supabaseAdmin
         .from("profiles")
         .select("id", { count: "exact", head: true })
@@ -890,10 +908,26 @@ export const getUserRank = createServerFn({ method: "GET" })
       supabaseAdmin
         .from("profiles")
         .select("id", { count: "exact", head: true }),
+      supabaseAdmin
+        .from("user_roles")
+        .select("user_id")
+        .in("role", ["admin", "super_admin"]),
     ]);
 
-    const rank = (higherCount ?? 0) + 1;
-    const total = Math.max(totalCount ?? 1, rank);
+    const adminIds = [...new Set((adminRows ?? []).map((r: any) => r.user_id).filter(Boolean))];
+    let adminHigherCount = 0;
+    let adminTotalCount = 0;
+    if (adminIds.length > 0) {
+      const { data: adminProfiles } = await supabaseAdmin
+        .from("profiles")
+        .select("id, xp")
+        .in("id", adminIds);
+      adminTotalCount = (adminProfiles ?? []).length;
+      adminHigherCount = (adminProfiles ?? []).filter((p: any) => (p.xp ?? 0) > userXp).length;
+    }
+
+    const rank = Math.max(1, (higherCount ?? 0) - adminHigherCount + 1);
+    const total = Math.max((totalCount ?? 1) - adminTotalCount, rank);
 
     const level = xpToLevel(userXp);
     const rankInfo = levelToRank(level);

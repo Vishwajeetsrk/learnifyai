@@ -526,14 +526,100 @@ function LinkedInOptimizerView() {
   const [optimizedAbout, setOptimizedAbout] = useState("");
   const [aboutStyle, setAboutStyle] = useState<"story" | "recruiter" | "executive" | "creative">("story");
   const [generatedPosts, setGeneratedPosts] = useState<string[]>([]);
+  const [editingPostIdx, setEditingPostIdx] = useState<number | null>(null);
+  const [editingPostText, setEditingPostText] = useState("");
+  const [postTopicPrompt, setPostTopicPrompt] = useState("");
   const [generating, setGenerating] = useState<string | null>(null);
   const [linkedinStatus, setLinkedinStatus] = useState<{ status: string; appConfigured: boolean; note: string } | null>(null);
   const [savingToDb, setSavingToDb] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const hydratedUserIdRef = useRef<string | null>(null);
 
   const photoRef = useRef<HTMLInputElement>(null);
+  const draftStorageKey = `learnify_linkedin_draft_${user?.id || "guest"}`;
 
-  // Hydrate strictly from the logged-in user's canonical profile & saved drafts (never another person's hardcoded details)
+  // Restore local draft immediately so unsaved LinkedIn edits survive tab switches / reloads
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem(draftStorageKey);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d.name) setName(d.name);
+        if (d.headline) setHeadline(d.headline);
+        if (d.location) setLocation(d.location);
+        if (d.about) setAbout(d.about);
+        if (d.bannerBg) setBannerBg(d.bannerBg);
+        if (Array.isArray(d.skills)) setSkills(d.skills);
+        if (Array.isArray(d.experiences)) setExperiences(d.experiences);
+        if (Array.isArray(d.projects)) setProjects(d.projects);
+        if (Array.isArray(d.education)) setEducation(d.education);
+        if (Array.isArray(d.featuredItems)) setFeaturedItems(d.featuredItems);
+        if (Array.isArray(d.generatedHeadlines)) setGeneratedHeadlines(d.generatedHeadlines);
+        if (d.optimizedAbout) setOptimizedAbout(d.optimizedAbout);
+        if (Array.isArray(d.generatedPosts)) setGeneratedPosts(d.generatedPosts);
+        if (d.activeSection) setActiveSection(d.activeSection);
+        if (d.savedAt) setLastSavedAt(d.savedAt);
+      }
+    } catch {
+      // ignore malformed draft
+    }
+  }, [draftStorageKey]);
+
+  // Continuous local draft auto-save (debounce-free safe persistence)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const savedAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    try {
+      localStorage.setItem(
+        draftStorageKey,
+        JSON.stringify({
+          name,
+          pronouns,
+          headline,
+          location,
+          about,
+          bannerBg,
+          featuredItems,
+          skills,
+          experiences,
+          projects,
+          education,
+          generatedHeadlines,
+          optimizedAbout,
+          generatedPosts,
+          activeSection,
+          savedAt,
+        }),
+      );
+      setLastSavedAt(savedAt);
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [
+    draftStorageKey,
+    name,
+    pronouns,
+    headline,
+    location,
+    about,
+    bannerBg,
+    featuredItems,
+    skills,
+    experiences,
+    projects,
+    education,
+    generatedHeadlines,
+    optimizedAbout,
+    generatedPosts,
+    activeSection,
+  ]);
+
+  // Hydrate missing fields ONCE per user.id from Canonical Career Profile (never overwrite active edits)
+  const currentUserId = user?.id ?? null;
+  useEffect(() => {
+    if (!currentUserId || hydratedUserIdRef.current === currentUserId) return;
+    hydratedUserIdRef.current = currentUserId;
     let active = true;
     Promise.all([fetchCareerData({}), fetchIntegrationStatus({})])
       .then(([res, intStatus]) => {
@@ -545,29 +631,30 @@ function LinkedInOptimizerView() {
         const cp = res?.careerProfile;
         const dbSkills = (res?.skills || []).map((s: any) => s.skill_name);
 
-        if (p?.full_name) setName(p.full_name);
-        else if (user?.user_metadata?.full_name) setName(user.user_metadata.full_name);
-        else if (user?.email) setName(user.email.split("@")[0]);
-
-        if (cp?.headline) setHeadline(cp.headline);
-        if (cp?.location || p?.location) setLocation(cp?.location || p?.location || "");
-        if (p?.bio) setAbout(p.bio);
-        if (p?.avatar_url) setProfilePhoto(p.avatar_url);
-        if (dbSkills.length > 0) setSkills(dbSkills);
-        else if (Array.isArray(p?.skills)) setSkills(p.skills);
-        if (Array.isArray(cp?.experience) && cp.experience.length > 0) setExperiences(cp.experience);
-        if (Array.isArray(cp?.projects) && cp.projects.length > 0) setProjects(cp.projects);
-        if (Array.isArray(cp?.education) && cp.education.length > 0) setEducation(cp.education);
+        setName((prev) => prev || p?.full_name || user?.user_metadata?.full_name || user?.email?.split("@")[0] || "");
+        setHeadline((prev) => prev || cp?.headline || "");
+        setLocation((prev) => prev || cp?.location || p?.location || "");
+        setAbout((prev) => prev || p?.bio || "");
+        if (p?.avatar_url) setProfilePhoto((prev) => prev || p.avatar_url);
+        if (dbSkills.length > 0) setSkills((prev) => (prev.length > 0 ? prev : dbSkills));
+        else if (Array.isArray(p?.skills))
+          setSkills((prev) => (prev.length > 0 ? prev : (p.skills ?? [])));
+        if (Array.isArray(cp?.experience) && cp.experience.length > 0)
+          setExperiences((prev) => (prev.length > 0 ? prev : cp.experience));
+        if (Array.isArray(cp?.projects) && cp.projects.length > 0)
+          setProjects((prev) => (prev.length > 0 ? prev : cp.projects));
+        if (Array.isArray(cp?.education) && cp.education.length > 0)
+          setEducation((prev) => (prev.length > 0 ? prev : cp.education));
       })
       .catch(() => {
         if (user && active) {
-          setName(user.user_metadata?.full_name || user.email?.split("@")[0] || "");
+          setName((prev) => prev || user.user_metadata?.full_name || user.email?.split("@")[0] || "");
         }
       });
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [currentUserId, user, fetchCareerData, fetchIntegrationStatus]);
 
   const handleSaveToCareerProfile = async () => {
     setSavingToDb(true);
@@ -722,42 +809,35 @@ function LinkedInOptimizerView() {
   const handleGeneratePosts = () => {
     setGenerating("posts");
     setTimeout(() => {
-      const role = experiences[0]?.role || "Full Stack AI Engineer";
-      const company = experiences[0]?.company || "Learnify AI";
-      const top4 = skills.slice(0, 4).join(", ") || "React, TypeScript, Python, Supabase";
-      const proj = projects.filter((p) => p.name)[0]?.name || "DreamSync Career Studio";
-      const tags = skills
-        .slice(0, 5)
-        .map((s) => `#${s.replace(/[\s./]/g, "")}`)
-        .join(" ");
+      const displayName = name.trim() || "Creator";
+      const role = headline.trim() || experiences[0]?.role || "Specialist";
+      const company = experiences[0]?.company || "my recent work";
+      const topSkills = skills.slice(0, 4);
+      const top4 = topSkills.length > 0 ? topSkills.join(", ") : "core domain workflows";
+      const proj = projects.filter((p) => p.name)[0]?.name || "";
+      const focusTopic = postTopicPrompt.trim() || (proj ? proj : role);
+      const tags =
+        topSkills.length > 0
+          ? topSkills.map((s) => `#${s.replace(/[\s./]/g, "")}`).join(" ")
+          : "#CareerGrowth #LearningInPublic";
 
       setGeneratedPosts([
-        `🎉 Major Milestone Announcement!\n\nBuilding as a ${role} at ${company} has taught me that the best code is code that solves real human problems.\n\nKey technologies powering our stack:\n` +
-          skills.slice(0, 5).map((s) => `✅ ${s}`).join("\n") +
-          `\n\nBiggest lesson learned? Iterate fast, listen to user feedback, and never compromise on DX (Developer Experience).\n\nWhat tools are you building with this week? Drop them below! 👇\n\n${tags} #BuildInPublic #SoftwareEngineering #TechGrowth`,
+        `Milestone Update from ${displayName}:\n\nWorking as a ${role}${company ? ` (${company})` : ""} has reinforced one truth: consistency beats intensity.\n\n` +
+          (topSkills.length > 0 ? `Core focus areas right now:\n${topSkills.map((s) => `- ${s}`).join("\n")}\n\n` : "") +
+          `Topic spotlight: ${focusTopic}.\n\nWhat key skill or project are you focusing on this week?\n\n${tags} #BuildInPublic #CareerJourney`,
 
-        `💡 Technical Insight: Why ${skills[0] || "React"} + ${skills[1] || "Supabase"} is my default stack for 2026.\n\n` +
-          `When building production products like ${proj}, speed-to-market and security are paramount.\n\n` +
-          `Here is why this combination works so well:\n` +
-          `1️⃣ Real-Time Synchronization without complex WebSockets\n` +
-          `2️⃣ Row Level Security (RLS) keeping data safe by default\n` +
-          `3️⃣ Type-safe Server Functions reducing runtime bugs\n\n` +
-          `Are you using relational databases or NoSQL for your latest AI tools? Let's discuss!\n\n${tags} #WebDevelopment #SystemDesign`,
+        `Insight on ${focusTopic}:\n\nThree habits that noticeably improved my results in ${role}:\n\n1. Document decisions clearly before executing.\n2. Measure real outcomes instead of vanity numbers.\n3. Review feedback Loops early and iterate.\n\nWorking across ${top4} made every iteration faster.\n\nWhat would you add as #4?\n\n${tags}`,
 
-        `🤖 Reality Check: What people think being a ${role} is like vs reality.\n\n` +
-          `Expectation: Sitting in a coffee shop writing flawless AI algorithms all day ☕\n` +
-          `Reality: Spending 3 hours debugging CORS headers, 2 hours tuning prompt templates, and 10 minutes writing the actual feature code 🛠️\n\n` +
-          `And yet... I wouldn't trade this for anything. The feeling when your build passes cleanly is unmatched.\n\nWho else relates? 😂\n\n${tags} #DeveloperLife #TechHumor #CodeLife`,
+        `Expectation vs Reality (${role}):\n\nExpectation: Shipping flawless work on the first try.\nReality: Debugging edge cases, sharpening communication, and turning rough drafts into polished outcomes.\n\nProgress comes from showing up and saving every lesson learned.\n\n${tags}`,
 
-        `🚀 Product Update: Just launched ${proj}!\n\n` +
-          `We built this to solve real career challenges for developers — featuring automated ATS resume checking, mock interview simulations, and skill gap matrices.\n\n` +
-          `Built with: ${top4}.\n\n` +
-          `Check it out and let me know your thoughts! Feedbacks and pull requests are always welcome.\n\n${tags} #OpenSource #ProductLaunch #TechCommunity`,
+        proj
+          ? `Project Spotlight — ${proj}:\n\nBuilt to solve real-world workflow challenges using ${top4}.\n\nKey focus: reliability, clean UX, and measurable results.\n\nWould love your thoughts or feedback in the comments!\n\n${tags} #ProjectShowcase`
+          : `Weekly Reflection — ${focusTopic}:\n\nEvery complex challenge in ${role} breaks down cleanly when you map the fundamentals first.\n\nGrateful to keep learning and connecting with builders across ${top4}.\n\n${tags} #Community`,
       ]);
       setGenerating(null);
       setActiveSection("posts");
-      toast.success("4 tailored viral LinkedIn posts generated!");
-    }, 700);
+      toast.success("4 tailored LinkedIn posts generated & auto-saved to your draft!");
+    }, 450);
   };
 
   const handleCopyAllPosts = () => {
@@ -1564,27 +1644,51 @@ function LinkedInOptimizerView() {
           animate={{ opacity: 1, y: 0 }}
           className="space-y-6 max-w-5xl mx-auto"
         >
-          <div className="flex items-center justify-between flex-wrap gap-3 border-b pb-4">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
+            <div className="flex items-center gap-2 flex-wrap">
               <Sparkles className="h-5 w-5 text-blue-600" />
               <h3 className="font-extrabold text-lg">AI-Generated LinkedIn Posts ({generatedPosts.length})</h3>
+              {lastSavedAt && (
+                <span className="text-[11px] text-emerald-600 font-medium bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
+                  Auto-saved {lastSavedAt}
+                </span>
+              )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Input
+                value={postTopicPrompt}
+                onChange={(e) => setPostTopicPrompt(e.target.value)}
+                placeholder="Custom post topic (optional)..."
+                className="h-8 w-52 text-xs"
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const next = [...generatedPosts, "Write your custom LinkedIn post draft here..."];
+                  setGeneratedPosts(next);
+                  setEditingPostIdx(next.length - 1);
+                  setEditingPostText("Write your custom LinkedIn post draft here...");
+                }}
+                className="text-xs font-bold gap-1 h-8 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" /> New Post
+              </Button>
               {generatedPosts.length > 0 && (
                 <>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={handleCopyAllPosts}
-                    className="text-xs font-bold gap-1.5"
+                    className="text-xs font-bold gap-1.5 h-8 cursor-pointer"
                   >
-                    <Copy className="h-3.5 w-3.5" /> Copy All Posts
+                    <Copy className="h-3.5 w-3.5" /> Copy All
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={handleDownloadPostsTxt}
-                    className="text-xs font-bold gap-1.5"
+                    className="text-xs font-bold gap-1.5 h-8 cursor-pointer"
                   >
                     <Download className="h-3.5 w-3.5" /> Download (.txt)
                   </Button>
@@ -1630,23 +1734,58 @@ function LinkedInOptimizerView() {
                   className="rounded-2xl border bg-card p-5 space-y-3 shadow-sm hover:shadow-md transition flex flex-col justify-between"
                 >
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between border-b pb-2">
+                    <div className="flex items-center justify-between border-b pb-2 gap-2">
                       <span className="text-[10px] font-extrabold uppercase tracking-widest text-blue-600 bg-blue-500/10 px-2.5 py-0.5 rounded-md">
-                        {i === 0 ? "🎉 Milestone" : i === 1 ? "💡 Tech Insight" : i === 2 ? "🤖 Dev Reality" : "🚀 Product Launch"}
+                        {i === 0 ? "Milestone" : i === 1 ? "Insight" : i === 2 ? "Reality" : `Post #${i + 1}`}
                       </span>
-                      <button
-                        onClick={() => {
-                          navigator.clipboard.writeText(post);
-                          toast.success(`Post #${i + 1} copied!`);
-                        }}
-                        className="flex items-center gap-1 px-2.5 py-1 bg-muted hover:bg-primary/10 hover:text-primary rounded-full text-xs font-bold transition cursor-pointer"
-                      >
-                        <Copy className="h-3 w-3" /> Copy
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        {editingPostIdx === i ? (
+                          <button
+                            onClick={() => {
+                              const next = [...generatedPosts];
+                              next[i] = editingPostText;
+                              setGeneratedPosts(next);
+                              setEditingPostIdx(null);
+                              toast.success(`Post #${i + 1} saved!`);
+                            }}
+                            className="flex items-center gap-1 px-2.5 py-1 bg-emerald-600 text-white rounded-full text-xs font-bold transition cursor-pointer"
+                          >
+                            <Check className="h-3 w-3" /> Save
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              setEditingPostIdx(i);
+                              setEditingPostText(post);
+                            }}
+                            className="flex items-center gap-1 px-2.5 py-1 bg-muted hover:bg-primary/10 hover:text-primary rounded-full text-xs font-bold transition cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                        )}
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(post);
+                            toast.success(`Post #${i + 1} copied!`);
+                          }}
+                          className="flex items-center gap-1 px-2.5 py-1 bg-muted hover:bg-primary/10 hover:text-primary rounded-full text-xs font-bold transition cursor-pointer"
+                        >
+                          <Copy className="h-3 w-3" /> Copy
+                        </button>
+                      </div>
                     </div>
-                    <pre className="text-xs text-foreground font-sans whitespace-pre-line leading-relaxed max-h-64 overflow-y-auto pr-1">
-                      {post}
-                    </pre>
+                    {editingPostIdx === i ? (
+                      <Textarea
+                        value={editingPostText}
+                        onChange={(e) => setEditingPostText(e.target.value)}
+                        rows={8}
+                        className="text-xs leading-relaxed"
+                      />
+                    ) : (
+                      <pre className="text-xs text-foreground font-sans whitespace-pre-line leading-relaxed max-h-64 overflow-y-auto pr-1">
+                        {post}
+                      </pre>
+                    )}
                   </div>
                   <div className="pt-2 border-t text-[10px] text-muted-foreground flex justify-between items-center">
                     <span>Ready for LinkedIn</span>

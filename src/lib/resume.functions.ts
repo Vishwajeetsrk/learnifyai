@@ -648,12 +648,13 @@ Return ONLY valid JSON matching this schema:
   });
 
 const InterviewQuestionInput = z.object({
-  role: z.string().min(1).max(100).optional().default("Software Engineer"),
+  role: z.string().min(1).max(200).default("Software Engineer"),
+  mode: z.string().max(60).optional().default("studio"),
   difficulty: z.enum(["easy", "medium", "hard"]).optional().default("medium"),
-  category: z.string().optional().default("technical"),
-  mode: z.string().optional(),
-  questionIndex: z.number().optional(),
-  previousQuestions: z.array(z.string()).optional(),
+  category: z.string().max(100).optional().default("general"),
+  questionIndex: z.number().int().min(0).max(50).optional().default(0),
+  previousQuestions: z.array(z.string()).max(20).optional().default([]),
+  candidateContext: z.string().max(1500).optional().default(""),
 });
 
 export const generateInterviewQuestion = createServerFn({ method: "POST" })
@@ -661,17 +662,19 @@ export const generateInterviewQuestion = createServerFn({ method: "POST" })
   .validator((d: unknown) => InterviewQuestionInput.parse(d || {}))
   .handler(async ({ data }) => {
     const qNum = (data.questionIndex ?? 0) + 1;
+    const contextNote = data.candidateContext ? `Candidate background/skills: ${data.candidateContext}.` : "";
     const body = {
       messages: [
         {
           role: "system",
-          content: `You are a Principal Engineering Director and Elite Hiring Manager conducting an interview for a ${data.role} position.
+          content: `You are an Elite Hiring Lead conducting a domain-authentic interview for a "${data.role}" position.
+CRITICAL: Adapt strictly to the actual discipline of "${data.role}" (e.g., if Marketing/Social Media ask campaign strategy, funnel attribution, content hooks, KPIs; if Design ask UX research, heuristics, flows; if Engineering ask systems/code; if Finance/Sales ask domain workflows). NEVER ask backend software architecture questions for non-engineering roles.
+${contextNote}
 Generate question #${qNum} (Difficulty: ${data.difficulty}, Category: ${data.category}).
-Ensure the question is authentic, rigorous, and specifically tailored to ${data.role}.
 Return ONLY valid JSON with this exact structure:
 {
-  "question": "The interview question",
-  "type": "technical",
+  "question": "The interview question tailored to ${data.role}",
+  "type": "domain" | "behavioral" | "strategy" | "technical",
   "tips": ["Hint 1", "Hint 2", "Hint 3"],
   "expectedPoints": ["Expected key point 1", "Expected key point 2", "Expected key point 3", "Expected key point 4"],
   "followUp": "A challenging follow-up question"
@@ -705,7 +708,7 @@ Return ONLY valid JSON with this exact structure:
 
     const qText =
       parsed.question ||
-      `Explain the core architectural principles, trade-offs, and best practices you use when designing systems as a ${data.role}.`;
+      `As a ${data.role}, walk through how you plan, execute, measure, and optimize a high-impact initiative from start to finish.`;
 
     const qObj = {
       question: qText,
