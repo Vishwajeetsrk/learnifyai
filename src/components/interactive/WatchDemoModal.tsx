@@ -14,9 +14,10 @@ import {
   Rocket,
 } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { CustomVideoPlayer } from "@/components/ui/CustomVideoPlayer";
-import { supabase } from "@/integrations/supabase/client";
+import { getPublicDemoVideos, type PublicDemoVideoEntry } from "@/lib/admin-content.functions";
 
 interface WatchDemoModalProps {
   open: boolean;
@@ -107,28 +108,39 @@ const TOUR_STEPS = [
   },
 ];
 
-const DEFAULT_VIDEO_URL =
-  "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
+const DEFAULT_VIDEO_URL = "/videos/video-update-software.mp4";
 
 export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
   const [activeStep, setActiveStep] = useState(0);
   const [direction, setDirection] = useState(0);
   const [videoUrl, setVideoUrl] = useState(DEFAULT_VIDEO_URL);
+  const [demoPlaylist, setDemoPlaylist] = useState<PublicDemoVideoEntry[]>([]);
+  const fetchDemoVideos = useServerFn(getPublicDemoVideos);
 
   useEffect(() => {
     if (open) {
       setActiveStep(0);
       setDirection(0);
+      let active = true;
       (async () => {
-        const { data } = await supabase
-          .from("site_settings")
-          .select("value")
-          .eq("key", "tour_video_url")
-          .maybeSingle();
-        if ((data as any)?.value) setVideoUrl((data as any).value as string);
+        try {
+          const res = await fetchDemoVideos();
+          if (!active) return;
+          if (res?.tourVideoUrl) {
+            setVideoUrl(res.tourVideoUrl);
+          }
+          if (res?.allDemos?.length) {
+            setDemoPlaylist(res.allDemos);
+          }
+        } catch {
+          // keep local platform walkthrough fallback
+        }
       })();
+      return () => {
+        active = false;
+      };
     }
-  }, [open]);
+  }, [open, fetchDemoVideos]);
 
   const goNext = () => {
     if (activeStep < TOUR_STEPS.length - 1) {
@@ -188,6 +200,31 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
           <div className="w-full bg-slate-950 relative shrink-0 h-[30vh] sm:h-[35vh] min-h-[180px] max-h-[320px]">
             <CustomVideoPlayer src={videoUrl} autoPlay />
           </div>
+
+          {demoPlaylist.length > 1 && (
+            <div className="px-3 sm:px-4 py-2 border-b bg-muted/30 flex items-center gap-2 overflow-x-auto scrollbar-none shrink-0">
+              <span className="text-[11px] font-semibold text-muted-foreground shrink-0">
+                All Demos ({demoPlaylist.length}):
+              </span>
+              {demoPlaylist.map((item) => {
+                const isSelected = videoUrl === item.videoUrl;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setVideoUrl(item.videoUrl)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                      isSelected
+                        ? "bg-primary text-primary-foreground shadow-xs"
+                        : "bg-background border border-border text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {item.title}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Scrollable Content */}
           <div className="flex-1 overflow-y-auto min-h-0 overscroll-contain">

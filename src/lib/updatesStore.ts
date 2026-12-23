@@ -33,7 +33,7 @@ export const DEFAULT_PRODUCT_UPDATES: ProductUpdate[] = [
       "Official GST Tax Invoice Designer (18% GST · SAC 998431) with real-time PDF canvas preview and tamper-proof verification",
       "Admin Command Center with live student tracking, AI credit management, and audit logs",
       "Daily streak check-in system with dynamic XP rewards and career milestone progress",
-      "Seamless Cashfree payments integration with instant tax invoice generation",
+      "Seamless Razorpay payments integration with instant 18% GST tax invoice generation",
     ],
     isPublished: true,
     order: 0,

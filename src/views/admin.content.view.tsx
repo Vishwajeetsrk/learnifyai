@@ -2497,7 +2497,7 @@ const SETTING_FIELDS: { key: string; label: string; placeholder: string }[] = [
   {
     key: "invoice_contact",
     label: "Invoice contact (email/phone)",
-    placeholder: "support.learnifyai@gmail.com · +91 99182 31234",
+    placeholder: "billing@learnifyai.in",
   },
   {
     key: "tour_video_url",
@@ -4953,21 +4953,6 @@ function SectionsManager() {
               achievement: "Successfully Career Switched",
               avatar: AVATAR_URLS.vikram,
             },
-          ],
-        },
-      },
-      {
-        key: "pricing-trust",
-        name: "Pricing Trust Badges",
-        description: "Trust signals shown on the pricing page",
-        content: {
-          items: [
-            { label: "Secure Payments", color: "#2563EB" },
-            { label: "Money Back Guarantee", color: "#10B981" },
-            { label: "Instant Activation", color: "#F59E0B" },
-            { label: "Human Support", color: "#8B5CF6" },
-            { label: "Made For India", color: "#EC4899" },
-            { label: "SSL Secured", color: "#6366F1" },
           ],
         },
       },

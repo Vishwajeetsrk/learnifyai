@@ -282,12 +282,10 @@ export const createSubscription = createServerFn({ method: "POST" })
 
     const { data: profile } = await (supabaseAdmin as any)
       .from("profiles")
-      .select("*")
+      .select("id, full_name")
       .eq("id", uid)
       .maybeSingle();
-    const realName = (profile as any)?.full_name || "Valued Learner";
-    const realEmail = (profile as any)?.email || "support.learnifyai@gmail.com";
-    const realPhone = (profile as any)?.phone || (profile as any)?.phone_number || "9918231234";
+    const realName = (profile as any)?.full_name || "Learner";
 
     const baseUrl = process.env.VITE_APP_URL || "https://www.learnifyai.in";
     const subId = `sub_${uid.slice(0, 8)}_${Date.now()}`;

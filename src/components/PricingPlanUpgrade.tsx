@@ -69,9 +69,9 @@ export function PricingPlanUpgrade({ children }: { children: React.ReactNode }) 
           currency: "INR",
           name: "Learnify AI",
           description: `${checkout.notes?.planName || "Plan"} Subscription`,
-          prefill: checkout.prefill,
+          remember_customer: false,
           notes: checkout.notes,
-          theme: { color: "#6366f1" },
+          theme: { color: "#1D4ED8" },
         };
         
         if (checkout.subscriptionId) {

@@ -122,10 +122,10 @@ const FALLBACK_CONTENT = {
     secondary_url: "/certificates/demo",
   },
   stats: [
-    { value: "10,000+", label: "Certificates Issued" },
-    { value: "95%", label: "Verification Rate" },
-    { value: "50+", label: "Courses Available" },
-    { value: "4.8", label: "Avg. Rating" },
+    { value: "QR + Hash", label: "Cryptographic Verification" },
+    { value: "1-Click", label: "LinkedIn Credential Share" },
+    { value: "SAC 998431", label: "Verified Curriculum" },
+    { value: "Real-Time", label: "Public Verification Ledger" },
   ],
 };
 

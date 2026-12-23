@@ -64,7 +64,7 @@ export function ComparisonSection() {
           How Learnify AI Compares
         </h2>
         <p className="mt-4 text-muted-foreground text-base md:text-lg">
-          See why 10,000+ modern learners choose Learnify AI over passive video catalogs and
+          See why engineers and students across India choose Learnify AI over passive video catalogs and
           overpriced bootcamps.
         </p>
       </div>

@@ -81,16 +81,16 @@ export const initiateCheckout = createServerFn({ method: "POST" })
       };
     }
 
-    // 3. User details for checkout
+    // 3. User display name only (never prefill private phone/email into Razorpay UI)
     const { data: profile } = await (supabaseAdmin as any)
       .from("profiles")
-      .select("id, email, full_name, phone, phone_number")
+      .select("id, full_name")
       .eq("id", userId)
       .single();
 
-    const customerEmail = profile?.email || "support.learnifyai@gmail.com";
-    const customerName = profile?.full_name || "Valued Learner";
-    const customerPhone = profile?.phone || profile?.phone_number || "9999999999";
+    const customerEmail = "";
+    const customerName = profile?.full_name || "Learner";
+    const customerPhone = "";
 
     // 4. Calculate Final Amount (Check for student verification discount)
     let finalAmount = baseAmount;
@@ -186,11 +186,7 @@ export const initiateCheckout = createServerFn({ method: "POST" })
       paymentSessionId: orderResult.paymentSessionId,
       checkoutUrl: orderResult.checkoutUrl,
       subscriptionId: (orderResult as any).subscriptionId,
-      prefill: {
-        name: customerName,
-        email: customerEmail,
-        contact: customerPhone,
-      },
+      prefill: {},
       notes: {
         planName,
         planId: data.planId,

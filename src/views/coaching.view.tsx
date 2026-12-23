@@ -656,11 +656,7 @@ export default function CoachingDashboard() {
           description: `${target.title} with ${target.coachName}`,
           image: "/favicon.ico",
           order_id: orderRes.orderId,
-          prefill: {
-            name: target.learnerName,
-            email: target.learnerEmail,
-            contact: "9918231234",
-          },
+          remember_customer: false,
           notes: {
             sessionTitle: target.title,
             coach: target.coachName,

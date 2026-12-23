@@ -645,4 +645,134 @@ export const adminGetSignedDemoUploadUrl = createServerFn({ method: "POST" })
     };
   });
 
+export type PublicDemoVideoEntry = {
+  id: string;
+  title: string;
+  videoUrl: string;
+  source: "tour" | "tool" | "storage" | "updates";
+  toolId?: string;
+};
+
+export const getPublicDemoVideos = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { DEFAULT_PRODUCT_UPDATES } = await import("@/lib/updatesStore");
+
+  const { data: rows } = await (supabaseAdmin as any)
+    .from("site_settings")
+    .select("key, value")
+    .in("key", ["tour_video_url", "action_demo_videos", "product_updates"]);
+
+  let tourVideoUrl = "/videos/video-update-software.mp4";
+  let actionVideos: Record<string, { videoUrl: string; autoplay?: boolean }> = {};
+  let storedUpdates: any[] = [];
+
+  for (const row of (rows || []) as Array<{ key: string; value: any }>) {
+    if (row.key === "tour_video_url" && typeof row.value === "string" && row.value.trim()) {
+      tourVideoUrl = row.value.trim();
+    } else if (row.key === "action_demo_videos" && row.value) {
+      try {
+        const parsed = typeof row.value === "string" ? JSON.parse(row.value) : row.value;
+        if (parsed && typeof parsed === "object") {
+          actionVideos = parsed;
+        }
+      } catch {
+        // ignore invalid json
+      }
+    } else if (row.key === "product_updates" && row.value) {
+      try {
+        const parsed = typeof row.value === "string" ? JSON.parse(row.value) : row.value;
+        if (Array.isArray(parsed)) storedUpdates = parsed;
+      } catch {
+        // ignore invalid json
+      }
+    }
+  }
+
+  // Also check Supabase Storage 'media/demo-videos' for any directly uploaded demo clips
+  try {
+    const { data: storageFiles } = await supabaseAdmin.storage
+      .from("media")
+      .list("demo-videos", { limit: 100, sortBy: { column: "created_at", order: "desc" } });
+
+    for (const file of storageFiles || []) {
+      if (!file.name || file.name.startsWith(".")) continue;
+      if (!/\.(mp4|webm|mov|m4v)$/i.test(file.name)) continue;
+      const toolPrefix = file.name.split(/-\d+\./)[0];
+      const { data: pubData } = supabaseAdmin.storage
+        .from("media")
+        .getPublicUrl(`demo-videos/${file.name}`);
+      if (toolPrefix && pubData?.publicUrl && !actionVideos[toolPrefix]?.videoUrl) {
+        actionVideos[toolPrefix] = { videoUrl: pubData.publicUrl, autoplay: true };
+      }
+    }
+  } catch {
+    // storage bucket may not exist in all environments
+  }
+
+  const allDemos: PublicDemoVideoEntry[] = [];
+  const seenUrls = new Set<string>();
+  const pushUnique = (entry: PublicDemoVideoEntry) => {
+    const clean = entry.videoUrl?.trim();
+    if (!clean || seenUrls.has(clean)) return;
+    seenUrls.add(clean);
+    allDemos.push({ ...entry, videoUrl: clean });
+  };
+
+  pushUnique({
+    id: "platform-tour",
+    title: "Learnify AI Platform Walkthrough",
+    videoUrl: tourVideoUrl,
+    source: "tour",
+  });
+
+  const TOOL_LABELS: Record<string, string> = {
+    "ai-tutor": "AI Tutor Demo",
+    resume: "Resume Builder Demo",
+    ats: "ATS Checker Demo",
+    "mock-interview": "AI Interview Studio Demo",
+    roadmap: "Career Roadmap Demo",
+    portfolio: "Portfolio Builder Demo",
+    linkedin: "LinkedIn Optimizer Demo",
+    analytics: "Career Analytics Demo",
+    internships: "Internship Tracker Demo",
+    skillgap: "Skill Gap Analysis Demo",
+    ikigai: "Career Finder Demo",
+    "job-board": "Job Board Demo",
+    "github-audit": "GitHub Auditor Demo",
+    guides: "Skill Roadmaps Demo",
+    agents: "AI Agents Demo",
+    certificate: "Certificate Verification Demo",
+  };
+
+  for (const [toolId, cfg] of Object.entries(actionVideos)) {
+    if (cfg?.videoUrl) {
+      pushUnique({
+        id: `tool-${toolId}`,
+        title: TOOL_LABELS[toolId] || `${toolId} Demo`,
+        videoUrl: cfg.videoUrl,
+        source: "tool",
+        toolId,
+      });
+    }
+  }
+
+  const updatesList = storedUpdates.length > 0 ? storedUpdates : DEFAULT_PRODUCT_UPDATES;
+  for (const upd of updatesList) {
+    if (upd?.isPublished !== false && upd?.mediaType === "video" && upd?.mediaUrl) {
+      pushUnique({
+        id: `update-${upd.id}`,
+        title: upd.title || `Release ${upd.version || ""}`.trim(),
+        videoUrl: upd.mediaUrl,
+        source: "updates",
+      });
+    }
+  }
+
+  return {
+    tourVideoUrl,
+    actionVideos,
+    allDemos,
+  };
+});
+
 

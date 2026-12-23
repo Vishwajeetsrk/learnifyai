@@ -3,8 +3,70 @@ import { z } from "zod";
 import { getRequest } from "@tanstack/react-start/server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendEmail } from "@/lib/welcome-email.functions";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+async function checkAdminRole(userId: string) {
+  const { data: roles } = await supabaseAdmin
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId);
+  const userRoles = (roles ?? []).map((r: any) => r.role);
+  if (!userRoles.includes("super_admin") && !userRoles.includes("admin")) {
+    throw new Error("Forbidden: Admin role required");
+  }
+  return userRoles;
+}
 
 const ADMIN_EMAIL = "vishwajeetsrk@gmail.com";
+const FEEDBACK_SETTINGS_KEY = "user_feedback_reviews_store";
+
+export type FeedbackRecord = {
+  id: string;
+  user_id: string | null;
+  user_name: string;
+  user_email?: string | null;
+  user_role: string;
+  user_avatar: string | null;
+  category: "suggestion" | "bug" | "feature_request" | "feedback" | "other";
+  rating: number | null;
+  subject: string;
+  message: string;
+  screenshot_url: string | null;
+  page_url: string | null;
+  status: "pending" | "approved" | "rejected";
+  admin_note?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  created_at: string;
+};
+
+export type PublicFeedbackItem = Omit<FeedbackRecord, "user_email" | "user_id" | "admin_note" | "reviewed_by">;
+
+function isMissingTableError(error: any): boolean {
+  const msg = String(error?.message || error?.code || "").toLowerCase();
+  return msg.includes("42p01") || msg.includes("pgrst205") || msg.includes("does not exist") || msg.includes("could not find the table");
+}
+
+async function readFallbackStore(): Promise<FeedbackRecord[]> {
+  const { data } = await (supabaseAdmin as any)
+    .from("site_settings")
+    .select("value")
+    .eq("key", FEEDBACK_SETTINGS_KEY)
+    .maybeSingle();
+  if (!data?.value) return [];
+  try {
+    const parsed = typeof data.value === "string" ? JSON.parse(data.value) : data.value;
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeFallbackStore(items: FeedbackRecord[]): Promise<void> {
+  await (supabaseAdmin as any)
+    .from("site_settings")
+    .upsert({ key: FEEDBACK_SETTINGS_KEY, value: JSON.stringify(items) }, { onConflict: "key" });
+}
 
 export const submitUserFeedback = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
@@ -13,6 +75,8 @@ export const submitUserFeedback = createServerFn({ method: "POST" })
         category: z.enum(["suggestion", "bug", "feature_request", "feedback", "other"]).default("suggestion"),
         subject: z.string().min(1).max(200),
         message: z.string().min(1).max(5000),
+        rating: z.number().int().min(1).max(5).optional().nullable(),
+        userRole: z.string().max(100).optional().nullable(),
         screenshotDataUrl: z.string().optional().nullable(),
         currentUrl: z.string().optional().nullable(),
         userEmail: z.string().email().optional().nullable(),
@@ -21,10 +85,12 @@ export const submitUserFeedback = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    // 1. Resolve user from cookie token if available
+    // 1. Resolve user from cookie token if available + fetch real profile avatar/name
     let resolvedUserId: string | null = null;
     let resolvedEmail = data.userEmail || null;
-    let resolvedName = data.userName || null;
+    let resolvedName = data.userName || "Learner";
+    let resolvedAvatar: string | null = null;
+    let resolvedRole = data.userRole?.trim() || "Learner";
 
     const request = getRequest();
     if (request?.headers) {
@@ -45,7 +111,19 @@ export const submitUserFeedback = createServerFn({ method: "POST" })
           if (authData?.user) {
             resolvedUserId = authData.user.id;
             resolvedEmail = resolvedEmail || authData.user.email || null;
-            resolvedName = resolvedName || authData.user.user_metadata?.full_name || null;
+            const { data: profileRow } = await (supabaseAdmin as any)
+              .from("profiles")
+              .select("full_name, avatar_url")
+              .eq("id", authData.user.id)
+              .maybeSingle();
+            resolvedName =
+              profileRow?.full_name ||
+              authData.user.user_metadata?.full_name ||
+              resolvedName;
+            resolvedAvatar =
+              profileRow?.avatar_url ||
+              authData.user.user_metadata?.avatar_url ||
+              null;
           }
         } catch {
           // ignore
@@ -81,21 +159,57 @@ export const submitUserFeedback = createServerFn({ method: "POST" })
       publicScreenshotUrl = data.screenshotDataUrl;
     }
 
-    // 3. Record in audit logs / feedback store
+    // 3. Persist feedback with status='pending' for Admin Approval before public display
+    const newRecord: FeedbackRecord = {
+      id: crypto.randomUUID(),
+      user_id: resolvedUserId,
+      user_name: resolvedName,
+      user_email: resolvedEmail,
+      user_role: resolvedRole,
+      user_avatar: resolvedAvatar,
+      category: data.category,
+      rating: data.rating ?? null,
+      subject: data.subject.trim(),
+      message: data.message.trim(),
+      screenshot_url: publicScreenshotUrl,
+      page_url: data.currentUrl || null,
+      status: "pending",
+      admin_note: null,
+      reviewed_by: null,
+      reviewed_at: null,
+      created_at: new Date().toISOString(),
+    };
+
+    const { error: insertErr } = await (supabaseAdmin as any)
+      .from("user_feedback_reviews")
+      .insert(newRecord);
+
+    if (insertErr && isMissingTableError(insertErr)) {
+      const existing = await readFallbackStore();
+      await writeFallbackStore([newRecord, ...existing]);
+    } else if (insertErr) {
+      console.error("[submitUserFeedback] Table insert error, falling back to settings:", insertErr);
+      const existing = await readFallbackStore();
+      await writeFallbackStore([newRecord, ...existing]);
+    }
+
+    // 4. Record in audit logs
     try {
       await supabaseAdmin.from("admin_audit_logs" as any).insert({
         admin_id: resolvedUserId || "00000000-0000-0000-0000-000000000000",
         action: `USER_FEEDBACK_${data.category.toUpperCase()}`,
         target_type: "user_feedback",
-        target_id: resolvedUserId || "visitor",
+        target_id: newRecord.id,
         details: {
           category: data.category,
+          rating: data.rating ?? null,
           subject: data.subject,
           message: data.message,
           screenshotUrl: publicScreenshotUrl,
           currentUrl: data.currentUrl,
           userEmail: resolvedEmail,
           userName: resolvedName,
+          status: "pending",
           timestamp: new Date().toISOString(),
         },
       });
@@ -188,6 +302,119 @@ ${data.message}
     } catch (err) {
       console.error("[submitUserFeedback] Email alert failed:", err);
     }
+
+    return { success: true, id: newRecord.id };
+  });
+
+/** Public endpoint: returns ONLY admin-approved user feedback with private fields stripped. */
+export const getApprovedPublicFeedback = createServerFn({ method: "GET" }).handler(
+  async (): Promise<PublicFeedbackItem[]> => {
+    const { data, error } = await (supabaseAdmin as any)
+      .from("user_feedback_reviews")
+      .select("id, user_name, user_role, user_avatar, category, rating, subject, message, screenshot_url, page_url, status, reviewed_at, created_at")
+      .eq("status", "approved")
+      .order("reviewed_at", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false });
+
+    if (!error && Array.isArray(data)) {
+      return data as PublicFeedbackItem[];
+    }
+
+    const fallback = await readFallbackStore();
+    return fallback
+      .filter((item) => item.status === "approved")
+      .map(({ user_email: _e, user_id: _u, admin_note: _n, reviewed_by: _rb, ...pub }) => pub);
+  },
+);
+
+/** Admin endpoint: lists all user feedback submissions for review & approval. */
+export const getAdminFeedbackList = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<FeedbackRecord[]> => {
+    await checkAdminRole(context.userId!);
+
+    const { data, error } = await (supabaseAdmin as any)
+      .from("user_feedback_reviews")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (!error && Array.isArray(data)) {
+      const fallback = await readFallbackStore();
+      if (fallback.length === 0) return data as FeedbackRecord[];
+      const seen = new Set(data.map((r: any) => r.id));
+      return [...(data as FeedbackRecord[]), ...fallback.filter((f) => !seen.has(f.id))];
+    }
+
+    return await readFallbackStore();
+  });
+
+/** Admin endpoint: approve, reject, reset, or delete user feedback (auto-updates live site when approved). */
+export const moderateFeedbackSubmission = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: z.string().min(1),
+        action: z.enum(["approve", "reject", "pending", "delete"]),
+        adminNote: z.string().max(500).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const adminId = context.userId!;
+    await checkAdminRole(adminId);
+
+    const statusMap: Record<string, "approved" | "rejected" | "pending"> = {
+      approve: "approved",
+      reject: "rejected",
+      pending: "pending",
+    };
+
+    if (data.action === "delete") {
+      await (supabaseAdmin as any).from("user_feedback_reviews").delete().eq("id", data.id);
+      const fallback = await readFallbackStore();
+      if (fallback.some((r) => r.id === data.id)) {
+        await writeFallbackStore(fallback.filter((r) => r.id !== data.id));
+      }
+    } else {
+      const nextStatus = statusMap[data.action];
+      const now = new Date().toISOString();
+      const { error } = await (supabaseAdmin as any)
+        .from("user_feedback_reviews")
+        .update({
+          status: nextStatus,
+          admin_note: data.adminNote ?? null,
+          reviewed_by: adminId,
+          reviewed_at: now,
+        })
+        .eq("id", data.id);
+
+      const fallback = await readFallbackStore();
+      if (fallback.some((r) => r.id === data.id) || isMissingTableError(error)) {
+        const updated = fallback.map((r) =>
+          r.id === data.id
+            ? {
+                ...r,
+                status: nextStatus,
+                admin_note: data.adminNote ?? r.admin_note ?? null,
+                reviewed_by: adminId,
+                reviewed_at: now,
+              }
+            : r,
+        );
+        await writeFallbackStore(updated);
+      } else if (error) {
+        throw new Error(error.message || "Failed to moderate feedback");
+      }
+    }
+
+    await supabaseAdmin.from("admin_audit_logs" as any).insert({
+      admin_id: adminId,
+      action: `ADMIN_FEEDBACK_${data.action.toUpperCase()}`,
+      target_type: "user_feedback_reviews",
+      target_id: data.id,
+      details: { action: data.action, adminNote: data.adminNote ?? null },
+    });
 
     return { success: true };
   });

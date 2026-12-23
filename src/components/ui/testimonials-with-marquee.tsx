@@ -1,10 +1,9 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { motion, useAnimationFrame, useMotionValue } from "framer-motion";
-import { Quote, Award, Star } from "lucide-react";
+import { Quote, Award, Star, User } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getRealHumanAvatar } from "@/lib/real-avatars";
 
 export interface TestimonialItem {
   name: string;
@@ -32,6 +31,8 @@ function TestimonialCard({
   item: TestimonialItem;
   onClick?: () => void;
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
   return (
     <div
       className={cn(
@@ -62,17 +63,18 @@ function TestimonialCard({
       </p>
 
       <div className="flex items-center gap-3 pt-3 border-t border-border/60">
-        <img
-          src={
-            item.avatar ||
-            getRealHumanAvatar(item.name)
-          }
-          alt={item.name}
-          className="h-9 w-9 rounded-full object-cover shrink-0 border border-primary/20 shadow-sm"
-          onError={(e) => {
-            (e.target as HTMLImageElement).src = getRealHumanAvatar(item.name);
-          }}
-        />
+        {item.avatar && !imgFailed ? (
+          <img
+            src={item.avatar}
+            alt={item.name}
+            className="h-9 w-9 rounded-full object-cover shrink-0 border border-primary/20 shadow-sm"
+            onError={() => setImgFailed(true)}
+          />
+        ) : (
+          <div className="h-9 w-9 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
+            <User className="h-4 w-4" />
+          </div>
+        )}
         <div className="min-w-0">
           <div className="text-xs font-semibold truncate">{item.name}</div>
           {(item.role || item.college) && (

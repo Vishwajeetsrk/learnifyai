@@ -498,16 +498,16 @@ function LiveStats() {
     refetchOnWindowFocus: true,
   });
 
-  const learners = Math.max(data?.learners ?? 0, 120_000);
-  const creators = Math.max(data?.creators ?? 0, 4_200);
-  const sessions = Math.max((data?.enrollments ?? 0) * 12, 18_000_000);
-  const completion = 96;
+  const learners = data?.learners ?? 0;
+  const creators = data?.creators ?? 0;
+  const enrollments = data?.enrollments ?? 0;
+  const certificates = data?.certificates ?? 0;
 
   const items: Array<{ value: number; suffix?: string; label: string; compact?: boolean }> = [
-    { value: learners, label: t("home.stats.activeLearners") },
-    { value: creators, label: t("home.stats.creators") },
-    { value: sessions, label: t("home.stats.aiSessions") },
-    { value: completion, label: t("home.stats.completionLift"), suffix: "%", compact: false },
+    { value: learners, label: t("home.stats.activeLearners"), suffix: "", compact: false },
+    { value: creators, label: t("home.stats.creators"), suffix: "", compact: false },
+    { value: enrollments, label: "Real-Time Enrollments", suffix: "", compact: false },
+    { value: certificates, label: "Issued Certificates", suffix: "", compact: false },
   ];
 
   return (

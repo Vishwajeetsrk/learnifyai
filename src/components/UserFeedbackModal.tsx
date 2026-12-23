@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { MessageSquare, Upload, X, Loader2, Sparkles, Image as ImageIcon, CheckCircle2 } from "lucide-react";
+import { MessageSquare, Upload, X, Loader2, Sparkles, Image as ImageIcon, CheckCircle2, Star } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,8 @@ export function UserFeedbackModal({
   const submitFn = useServerFn(submitUserFeedback);
 
   const [category, setCategory] = useState<"suggestion" | "bug" | "feature_request" | "feedback" | "other">("suggestion");
+  const [rating, setRating] = useState<number>(5);
+  const [userRole, setUserRole] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [screenshotDataUrl, setScreenshotDataUrl] = useState<string | null>(null);
@@ -83,6 +85,8 @@ export function UserFeedbackModal({
       await submitFn({
         data: {
           category,
+          rating: category === "bug" ? null : rating,
+          userRole: userRole.trim() || null,
           subject: subject.trim(),
           message: message.trim(),
           screenshotDataUrl,
@@ -93,11 +97,12 @@ export function UserFeedbackModal({
       });
 
       setSubmitted(true);
-      toast.success("Thank you! Your feedback & screenshot have been sent to our team.");
+      toast.success("Thank you! Submitted for Admin review — approved reviews appear automatically on Learnify AI.");
       setTimeout(() => {
         setSubmitted(false);
         setSubject("");
         setMessage("");
+        setUserRole("");
         setScreenshotDataUrl(null);
         onOpenChange(false);
       }, 1800);
@@ -157,6 +162,47 @@ export function UserFeedbackModal({
                 ))}
               </div>
             </div>
+
+            {/* Star Rating + Role */}
+            {category !== "bug" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Rating</Label>
+                  <div className="flex items-center gap-1 h-9 px-2.5 rounded-xl border bg-background">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setRating(star)}
+                        className="p-0.5 hover:scale-110 transition-transform cursor-pointer"
+                        aria-label={`Rate ${star} stars`}
+                      >
+                        <Star
+                          className={`h-4 w-4 ${
+                            star <= rating
+                              ? "fill-amber-400 text-amber-400"
+                              : "text-muted-foreground/30"
+                          }`}
+                        />
+                      </button>
+                    ))}
+                    <span className="ml-auto text-[11px] font-semibold text-muted-foreground">
+                      {rating}/5
+                    </span>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Role / Track (Optional)</Label>
+                  <Input
+                    placeholder="e.g. CS Student, Full-Stack Dev"
+                    value={userRole}
+                    onChange={(e) => setUserRole(e.target.value)}
+                    className="text-xs h-9 rounded-xl"
+                    disabled={submitting}
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Subject */}
             <div className="space-y-1.5">

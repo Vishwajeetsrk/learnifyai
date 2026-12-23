@@ -1,10 +1,6 @@
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useMemo } from "react";
-import rishabhAvatar from "@/assets/avatars/Rishabh-Sharma.png";
-import anjaliAvatar from "@/assets/avatars/Anjali-Verma.png";
-import priyaAvatar from "@/assets/avatars/Priya-Kapoor.png";
-import vikramAvatar from "@/assets/avatars/Vikram-Singh.png";
 import { LaunchOfferBanner } from "@/components/interactive/LaunchOfferBanner";
 import { ROISavingsSection } from "@/components/interactive/ROISavingsSection";
 import { CompetitorComparison } from "@/components/interactive/CompetitorComparison";
@@ -45,6 +41,8 @@ import {
   Tag,
   Receipt,
   Layers,
+  User,
+  MessageSquare,
 } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -62,9 +60,9 @@ import {
 } from "@/lib/payments/payment.functions";
 import { ContextualLegalNotice } from "@/components/legal/ContextualLegalNotice";
 import { TestimonialsMarquee } from "@/components/ui/testimonials-with-marquee";
-import { getRealHumanAvatar } from "@/lib/real-avatars";
-import { CANONICAL_BENCHMARKS } from "@/lib/canonical-config";
 import { getPlatformStats } from "@/lib/stats.functions";
+import { getApprovedPublicFeedback } from "@/lib/feedback.functions";
+import { UserFeedbackModal } from "@/components/UserFeedbackModal";
 import ReceiptPricing, { type ReceiptPlan } from "@/components/ui/receipt-pricing";
 
 export const Route = createFileRoute("/pricing")({
@@ -83,7 +81,8 @@ export const Route = createFileRoute("/pricing")({
       { property: "og:title", content: "Pricing — Learnify AI" },
       {
         property: "og:description",
-        content: `Simple, transparent pricing. Start free, upgrade when you're ready. ${CANONICAL_BENCHMARKS.learnersLabel} learners trust Learnify AI.`,
+        content:
+          "Simple, transparent pricing in INR with 18% GST tax invoices. Start free, upgrade when you're ready.",
       },
     ],
     links: [{ rel: "canonical", href: "https://www.learnifyai.in/pricing" }],
@@ -291,143 +290,6 @@ const WHY_UPGRADE = [
   },
 ];
 
-const TESTIMONIALS = [
-  {
-    name: "Rishabh Sharma",
-    college: "Delhi University",
-    role: "CS Student",
-    rating: 5,
-    review:
-      "Learnify AI helped me create my resume and get interview ready. The AI tutor is amazing — it explained DSA concepts way better than my textbooks.",
-    achievement: "Landed Internship at Microsoft",
-    avatar: rishabhAvatar,
-    linkedin: "https://linkedin.com/in/rishabh-sharma",
-  },
-  {
-    name: "Anjali Verma",
-    college: "IIT Bombay",
-    role: "Placement Prep",
-    rating: 5,
-    review:
-      "I went from zero coding confidence to cracking 3 company interviews. The mock interview feature is a game changer. Best investment I made.",
-    achievement: "Got Placement at Google",
-    avatar: anjaliAvatar,
-    linkedin: "https://linkedin.com/in/anjali-verma",
-  },
-  {
-    name: "Priya Kapoor",
-    college: "SRM University",
-    role: "Final Year Student",
-    rating: 5,
-    review:
-      "I completed 3 certifications in one month and landed my first freelance project! The career roadmap helped me stay focused.",
-    achievement: "Freelance Success — Earned ₹50K/mo",
-    avatar: priyaAvatar,
-    linkedin: "https://linkedin.com/in/priya-kapoor",
-  },
-  {
-    name: "Vikram Singh",
-    college: "NIT Trichy",
-    role: "Career Switcher",
-    rating: 5,
-    review:
-      "Switched from mechanical engineering to software development in 6 months. The career roadmap and mock interviews were exactly what I needed.",
-    achievement: "Successfully Career Switched",
-    avatar: vikramAvatar,
-    linkedin: "https://linkedin.com/in/vikram-singh",
-  },
-  {
-    name: "Neha Gupta",
-    college: "VIT Vellore",
-    role: "Frontend Developer",
-    rating: 5,
-    review:
-      "The Template Mastery Studio helped me build an insane portfolio. The AI tutor was always there when I got stuck with React hooks.",
-    achievement: "Placed at Amazon",
-  },
-  {
-    name: "Rahul Desai",
-    college: "BITS Pilani",
-    role: "Data Analyst",
-    rating: 5,
-    review:
-      "Learnify AI's Python and Data Science tracks are top-notch. The ATS Checker fixed my resume and I started getting callbacks almost instantly.",
-    achievement: "Got 3 Job Offers",
-  },
-  {
-    name: "Sneha Reddy",
-    college: "JNTU Hyderabad",
-    role: "IT Student",
-    rating: 5,
-    review:
-      "I was struggling with DSA for months. The visual breakdowns and AI explanations made complex topics click for me. Best platform ever!",
-    achievement: "Cracked TCS Digital",
-  },
-  {
-    name: "Aditya Patil",
-    college: "COEP Pune",
-    role: "Full Stack Dev",
-    rating: 5,
-    review:
-      "The AI Mock Interview Simulator gave me the exact feedback I needed to fix my communication skills. The recording feature is brilliant.",
-    achievement: "Landed Startup Role",
-  },
-  {
-    name: "Kavya Menon",
-    college: "Manipal Institute",
-    role: "UI/UX Designer",
-    rating: 5,
-    review:
-      "While my focus is design, Learnify AI helped me grasp the frontend basics quickly. The certificates added huge value to my LinkedIn profile.",
-    achievement: "Freelance Designer",
-  },
-  {
-    name: "Arjun Nair",
-    college: "NIT Calicut",
-    role: "Backend Engineer",
-    rating: 5,
-    review:
-      "Unbelievable value for money. The API design and backend architecture labs are something you won't find on regular learning sites.",
-    achievement: "Placed at Zoho",
-  },
-  {
-    name: "Pooja Joshi",
-    college: "Thapar University",
-    role: "Pre-Final Year",
-    rating: 5,
-    review:
-      "I used the Resume Builder to export a perfect LaTeX resume. It cleared the ATS screening for all the product-based companies I applied to.",
-    achievement: "Summer Internship Secured",
-  },
-  {
-    name: "Siddharth Rao",
-    college: "PES University",
-    role: "CS Senior",
-    rating: 5,
-    review:
-      "If you are confused about your career path, just follow their AI Roadmap. It breaks down exactly what you need to learn week by week.",
-    achievement: "Placed at Atlassian",
-  },
-  {
-    name: "Divya Singh",
-    college: "KIIT Bhubaneswar",
-    role: "BCA Graduate",
-    rating: 5,
-    review:
-      "I thought I couldn't compete with B.Tech students, but Learnify AI leveled the playing field. The interview prep tools are incredible.",
-    achievement: "Hired as Software Dev",
-  },
-  {
-    name: "Karan Mehta",
-    college: "NMIMS Mumbai",
-    role: "MBA Tech",
-    rating: 5,
-    review:
-      "Great platform for understanding tech from a business perspective too. The AI tutor simplifies everything without dumbing it down.",
-    achievement: "Product Management Role",
-  }
-];
-
 const FAQ_CATEGORIES = ["Plans", "Billing", "Features", "Technical", "Students"] as const;
 
 const FAQ_ITEMS: { q: string; a: string; category: string }[] = [
@@ -483,15 +345,6 @@ const FAQ_ITEMS: { q: string; a: string; category: string }[] = [
   },
 ];
 
-const TRUST_ITEMS = [
-  { icon: Lock, label: "Secure Payments", color: "#2563EB" },
-  { icon: Shield, label: "Verified Protection", color: "#10B981" },
-  { icon: Zap, label: "Instant Activation", color: "#F59E0B" },
-  { icon: Headphones, label: "Human Support", color: "#8B5CF6" },
-  { icon: IndianRupee, label: "Made For India", color: "#EC4899" },
-  { icon: Shield, label: "SSL Secured", color: "#6366F1" },
-];
-
 function PricingPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -499,26 +352,23 @@ function PricingPage() {
   const { subscribe, coupon } = useSearch({ from: "/pricing" });
   const { data: cmsHero } = usePublicSection("pricing-hero");
   const { data: cmsFaq } = usePublicSection("pricing-faq");
-  const { data: cmsTestimonials } = usePublicSection("pricing-testimonials");
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [selectedTestimonial, setSelectedTestimonial] = useState<any>(null);
+  const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
   const [origin, setOrigin] = useState("https://learnifyai.in");
   const { data: siteSettings } = useSiteSettings();
   const { data: platformStats } = useQuery({
     queryKey: ["platform-stats"],
     queryFn: () => getPlatformStats(),
-    initialData: {
-      learners: CANONICAL_BENCHMARKS.learners,
-      courses: CANONICAL_BENCHMARKS.coursesShipped,
-      creators: CANONICAL_BENCHMARKS.creators,
-      enrollments: 25000,
-      certificates: 18000,
-      countries: CANONICAL_BENCHMARKS.countries,
-    },
     refetchInterval: 30_000,
   });
-  const learnerCount = platformStats?.learners ?? CANONICAL_BENCHMARKS.learners;
+  const { data: approvedFeedback = [] } = useQuery({
+    queryKey: ["approved-public-feedback"],
+    queryFn: () => getApprovedPublicFeedback(),
+    refetchInterval: 30_000,
+  });
+  const learnerCount = platformStats?.learners ?? 0;
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
   const [pricingPresentation, setPricingPresentation] = useState<"cards" | "receipt">("receipt");
   const [faqSearch, setFaqSearch] = useState("");
@@ -532,26 +382,19 @@ function PricingPage() {
     }
   }, [coupon]);
 
-  const AVATAR_MAP: Record<string, string> = {
-    "Rishabh Sharma": rishabhAvatar,
-    "Anjali Verma": anjaliAvatar,
-    "Priya Kapoor": priyaAvatar,
-    "Vikram Singh": vikramAvatar,
-  };
-
   const cmsFaqItems = cmsFaq?.content?.items ?? FAQ_ITEMS;
   const cmsFaqCategories = cmsFaq?.content?.categories ?? FAQ_CATEGORIES;
-  const rawTestimonials = cmsTestimonials?.content?.items ?? TESTIMONIALS;
   const cmsTestimonialItems = useMemo(() => {
-    return rawTestimonials.map((item: any) => ({
-      ...item,
-      avatar:
-        AVATAR_MAP[item.name] ||
-        (typeof item.avatar === "string" && item.avatar.startsWith("http") ? item.avatar : null) ||
-        (typeof item.avatar === "string" && item.avatar.startsWith("data:") ? item.avatar : null) ||
-        getRealHumanAvatar(item.name || "Student"),
+    return (approvedFeedback || []).map((item) => ({
+      name: item.user_name || "Learner",
+      role: item.user_role || "Learner",
+      college: new Date(item.created_at).toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
+      rating: item.rating ?? 5,
+      review: item.message,
+      achievement: item.subject || "Verified Feedback",
+      avatar: item.user_avatar || undefined,
     }));
-  }, [rawTestimonials]);
+  }, [approvedFeedback]);
   const cmsHeroContent = cmsHero?.content;
 
   const faqCategories = useMemo(() => {
@@ -749,9 +592,9 @@ function PricingPage() {
             checkout.discountAmount && checkout.discountAmount > 0
               ? `${checkout.notes?.planName || "Plan"} (Base: ₹${checkout.baseAmount} - ₹${checkout.discountAmount} discount)`
               : `${checkout.notes?.planName || "Plan"} Subscription`,
-          prefill: checkout.prefill,
+          remember_customer: false,
           notes: checkout.notes,
-          theme: { color: "#6366f1" },
+          theme: { color: "#1D4ED8" },
         };
 
         if (isSubscription) {
@@ -913,22 +756,45 @@ function PricingPage() {
               </p>
             </div>
 
-            {/* Trust indicators */}
+            {/* Real-time database metrics */}
             <div className="flex flex-wrap justify-center gap-4 sm:gap-8 mt-10">
               {[
-                { icon: Star, label: "4.9 Rating", sub: `${CANONICAL_BENCHMARKS.learnersLabel} Learners` },
-                { icon: GraduationCap, label: "25,000+ Certificates", sub: "Issued & Verified" },
-                { icon: Briefcase, label: "Career Focused", sub: "Learning that leads to jobs" },
                 {
                   icon: Users,
-                  label: `🔥 ${learnerCount.toLocaleString("en-IN")}+ Active`,
-                  sub: "Learners enrolled",
+                  label: `${learnerCount.toLocaleString("en-IN")} Learners`,
+                  sub: "Registered Profiles",
+                  live: true,
                 },
-              ].map(({ icon: Icon, label, sub }, i) => (
+                {
+                  icon: GraduationCap,
+                  label: `${(platformStats?.certificates ?? 0).toLocaleString("en-IN")} Certificates`,
+                  sub: "Issued & Verifiable",
+                },
+                {
+                  icon: Layers,
+                  label: `${(platformStats?.courses ?? 0).toLocaleString("en-IN")} Courses`,
+                  sub: "Published Curriculum",
+                },
+                ...(platformStats?.averageRating && platformStats.approvedReviewsCount > 0
+                  ? [
+                      {
+                        icon: Star,
+                        label: `${platformStats.averageRating} Rating`,
+                        sub: `${platformStats.approvedReviewsCount} Approved Reviews`,
+                      },
+                    ]
+                  : [
+                      {
+                        icon: Briefcase,
+                        label: "Career Focused",
+                        sub: "Learning that leads to jobs",
+                      },
+                    ]),
+              ].map(({ icon: Icon, label, sub, live }) => (
                 <div key={label} className="flex items-center gap-3 text-left">
                   <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 relative">
                     <Icon className="h-5 w-5 text-primary" />
-                    {i === 3 && (
+                    {live && (
                       <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                     )}
                   </div>
@@ -1017,7 +883,7 @@ function PricingPage() {
             <div className="relative px-8 py-10 md:px-12 md:py-12 text-center">
               <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-4 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-4">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                {CANONICAL_BENCHMARKS.learnersLabel} learners learning with AI
+                {learnerCount.toLocaleString("en-IN")} learners building skills with Learnify AI
               </div>
               <h2 className="text-2xl md:text-3xl font-bold tracking-tight mb-3">
                 Experience Learnify AI Today
@@ -1307,87 +1173,87 @@ function PricingPage() {
           </section>
         )}
 
-        {/* ========== TESTIMONIALS (Marquee) ========== */}
+        {/* ========== TESTIMONIALS & VERIFIED USER FEEDBACK ========== */}
         <section className="py-16 md:py-20 overflow-hidden">
-          <div className="container mx-auto px-6 text-center mb-12 max-w-6xl">
+          <div className="container mx-auto px-6 text-center mb-10 max-w-6xl">
             <div className="inline-flex items-center gap-2 rounded-full bg-primary/8 border border-primary/20 px-4 py-1.5 text-xs font-semibold text-primary mb-4">
-              <Star className="h-3.5 w-3.5" />
-              Student Stories
+              <MessageSquare className="h-3.5 w-3.5" />
+              Verified Learner Feedback
             </div>
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tight">Loved by Learners</h2>
+            <h2 className="text-3xl md:text-4xl font-bold tracking-tight">Community Feedback &amp; Reviews</h2>
             <p className="mt-3 text-muted-foreground max-w-xl mx-auto">
-              Real stories from students who transformed their careers with Learnify AI.
+              Real feedback submitted by Learnify AI learners. Every submission is reviewed by Admin before appearing live here.
             </p>
-          </div>
-
-          {/* Avatar stack */}
-          <div className="flex justify-center gap-1 mb-8">
-            {cmsTestimonialItems.slice(0, 5).map((t: any) => (
-              <img
-                key={t.name}
-                src={t.avatar || getRealHumanAvatar(t.name)}
-                alt={t.name}
-                title={t.name}
-                className="h-10 w-10 rounded-full border-2 border-background shadow-md object-cover -ml-2 first:ml-0 hover:scale-110 transition-transform"
-                onError={(e) => { (e.target as HTMLImageElement).src = getRealHumanAvatar(t.name); }}
-              />
-            ))}
-            <div className="h-10 w-10 rounded-full border-2 border-background bg-primary/10 flex items-center justify-center -ml-2 text-[10px] font-bold text-primary">
-              +{Math.max(0, cmsTestimonialItems.length - 5)}K
+            <div className="mt-5 flex justify-center">
+              <Button
+                type="button"
+                onClick={() => setFeedbackModalOpen(true)}
+                variant="outline"
+                className="rounded-xl gap-2 cursor-pointer border-primary/30 text-primary hover:bg-primary/5"
+              >
+                <MessageSquare className="h-4 w-4" />
+                Give Feedback / Write a Review
+              </Button>
             </div>
           </div>
 
-          <TestimonialsMarquee
-            items={cmsTestimonialItems}
-            speed={35}
-            pauseOnHover
-            onItemClick={(item) => setSelectedTestimonial(item)}
-          />
-
-          {/* Fake (legacy) grid for the dialog trigger only — hidden but accessible */}
-          <div className="hidden">
-            {cmsTestimonialItems.map((t: any, i: number) => (
-              <div
-                key={t.name}
-                onClick={() => setSelectedTestimonial(t)}
-              >
-                <Quote className="h-8 w-8 text-primary/10 absolute top-4 right-4" />
-                {/* Achievement badge */}
-                <div className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-semibold px-2.5 py-0.5 mb-3 border border-emerald-500/20">
-                  <Award className="w-3 h-3" />
-                  {t.achievement}
-                </div>
-                <div className="flex gap-0.5 mb-3">
-                  {Array.from({ length: t.rating || 5 }).map((_: any, si: number) => (
-                    <Star key={si} className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                  ))}
-                </div>
-                <p className="text-sm text-foreground/80 leading-relaxed mb-4 line-clamp-4">
-                  &ldquo;{t.review}&rdquo;
-                </p>
-                <span className="text-[10px] font-medium text-primary opacity-0 group-hover:opacity-100 transition-opacity -mt-2 mb-2 block">
-                  Click to read full review
-                </span>
-                <div className="flex items-center gap-3 pt-3 border-t">
+          {/* Real registered learner profile icon stack */}
+          {platformStats?.recentLearners && platformStats.recentLearners.length > 0 && (
+            <div className="flex justify-center items-center gap-1 mb-8">
+              {platformStats.recentLearners.slice(0, 6).map((learner) =>
+                learner.avatar_url ? (
                   <img
-                    src={t.avatar}
-                    alt={t.name}
-                    className="h-10 w-10 rounded-full object-cover shrink-0 border border-primary/20 shadow-sm"
-                    onError={(e) => {
-                      const target = e.target as HTMLImageElement;
-                      target.src = getRealHumanAvatar(t.name || "Student");
-                    }}
+                    key={learner.id}
+                    src={learner.avatar_url}
+                    alt={learner.full_name}
+                    title={learner.full_name}
+                    className="h-10 w-10 rounded-full border-2 border-background shadow-md object-cover -ml-2 first:ml-0 hover:scale-110 transition-transform"
                   />
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold truncate">{t.name}</div>
-                    <div className="text-xs text-muted-foreground truncate">
-                      {t.role} · {t.college}
-                    </div>
+                ) : (
+                  <div
+                    key={learner.id}
+                    title={learner.full_name}
+                    className="h-10 w-10 rounded-full border-2 border-background bg-primary/10 text-primary shadow-md flex items-center justify-center -ml-2 first:ml-0"
+                  >
+                    <User className="h-4 w-4" />
                   </div>
-                </div>
+                ),
+              )}
+              <div className="h-10 px-3 rounded-full border-2 border-background bg-primary/10 flex items-center justify-center -ml-2 text-xs font-bold text-primary">
+                {learnerCount.toLocaleString("en-IN")} Learners
               </div>
-            ))}
-          </div>
+            </div>
+          )}
+
+          {cmsTestimonialItems.length > 0 ? (
+            <TestimonialsMarquee
+              items={cmsTestimonialItems}
+              speed={35}
+              pauseOnHover
+              onItemClick={(item) => setSelectedTestimonial(item)}
+            />
+          ) : (
+            <div className="container mx-auto px-6 max-w-xl">
+              <div className="rounded-2xl border border-dashed border-border bg-card/50 p-8 text-center">
+                <User className="h-8 w-8 text-primary mx-auto mb-3 opacity-80" />
+                <h3 className="text-base font-semibold text-foreground">
+                  No approved reviews published yet
+                </h3>
+                <p className="text-xs text-muted-foreground mt-1 mb-4">
+                  Share your experience with Learnify AI — once approved by Admin, your review will automatically appear here.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setFeedbackModalOpen(true)}
+                  className="rounded-xl gap-1.5 cursor-pointer"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  Submit Feedback
+                </Button>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Testimonial Dialog */}
@@ -1412,26 +1278,30 @@ function PricingPage() {
                 {selectedTestimonial.achievement}
               </div>
 
-              <div className="flex gap-1 mb-4">
-                {Array.from({ length: selectedTestimonial.rating }).map((_, si) => (
-                  <Star key={si} className="h-4 w-4 fill-amber-400 text-amber-400" />
-                ))}
-              </div>
+              {selectedTestimonial.rating != null && (
+                <div className="flex gap-1 mb-4">
+                  {Array.from({ length: selectedTestimonial.rating }).map((_, si) => (
+                    <Star key={si} className="h-4 w-4 fill-amber-400 text-amber-400" />
+                  ))}
+                </div>
+              )}
 
               <p className="text-base text-foreground/90 leading-relaxed mb-6">
                 &ldquo;{selectedTestimonial.review}&rdquo;
               </p>
 
               <div className="flex items-center gap-3 pt-4 border-t">
-                <img
-                  src={selectedTestimonial.avatar}
-                  alt={selectedTestimonial.name}
-                  className="h-12 w-12 rounded-full object-cover shrink-0 border border-primary/20 shadow-sm"
-                  onError={(e) => {
-                    const target = e.target as HTMLImageElement;
-                    target.src = getRealHumanAvatar(selectedTestimonial.name || "Student");
-                  }}
-                />
+                {selectedTestimonial.avatar ? (
+                  <img
+                    src={selectedTestimonial.avatar}
+                    alt={selectedTestimonial.name}
+                    className="h-12 w-12 rounded-full object-cover shrink-0 border border-primary/20 shadow-sm"
+                  />
+                ) : (
+                  <div className="h-12 w-12 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
+                    <User className="h-5 w-5" />
+                  </div>
+                )}
                 <div>
                   <div className="text-base font-semibold">{selectedTestimonial.name}</div>
                   <div className="text-sm text-muted-foreground">
@@ -1442,28 +1312,6 @@ function PricingPage() {
             </div>
           </div>
         )}
-
-        {/* ========== TRUST SECTION ========== */}
-        <section className="container mx-auto px-6 py-12 max-w-5xl">
-          <div className="rounded-2xl border bg-card shadow-sm overflow-hidden">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px bg-border/40">
-              {TRUST_ITEMS.map((item, i) => (
-                <div
-                  key={item.label}
-                  className="flex flex-col items-center text-center gap-2 p-5 bg-card transition-all duration-300 hover:-translate-y-0.5"
-                >
-                  <div
-                    className="w-12 h-12 rounded-xl flex items-center justify-center"
-                    style={{ background: `${item.color}10` }}
-                  >
-                    <item.icon className="h-5 w-5" style={{ color: item.color }} />
-                  </div>
-                  <span className="text-xs font-semibold">{item.label}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
 
         {/* ========== MAGNIFICATION DOCK ========== */}
         <div className="sticky bottom-4 z-40 flex justify-center px-6 pointer-events-none">
@@ -1602,6 +1450,7 @@ function PricingPage() {
         </div>
       </main>
       <SiteFooter />
+      <UserFeedbackModal open={feedbackModalOpen} onOpenChange={setFeedbackModalOpen} />
     </div>
   );
 }

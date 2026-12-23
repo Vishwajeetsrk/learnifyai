@@ -30,9 +30,12 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { getPublicDemoVideos, type PublicDemoVideoEntry } from "@/lib/admin-content.functions";
+import { getPlatformStats } from "@/lib/stats.functions";
 
 type DemoCard = {
   id: string;
@@ -1317,11 +1320,7 @@ export function InteractiveDemoCards({ className }: InteractiveDemoCardsProps) {
   const { user } = useAuth();
   const [open, setOpen] = useState<string | null>(null);
   const [activityIdx, setActivityIdx] = useState(0);
-  const [actionVideos, setActionVideos] = useState<
-    Record<string, { videoUrl: string; autoplay?: boolean }>
-  >({});
   const [videoErrors, setVideoErrors] = useState<Record<string, boolean>>({});
-  const [tourVideoUrl, setTourVideoUrl] = useState<string>("");
   const [activeVideoModal, setActiveVideoModal] = useState<{
     title: string;
     videoUrl: string;
@@ -1329,35 +1328,23 @@ export function InteractiveDemoCards({ className }: InteractiveDemoCardsProps) {
     route?: string;
   } | null>(null);
 
-  useEffect(() => {
-    let isMounted = true;
-    supabase
-      .from("site_settings")
-      .select("key, value")
-      .in("key", ["action_demo_videos", "tour_video_url"])
-      .then((res: any) => {
-        if (!isMounted || !res?.data) return;
-        res.data.forEach((row: { key: string; value: any }) => {
-          if (row.key === "action_demo_videos") {
-            try {
-              const parsed = typeof row.value === "string" ? JSON.parse(row.value) : row.value;
-              if (parsed && typeof parsed === "object") {
-                setActionVideos(parsed);
-              }
-            } catch (e) {
-              console.error("Error parsing action_demo_videos", e);
-            }
-          } else if (row.key === "tour_video_url") {
-            if (row.value && typeof row.value === "string") {
-              setTourVideoUrl(row.value);
-            }
-          }
-        });
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  const fetchDemoVideos = useServerFn(getPublicDemoVideos);
+  const fetchStats = useServerFn(getPlatformStats);
+
+  const { data: demoData } = useQuery({
+    queryKey: ["public-demo-videos"],
+    queryFn: () => fetchDemoVideos(),
+    staleTime: 60_000,
+  });
+
+  const { data: liveStats } = useQuery({
+    queryKey: ["platform-stats"],
+    queryFn: () => fetchStats(),
+    staleTime: 30_000,
+  });
+
+  const actionVideos = demoData?.actionVideos ?? {};
+  const allDemos: PublicDemoVideoEntry[] = demoData?.allDemos ?? [];
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -1393,19 +1380,21 @@ export function InteractiveDemoCards({ className }: InteractiveDemoCardsProps) {
         </p>
       </div>
 
-      {/* Trust row */}
+      {/* Live DB stats strip */}
       <motion.div
-        className="flex overflow-x-auto scrollbar-none justify-start sm:justify-center gap-5 sm:gap-6 mb-10 px-2 pb-2"
+        className="flex overflow-x-auto scrollbar-none justify-start sm:justify-center gap-5 sm:gap-6 mb-8 px-2 pb-2"
         initial={{ opacity: 0 }}
         whileInView={{ opacity: 1 }}
         viewport={{ once: true }}
         transition={{ duration: 0.4, delay: 0.2 }}
       >
         {[
-          { icon: GraduationCap, label: "10,000+ Learners" },
-          { icon: Star, label: "4.9 Rating" },
-          { icon: Award, label: "25,000+ Certificates" },
-          { icon: Briefcase, label: "Career Focused" },
+          { icon: GraduationCap, label: `${liveStats?.learners ?? 0} Registered Learners` },
+          { icon: Award, label: `${liveStats?.certificates ?? 0} Certificates Issued` },
+          ...(liveStats?.averageRating && liveStats.approvedReviewsCount > 0
+            ? [{ icon: Star, label: `${liveStats.averageRating} Rating (${liveStats.approvedReviewsCount})` }]
+            : []),
+          { icon: Briefcase, label: `${liveStats?.courses ?? 0} Published Courses` },
         ].map((item) => (
           <div
             key={item.label}
@@ -1416,6 +1405,76 @@ export function InteractiveDemoCards({ className }: InteractiveDemoCardsProps) {
           </div>
         ))}
       </motion.div>
+
+      {/* Playable Demo Video Library (all admin-configured + platform walkthrough videos) */}
+      {allDemos.length > 0 && (
+        <div className="mb-8 rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                <Play className="w-3.5 h-3.5 fill-primary" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-foreground">
+                  Official Demo Videos ({allDemos.length})
+                </h3>
+                <p className="text-[11px] text-muted-foreground">
+                  Platform walkthroughs &amp; tool demos published from Admin Content Manager
+                </p>
+              </div>
+            </div>
+            {((user as any)?.role === "admin" || user?.email === "vishwajeetsrk@gmail.com") && (
+              <Link to="/admin/content" className="text-xs font-semibold text-primary hover:underline">
+                Manage Demo Videos &rarr;
+              </Link>
+            )}
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {allDemos.map((vid) => (
+              <button
+                key={vid.id}
+                type="button"
+                onClick={() =>
+                  setActiveVideoModal({
+                    title: vid.title,
+                    videoUrl: vid.videoUrl,
+                    toolName: vid.title,
+                  })
+                }
+                className="group/vid text-left rounded-xl border border-border/70 bg-background overflow-hidden hover:border-primary/40 hover:shadow-md transition-all cursor-pointer"
+              >
+                <div className="relative aspect-video bg-slate-950 overflow-hidden">
+                  <video
+                    src={vid.videoUrl}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    className="w-full h-full object-cover opacity-85 group-hover/vid:opacity-100 transition-opacity"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/25 group-hover/vid:bg-black/10 transition-colors">
+                    <div className="w-11 h-11 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-lg group-hover/vid:scale-105 transition-transform">
+                      <Play className="w-4 h-4 fill-current ml-0.5" />
+                    </div>
+                  </div>
+                  <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/70 text-[10px] font-semibold text-white uppercase tracking-wide">
+                    {vid.source === "tour"
+                      ? "Platform Tour"
+                      : vid.source === "updates"
+                      ? "Walkthrough"
+                      : "Tool Demo"}
+                  </span>
+                </div>
+                <div className="px-3 py-2.5 flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-foreground line-clamp-1">
+                    {vid.title}
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Demo cards grid */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
