@@ -1103,7 +1103,7 @@ function PricingPage() {
                       value={couponCode}
                       onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                       placeholder="Have a coupon code?"
-                      className="w-full h-10 pl-9 pr-4 rounded-xl border bg-card text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#347A3D]/30 focus:border-[#347A3D] transition"
+                      className="w-full h-10 pl-9 pr-4 rounded-xl border bg-card text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
                     />
                   </div>
                   {couponCode && (
@@ -1121,10 +1121,10 @@ function PricingPage() {
 
               {/* Thermal Receipt Ledger Primary Presentation */}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 shadow-xs">
-                  <Receipt className="h-4 w-4 text-[#347A3D] dark:text-emerald-400" />
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-primary/10 border border-primary/30 shadow-xs">
+                  <Receipt className="h-4 w-4 text-primary" />
                   <span className="text-xs font-bold text-foreground">Thermal Receipt Ledger</span>
-                  <Badge variant="outline" className="text-[10px] py-0 px-1.5 border-emerald-500/30 text-[#347A3D] dark:text-emerald-400 font-mono font-bold">
+                  <Badge variant="outline" className="text-[10px] py-0 px-1.5 border-primary/30 text-primary font-mono font-bold">
                     18% GST · SAC 998431
                   </Badge>
                 </div>

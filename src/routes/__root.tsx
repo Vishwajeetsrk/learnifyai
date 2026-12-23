@@ -236,8 +236,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://gnvsqwyexjuuwkjibxrr.supabase.co" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "dns-prefetch", href: "https://sdk.cashfree.com" },
-      { rel: "dns-prefetch", href: "https://api.cashfree.com" },
+      { rel: "dns-prefetch", href: "https://checkout.razorpay.com" },
+      { rel: "dns-prefetch", href: "https://api.razorpay.com" },
       { rel: "preconnect", href: "https://www.googletagmanager.com" },
     ],
     scripts: [

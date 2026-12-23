@@ -1280,7 +1280,7 @@ function ProjectsPage() {
                             </>
                           )}
                           <p className="text-[11px] text-center text-muted-foreground">
-                            Instant delivery • Secure payment via Cashfree • 100% Money-back guarantee
+                            Instant delivery • Secure payment via Razorpay
                           </p>
                         </div>
                       </div>

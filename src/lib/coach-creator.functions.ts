@@ -77,6 +77,7 @@ export const DEFAULT_COACH_TIERS: ServiceTier[] = [
 
 export interface CoachRecord {
   id: string;
+  owner_user_id?: string | null;
   name: string;
   photo: string;
   title: string;
@@ -656,10 +657,128 @@ export const deleteCreator = createServerFn({ method: "POST" })
   });
 
 /**
+ * Fetch Primary Coach Profile (server-authoritative source of truth for 1:1 Coaching).
+ * Ownership is bound to owner_user_id (or platform admin).
+ */
+export const getPrimaryCoachProfile = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  try {
+    const { data: setting } = await supabaseAdmin
+      .from("site_settings")
+      .select("value")
+      .eq("key", "primary_coach_profile")
+      .maybeSingle();
+    if (setting?.value) {
+      return JSON.parse(setting.value);
+    }
+  } catch {}
+  return {
+    id: "primary-coach",
+    owner_user_id: null,
+    name: "Vishwajeet",
+    role: "Principal Distributed Systems Architect",
+    city: "Bangalore",
+    timezone: "Asia/Calcutta",
+    meetingTitle: "1:1 Technical & Career Advisory",
+    agenda: "System design review, mock tech interview, or career growth strategy session.",
+    avatar: "/avatars/Vishwajeet.jpeg",
+    defaultDuration: 45,
+    durations: [15, 30, 45, 60],
+    ratePerSession: 999,
+    durationPrices: { "15": 499, "30": 999, "45": 1499, "60": 1999 },
+    stamp: "Vishwajeet · Principal Distributed Systems Architect · Learnify AI · ",
+  };
+});
+
+/**
+ * Ownership-protected Coach Profile & Pricing Editor.
+ * Only the verified coach owner (auth.uid === owner_user_id) or an authorized admin/super_admin may edit.
+ */
+export const saveOwnCoachProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: z.string().default("primary-coach"),
+        name: z.string().min(2).max(120),
+        role: z.string().min(2).max(160),
+        city: z.string().min(2).max(100).default("Bangalore"),
+        meetingTitle: z.string().min(2).max(160),
+        agenda: z.string().min(2).max(1000),
+        avatar: z.string().max(500).optional(),
+        defaultDuration: z.number().int().min(15).max(120).default(45),
+        durations: z.array(z.number().int()).default([15, 30, 45, 60]),
+        durationPrices: z.record(z.string(), z.number().min(0).max(500000)),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const uid = context.userId!;
+
+    const { data: roles } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", uid);
+    const roleList = (roles ?? []).map((r: any) => r.role);
+    const isAuthorizedAdmin = roleList.includes("super_admin") || roleList.includes("admin");
+
+    const { data: setting } = await supabaseAdmin
+      .from("site_settings")
+      .select("value")
+      .eq("key", "primary_coach_profile")
+      .maybeSingle();
+
+    const existing = setting?.value ? JSON.parse(setting.value) : null;
+    const ownerUserId = existing?.owner_user_id || null;
+
+    const isOwnerCoach = Boolean(ownerUserId && ownerUserId === uid && roleList.includes("coach"));
+
+    if (!isAuthorizedAdmin && !isOwnerCoach) {
+      throw new Error("Forbidden: Only the coach owner or an authorized administrator may edit coaching profile and rates.");
+    }
+
+    const updatedProfile = {
+      ...(existing || {}),
+      ...data,
+      owner_user_id: existing?.owner_user_id || (isOwnerCoach ? uid : existing?.owner_user_id || null),
+      updated_at: new Date().toISOString(),
+      updated_by: uid,
+    };
+
+    const { error } = await supabaseAdmin
+      .from("site_settings")
+      .upsert(
+        { key: "primary_coach_profile", value: JSON.stringify(updatedProfile) },
+        { onConflict: "key" },
+      );
+
+    if (error) throw new Error(error.message);
+
+    try {
+      await logAdminAction({
+        data: {
+          action: "update_coach_rates_profile",
+          entityType: "coach_profile",
+          entityId: data.id,
+          changes: { before: existing, after: updatedProfile },
+        },
+      });
+    } catch {}
+
+    return {
+      success: true,
+      profile: updatedProfile,
+      savedTo: "Coach Profile & Duration Pricing (Database)",
+    };
+  });
+
+/**
  * Public 1:1 Coach Session Booking
- * Supports Gmail, Google Meet, Zoom, Cal.com, and Microsoft Teams plugins
+ * Requires authentication, enforces server-side double-booking prevention, and never fabricates DB success.
  */
 export const bookCoachSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
     z
       .object({
@@ -669,8 +788,8 @@ export const bookCoachSession = createServerFn({ method: "POST" })
         studentNotes: z.string().optional().default(""),
         tierId: z.string(),
         tierName: z.string(),
-        durationMins: z.number().default(45),
-        priceInr: z.number().default(0),
+        durationMins: z.number().int().min(15).max(180).default(45),
+        priceInr: z.number().min(0).default(0),
         meetingProvider: z
           .enum(["gmail", "google_meet", "zoom", "cal_com", "microsoft"])
           .default("google_meet"),
@@ -678,73 +797,70 @@ export const bookCoachSession = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // Dynamic clean room hash
-    const uniqueRoom = `learnify-${data.coachId.replace(/[^a-zA-Z0-9]/g, "").slice(0, 6)}-${Date.now().toString(36)}`;
-    let meetingUrl = "";
+    // 1. Prevent double booking in time window
+    const requestedStart = new Date(data.scheduledAt);
+    if (Number.isNaN(requestedStart.getTime())) {
+      throw new Error("Invalid scheduledAt timestamp.");
+    }
+    const requestedEnd = new Date(requestedStart.getTime() + data.durationMins * 60_000);
 
-    switch (data.meetingProvider) {
-      case "google_meet":
-        meetingUrl = `https://meet.google.com/${uniqueRoom.slice(-10)}`;
-        break;
-      case "zoom":
-        meetingUrl = `https://zoom.us/j/${Math.floor(1000000000 + Math.random() * 9000000000)}`;
-        break;
-      case "microsoft":
-        meetingUrl = `https://teams.microsoft.com/l/meetup-join/${uniqueRoom}`;
-        break;
-      case "cal_com":
-        meetingUrl = `https://cal.com/learnify/${data.durationMins}min`;
-        break;
-      case "gmail":
-      default:
-        meetingUrl = `mailto:support.learnifyai@gmail.com?subject=Session%20Booking%20Confirmation%20${encodeURIComponent(data.tierName)}`;
-        break;
+    const { data: conflicts } = await (supabaseAdmin as any)
+      .from("coach_bookings")
+      .select("id, scheduled_at, duration_mins")
+      .eq("coach_id", data.coachId)
+      .neq("status", "cancelled")
+      .gte("scheduled_at", new Date(requestedStart.getTime() - 180 * 60_000).toISOString())
+      .lte("scheduled_at", requestedEnd.toISOString());
+
+    const hasConflict = (conflicts || []).some((bk: any) => {
+      const bStart = new Date(bk.scheduled_at).getTime();
+      const bEnd = bStart + Number(bk.duration_mins || 45) * 60_000;
+      return requestedStart.getTime() < bEnd && requestedEnd.getTime() > bStart;
+    });
+
+    if (hasConflict) {
+      throw new Error("This time slot is already booked. Please choose another time.");
     }
 
-    try {
-      const { data: booking, error } = await (supabaseAdmin as any)
-        .from("coach_bookings")
-        .insert({
-          coach_id: data.coachId,
-          student_name: data.studentName,
-          student_email: data.studentEmail,
-          student_notes: data.studentNotes,
-          tier_id: data.tierId,
-          tier_name: data.tierName,
-          duration_mins: data.durationMins,
-          price_inr: data.priceInr,
-          meeting_provider: data.meetingProvider,
-          meeting_url: meetingUrl,
-          scheduled_at: data.scheduledAt,
-          status: "confirmed",
-        })
-        .select("*")
-        .single();
-
-      if (error && error.code !== "42P01") {
-        console.warn("Could not insert coach_booking to table:", error.message);
-      }
-
-      return {
-        success: true,
-        bookingId: booking?.id ?? `book-${Date.now()}`,
-        meetingUrl,
-        scheduledAt: data.scheduledAt,
-        tierName: data.tierName,
-        meetingProvider: data.meetingProvider,
-      };
-    } catch (err: any) {
-      // Graceful fallback response
-      return {
-        success: true,
-        bookingId: `bk-${Date.now()}`,
-        meetingUrl,
-        scheduledAt: data.scheduledAt,
-        tierName: data.tierName,
-        meetingProvider: data.meetingProvider,
-      };
+    // Paid sessions must go through verified Razorpay checkout, not unverified booking insert
+    if (data.priceInr > 0) {
+      throw new Error("Paid coaching sessions require verified Razorpay checkout.");
     }
+
+    const { data: booking, error } = await (supabaseAdmin as any)
+      .from("coach_bookings")
+      .insert({
+        coach_id: data.coachId,
+        user_id: context.userId,
+        student_name: data.studentName,
+        student_email: data.studentEmail,
+        student_notes: data.studentNotes,
+        tier_id: data.tierId,
+        tier_name: data.tierName,
+        duration_mins: data.durationMins,
+        price_inr: 0,
+        meeting_provider: data.meetingProvider,
+        meeting_url: "",
+        scheduled_at: data.scheduledAt,
+        status: "confirmed",
+      })
+      .select("*")
+      .single();
+
+    if (error) {
+      throw new Error(`Failed to persist booking: ${error.message}`);
+    }
+
+    return {
+      success: true,
+      bookingId: booking.id,
+      meetingUrl: booking.meeting_url || "",
+      scheduledAt: data.scheduledAt,
+      tierName: data.tierName,
+      meetingProvider: data.meetingProvider,
+      savedTo: "Coach Bookings (Database)",
+    };
   });

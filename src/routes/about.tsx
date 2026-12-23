@@ -224,7 +224,7 @@ function AboutPage() {
         <Reveal>
           <div className="relative rounded-3xl border border-border/70 bg-gradient-to-b from-card/80 to-card/40 backdrop-blur-xl p-8 md:p-10 shadow-lg">
             <div className="text-center max-w-xl mx-auto mb-10">
-              <span className="text-xs font-mono uppercase tracking-[0.2em] text-[#347A3D] dark:text-emerald-400 font-bold">
+              <span className="text-xs font-mono uppercase tracking-[0.2em] text-primary font-bold">
                 Foundation Cohort & Early Adopter Traction
               </span>
               <h3 className="font-display text-2xl md:text-3xl font-semibold tracking-tight mt-1">

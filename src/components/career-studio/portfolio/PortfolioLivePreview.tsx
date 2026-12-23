@@ -32,6 +32,7 @@ export interface PortfolioLivePreviewProps {
   buildStatus?: PreviewBuildStatus;
   buildError?: { message: string; file?: string; line?: number } | null;
   isOutdated?: boolean;
+  isPublished?: boolean;
   onRunRebuild?: () => void;
   onOpenPublished?: () => void;
   onSelectFile?: (file: string) => void;
@@ -51,6 +52,7 @@ export function PortfolioLivePreview({
   buildStatus = "ready",
   buildError = null,
   isOutdated = false,
+  isPublished = false,
   onRunRebuild,
   onSelectFile,
   className = "",
@@ -105,8 +107,10 @@ export function PortfolioLivePreview({
 
           {/* Truthful domain address bar */}
           <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-950/80 border border-border/60 text-[11px] font-mono text-slate-300 truncate max-w-[260px]">
-            <Lock className="h-2.5 w-2.5 text-emerald-400 shrink-0" />
-            <span className="truncate">learnifyai.in/p/{cleanSlug}</span>
+            <Lock className={cn("h-2.5 w-2.5 shrink-0", isPublished ? "text-emerald-400" : "text-amber-400")} />
+            <span className="truncate">
+              {isPublished ? `learnifyai.in/p/${cleanSlug}` : `Draft Sandbox (Not Published)`}
+            </span>
           </div>
 
           {/* Outdated Notice Action */}
@@ -279,7 +283,7 @@ export function PortfolioLivePreview({
               key={refreshCounter}
               srcDoc={compiledSrcDoc}
               title="Portfolio Live Preview"
-              sandbox="allow-scripts allow-modals allow-same-origin allow-forms"
+              sandbox="allow-scripts allow-forms"
               className="w-full h-full border-0 bg-transparent"
             />
           </div>

@@ -79,6 +79,10 @@ import {
   createCoachingRazorpayOrder,
   verifyCoachingRazorpayPayment,
 } from "@/lib/coaching-email.functions";
+import {
+  getPrimaryCoachProfile,
+  saveOwnCoachProfile,
+} from "@/lib/coach-creator.functions";
 
 const loadRazorpay = () =>
   new Promise<boolean>((resolve) => {
@@ -244,7 +248,7 @@ const sampleMyWeek = [
 ];
 
 export default function CoachingDashboard() {
-  const { user, isCreator } = useAuth();
+  const { user, isCreator, isAdmin, hasRole } = useAuth();
   const qc = useQueryClient();
 
   // 3 Primary Connected Experiences + 2 Secondary Tabs:
@@ -264,41 +268,52 @@ export default function CoachingDashboard() {
   const dispatchNotices = useServerFn(dispatchCoachingBookingNotices);
   const doCreateRazorpayOrder = useServerFn(createCoachingRazorpayOrder);
   const doVerifyRazorpayPayment = useServerFn(verifyCoachingRazorpayPayment);
+  const doGetPrimaryCoach = useServerFn(getPrimaryCoachProfile);
+  const doSaveOwnCoachProfile = useServerFn(saveOwnCoachProfile);
 
-  // Coach Profile & Live Time State (Vishwajeet)
-  const [coachProfile, setCoachProfile] = useState(() => {
-    try {
-      const saved = localStorage.getItem("learnify_coach_profile");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.name === "Maya Lindqvist" || !parsed.avatar) {
-          parsed.name = "Vishwajeet";
-          parsed.role = "Principal Distributed Systems Architect";
-          parsed.city = "Bangalore";
-          parsed.avatar = "/avatars/Vishwajeet.jpeg";
-          parsed.stamp = "Vishwajeet · Principal Distributed Systems Architect · Learnify AI · ";
-        }
-        return parsed;
-      }
-    } catch {}
-    return {
-      name: "Vishwajeet",
-      role: "Principal Distributed Systems Architect",
-      city: "Bangalore",
-      timeZone: "Asia/Calcutta",
-      meetingTitle: "1:1 Technical & Career Advisory",
-      agenda: "System design review, mock tech interview, or career growth strategy session.",
-      location: "Google Meet & Zoom Direct Integration",
-      avatar: "/avatars/Vishwajeet.jpeg",
-      durations: [15, 30, 45, 60],
-      durationPrices: { 15: 499, 30: 999, 45: 1499, 60: 1999 } as Record<number, number>,
-      defaultDuration: 30,
-      ratePerSession: 999,
-      platform: "google-meet" as "google-meet" | "zoom" | "teams",
-      responseNote: "Calendar synced in real time",
-      stamp: "Vishwajeet · Principal Distributed Systems Architect · Learnify AI · ",
-    };
+  // Coach Profile fetched from authoritative server state
+  const [coachProfile, setCoachProfile] = useState<any>({
+    id: "primary-coach",
+    owner_user_id: null,
+    name: "Vishwajeet",
+    role: "Principal Distributed Systems Architect",
+    city: "Bangalore",
+    timeZone: "Asia/Calcutta",
+    meetingTitle: "1:1 Technical & Career Advisory",
+    agenda: "System design review, mock tech interview, or career growth strategy session.",
+    location: "Google Meet & Zoom Direct Integration",
+    avatar: "/avatars/Vishwajeet.jpeg",
+    durations: [15, 30, 45, 60],
+    durationPrices: { 15: 499, 30: 999, 45: 1499, 60: 1999 } as Record<number, number>,
+    defaultDuration: 30,
+    ratePerSession: 999,
+    platform: "google-meet" as "google-meet" | "zoom" | "teams",
+    responseNote: "Calendar synced only when Google OAuth is connected",
+    stamp: "Vishwajeet · Principal Distributed Systems Architect · Learnify AI · ",
   });
+
+  useEffect(() => {
+    let active = true;
+    doGetPrimaryCoach({})
+      .then((res) => {
+        if (active && res) {
+          setCoachProfile((prev: any) => ({ ...prev, ...res }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // STRICT RBAC OWNERSHIP CHECK: Only verified coach owner or admin can edit rates/profile
+  const canEditCoach = Boolean(
+    user &&
+      (isAdmin ||
+        (coachProfile?.owner_user_id &&
+          coachProfile.owner_user_id === user.id &&
+          hasRole("coach"))),
+  );
 
   const [coachLiveTime, setCoachLiveTime] = useState("Bangalore, 11:30 pm now");
   useEffect(() => {
@@ -363,24 +378,36 @@ export default function CoachingDashboard() {
     return [];
   });
 
-  const saveCoachProfile = () => {
-    setCoachProfile(editCoachForm);
+  const saveCoachProfile = async () => {
+    if (!canEditCoach) {
+      toast.error("Forbidden: Only the coach owner or administrator can edit coaching rates.");
+      return;
+    }
     try {
-      localStorage.setItem("learnify_coach_profile", JSON.stringify(editCoachForm));
-    } catch {}
-    // Also sync local bookings coachName if needed
-    const syncedBookings = localBookings.map((b) => ({
-      ...b,
-      coachName: editCoachForm.name,
-      coachRole: editCoachForm.role,
-      coachAvatar: editCoachForm.avatar || "/avatars/Vishwajeet.jpeg",
-    }));
-    setLocalBookings(syncedBookings);
-    try {
-      localStorage.setItem("learnify_coach_local_bookings", JSON.stringify(syncedBookings));
-    } catch {}
-    setIsEditProfileOpen(false);
-    toast.success("Coach profile and duration pricing updated live!");
+      const normalizedPrices: Record<string, number> = {};
+      Object.entries(editCoachForm.durationPrices || {}).forEach(([k, v]) => {
+        normalizedPrices[String(k)] = Number(v) || 0;
+      });
+      const res = await doSaveOwnCoachProfile({
+        data: {
+          id: editCoachForm.id || "primary-coach",
+          name: editCoachForm.name,
+          role: editCoachForm.role,
+          city: editCoachForm.city || "Bangalore",
+          meetingTitle: editCoachForm.meetingTitle,
+          agenda: editCoachForm.agenda,
+          avatar: editCoachForm.avatar,
+          defaultDuration: editCoachForm.defaultDuration || 30,
+          durations: editCoachForm.durations || [15, 30, 45, 60],
+          durationPrices: normalizedPrices,
+        },
+      });
+      setCoachProfile((prev: any) => ({ ...prev, ...res.profile }));
+      setIsEditProfileOpen(false);
+      toast.success("Saved to: Coach Profile & Duration Pricing (Database)");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save coach profile");
+    }
   };
 
   const addBusyBlock = () => {
@@ -628,7 +655,7 @@ export default function CoachingDashboard() {
           name: "Learnify AI Executive Coaching",
           description: `${target.title} with ${target.coachName}`,
           image: "/favicon.ico",
-          order_id: orderRes.orderId.startsWith("order_sim_") ? undefined : orderRes.orderId,
+          order_id: orderRes.orderId,
           prefill: {
             name: target.learnerName,
             email: target.learnerEmail,
@@ -641,7 +668,7 @@ export default function CoachingDashboard() {
             sac: "998431",
           },
           theme: {
-            color: "#245F30",
+            color: "#1D4ED8",
           },
           handler: async function (response: any) {
             try {
@@ -693,30 +720,9 @@ export default function CoachingDashboard() {
         return;
       }
 
-      // 3. Fallback when SDK fails or is offline in local sandbox
-      await doVerifyRazorpayPayment({
-        data: {
-          orderId: orderRes.orderId,
-          paymentId: `pay_${Date.now()}`,
-          signature: "sim_sig",
-          booking: {
-            learnerName: target.learnerName,
-            learnerEmail: target.learnerEmail,
-            coachName: target.coachName,
-            coachRole: target.coachRole,
-            title: target.title,
-            agenda: target.agenda,
-            startTime: target.startTime,
-            endTime: target.endTime,
-            duration: target.duration,
-            price: target.price,
-            platform: target.platform,
-            meetingLink: target.meetingLink,
-          },
-        },
-      });
-
-      completeBookingSuccess(target, orderRes.orderId);
+      // 3. Never simulate/bypass Razorpay payment verification when SDK fails
+      toast.error("Razorpay Checkout SDK could not load. Please check your connection and try again.");
+      setIsProcessingPayment(false);
     } catch (err: any) {
       toast.error(err?.message || "Payment setup failed");
       setIsProcessingPayment(false);
@@ -840,31 +846,33 @@ export default function CoachingDashboard() {
         {/* Top Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-[#347A3D] dark:text-emerald-400 border border-emerald-500/20 mb-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20 mb-2">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Executive Coaching Studio 5.0</span>
+              <span>Coaching &amp; Mentorship Studio</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-display font-semibold tracking-tight text-foreground">
-              <HighlightText text="Coaching & Mentorship Studio" className="rounded-lg bg-emerald-500/15 px-2 py-0.5 text-2xl sm:text-3xl font-bold dark:bg-emerald-500/25" />
+              <HighlightText text="Coaching & Mentorship Studio" className="rounded-lg bg-primary/15 px-2 py-0.5 text-2xl sm:text-3xl font-bold dark:bg-primary/25" />
             </h1>
             <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-              Direct 1-on-1 mentorship with Staff & Principal Engineers, plus our 10-Role AI Coaching Agent Studio with real-time tool calling and code execution.
+              Direct 1-on-1 mentorship with verified coaches, plus our AI Mentor Studio with real-time tool calling and code execution.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setEditCoachForm(coachProfile);
-                setIsEditProfileOpen(true);
-              }}
-              className="gap-1.5 border-[#347A3D]/30 text-[#347A3D] dark:text-emerald-400 hover:bg-emerald-500/10"
-            >
-              <Edit3 className="w-4 h-4" />
-              <span>Edit Coach Rates</span>
-            </Button>
-          </div>
+          {canEditCoach && (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setEditCoachForm(coachProfile);
+                  setIsEditProfileOpen(true);
+                }}
+                className="gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
+              >
+                <Edit3 className="w-4 h-4" />
+                <span>Edit Coach Rates</span>
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* 5 Core Connected Tabs Bar */}
@@ -872,42 +880,39 @@ export default function CoachingDashboard() {
           <button
             className={`pb-3 text-sm font-medium border-b-2 transition-colors shrink-0 snap-start flex items-center gap-2 ${
               activeTab === "book_call"
-                ? "border-[#347A3D] text-foreground font-semibold"
+                ? "border-primary text-foreground font-semibold"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
             onClick={() => setActiveTab("book_call")}
           >
-            <Calendar className="h-4 w-4 text-[#347A3D]" />
+            <Calendar className="h-4 w-4 text-primary" />
             <span>1:1 Live Booking</span>
           </button>
 
           <button
             className={`pb-3 text-sm font-medium border-b-2 transition-colors shrink-0 snap-start flex items-center gap-2 ${
               activeTab === "ai_studio"
-                ? "border-[#347A3D] text-foreground font-semibold"
+                ? "border-primary text-foreground font-semibold"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
             onClick={() => setActiveTab("ai_studio")}
           >
-            <Bot className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            <span>10-Role AI Studio & Messenger</span>
-            <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-500/20 py-0 px-1.5 font-bold">
-              HOT
-            </Badge>
+            <Bot className="h-4 w-4 text-primary" />
+            <span>AI Mentor Studio &amp; Messenger</span>
           </button>
 
           <button
             className={`pb-3 text-sm font-medium border-b-2 transition-colors shrink-0 snap-start flex items-center gap-2 ${
               activeTab === "my_sessions"
-                ? "border-[#347A3D] text-foreground font-semibold"
+                ? "border-primary text-foreground font-semibold"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
             onClick={() => setActiveTab("my_sessions")}
           >
-            <Clock className="h-4 w-4 text-emerald-500" />
-            <span>My Sessions & Receipts</span>
+            <Clock className="h-4 w-4 text-primary" />
+            <span>My Sessions &amp; Receipts</span>
             {localBookings.some((b) => b.status === "confirmed") && (
-              <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-500/20 py-0 px-1 font-bold">
+              <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20 py-0 px-1 font-bold">
                 {localBookings.filter((b) => b.status === "confirmed").length}
               </Badge>
             )}
@@ -916,12 +921,12 @@ export default function CoachingDashboard() {
           <button
             className={`pb-3 text-sm font-medium border-b-2 transition-colors shrink-0 snap-start flex items-center gap-2 ${
               activeTab === "roadmaps"
-                ? "border-[#347A3D] text-foreground font-semibold"
+                ? "border-primary text-foreground font-semibold"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
             onClick={() => setActiveTab("roadmaps")}
           >
-            <Compass className="h-4 w-4 text-teal-500" />
+            <Compass className="h-4 w-4 text-primary" />
             <span>Roadmaps</span>
           </button>
 
@@ -1033,30 +1038,32 @@ export default function CoachingDashboard() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="gap-1.5 text-xs h-9 border-primary/30 text-primary hover:bg-primary/10 font-semibold"
-                    onClick={() => {
-                      setEditCoachForm(coachProfile);
-                      setIsEditProfileOpen(true);
-                    }}
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>Edit Profile & Rates</span>
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={showAvailabilityManager ? "default" : "outline"}
-                    className="gap-1.5 text-xs h-9"
-                    onClick={() => setShowAvailabilityManager(!showAvailabilityManager)}
-                  >
-                    <Settings className="w-3.5 h-3.5" />
-                    <span>Availability Matrix</span>
-                    {showAvailabilityManager ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                  </Button>
-                </div>
+                {canEditCoach && (
+                  <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5 text-xs h-9 border-primary/30 text-primary hover:bg-primary/10 font-semibold"
+                      onClick={() => {
+                        setEditCoachForm(coachProfile);
+                        setIsEditProfileOpen(true);
+                      }}
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Edit Profile &amp; Rates</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={showAvailabilityManager ? "default" : "outline"}
+                      className="gap-1.5 text-xs h-9"
+                      onClick={() => setShowAvailabilityManager(!showAvailabilityManager)}
+                    >
+                      <Settings className="w-3.5 h-3.5" />
+                      <span>Availability Matrix</span>
+                      {showAvailabilityManager ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    </Button>
+                  </div>
+                )}
               </div>
 
               {/* Duration Pricing Matrix Chips (18% GST Included) */}
@@ -1942,8 +1949,8 @@ function ThermalReceiptLedgerCard({ booking, coachName }: { booking?: any; coach
       </div>
 
       <div className="pt-3 text-center space-y-1.5">
-        <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider">
-          ★ DIGITAL PAYMENT CONFIRMED · CASHFREE / UPI ★
+        <div className="text-[10px] text-primary font-bold uppercase tracking-wider">
+          ★ DIGITAL PAYMENT CONFIRMED · RAZORPAY / UPI ★
         </div>
         <div className="font-mono text-[9px] text-muted-foreground tracking-widest opacity-70">
           ||||| ||||||| |||| |||||||||| ||||| ||||

@@ -116,7 +116,7 @@ export function UserAvatarMenu({ size = "md", showName = false, className }: Pro
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => setFeedbackOpen(true)} className="cursor-pointer">
-          <MessageSquare className="h-4 w-4 text-[#347A3D]" /> Feedback &amp; Suggestions
+          <MessageSquare className="h-4 w-4 text-primary" /> Feedback &amp; Suggestions
         </DropdownMenuItem>
         {isAdmin && (
           <DropdownMenuItem asChild>

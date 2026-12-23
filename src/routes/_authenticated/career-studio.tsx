@@ -135,8 +135,16 @@ import {
 } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
+import {
+  getCareerProfileData,
+  saveCareerProfileSection,
+  upsertUserSkillEvidence,
+  removeUserSkillEvidence,
+  getUserIntegrationStatuses,
+} from "@/lib/career-os.functions";
 
 export const Route = createFileRoute("/_authenticated/career-studio")({
   head: () => ({ meta: [{ title: "Career Studio — Learnify AI" }] }),
@@ -214,17 +222,17 @@ function CareerStudioHub() {
   return (
     <AppShell>
       {/* ── Header ── */}
-      <div className="bg-gradient-to-br from-slate-900 via-emerald-950/70 to-slate-900 border-b border-emerald-800/40 px-4 md:px-8 py-4 relative overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_80%,rgba(52,122,61,0.15),transparent_60%)] pointer-events-none" />
+      <div className="bg-gradient-to-br from-[#0A1128] via-[#10234d] to-[#0A1128] border-b border-[#1D4ED8]/40 px-4 md:px-8 py-4 relative overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_80%,rgba(0,166,251,0.16),transparent_60%)] pointer-events-none" />
         <div className="max-w-7xl mx-auto flex items-center justify-between relative">
           {/* Current tool indicator */}
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center">
-              <ActiveIcon className="h-5 w-5 text-emerald-300" />
+            <div className="h-9 w-9 rounded-xl bg-[#1D4ED8]/30 border border-[#00A6FB]/40 flex items-center justify-center">
+              <ActiveIcon className="h-5 w-5 text-[#38BDF8]" />
             </div>
             <div>
               <h1 className="font-bold text-lg text-white leading-tight">Career Studio</h1>
-              <p className="text-[11px] text-emerald-300/80 font-medium">{activeTabInfo.label}</p>
+              <p className="text-[11px] text-[#7dd3fc] font-medium">{activeTabInfo.label}</p>
             </div>
           </div>
 
@@ -245,14 +253,14 @@ function CareerStudioHub() {
                 >
                   <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                 </svg>
-                <span className="hidden sm:inline">All Tools (14)</span>
+                <span className="hidden sm:inline">All Tools ({TABS.length})</span>
               </button>
             </DialogTrigger>
             <DialogContent className="w-[94%] max-w-md rounded-2xl p-5 bg-card/95 backdrop-blur-xl border border-border/80 shadow-2xl">
               <DialogHeader className="pb-3 border-b border-border/50">
                 <DialogTitle className="text-sm font-bold flex items-center gap-2 text-foreground">
                   <Sparkles className="h-4 w-4 text-primary" />
-                  Career Studio — 14 AI Tools
+                  Career Studio — {TABS.length} Career OS Tools
                 </DialogTitle>
               </DialogHeader>
               <div className="grid grid-cols-3 gap-2.5 py-3 max-h-[70vh] overflow-y-auto">
@@ -490,113 +498,97 @@ function ScoreRing({
 
 function LinkedInOptimizerView() {
   const { user } = useAuth();
+  const fetchCareerData = useServerFn(getCareerProfileData);
+  const saveCareerData = useServerFn(saveCareerProfileSection);
+  const fetchIntegrationStatus = useServerFn(getUserIntegrationStatuses);
 
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
   const [bannerBg, setBannerBg] = useState(
-    "linear-gradient(135deg,#0f172a 0%,#1e1b4b 50%,#312e81 100%)",
+    "linear-gradient(135deg,#0A1128 0%,#1D4ED8 60%,#00A6FB 100%)",
   );
-  const [name, setName] = useState("Vishwajeet Kumar");
-  const [pronouns, setPronouns] = useState("He/Him");
-  const [headline, setHeadline] = useState("Full Stack AI Engineer | Building Learnify AI | React, Supabase & OpenRouter");
-  const [location, setLocation] = useState("Bengaluru, Karnataka, India");
-  const [about, setAbout] = useState(
-    "Passionate Full Stack AI Engineer crafting high-performance, intelligent web applications. Specialized in React 19, TypeScript, Supabase, Tailwind CSS, and LLM integrations."
-  );
-  const [featuredItems, setFeaturedItems] = useState<{ title: string; url: string }[]>([
-    { title: "Learnify AI Platform", url: "https://www.learnifyai.in" },
-    { title: "Full-Stack AI Project Showcase", url: "https://github.com/Vishwajeetsrk/learnifyai" },
-  ]);
-  const [skills, setSkills] = useState<string[]>([
-    "React.js",
-    "TypeScript",
-    "Python",
-    "Node.js",
-    "Supabase",
-    "Tailwind CSS",
-    "OpenAI / OpenRouter API",
-    "PostgreSQL",
-  ]);
+  const [name, setName] = useState("");
+  const [pronouns, setPronouns] = useState("");
+  const [headline, setHeadline] = useState("");
+  const [location, setLocation] = useState("");
+  const [about, setAbout] = useState("");
+  const [featuredItems, setFeaturedItems] = useState<{ title: string; url: string }[]>([]);
+  const [skills, setSkills] = useState<string[]>([]);
   const [skillInput, setSkillInput] = useState("");
   const [experiences, setExperiences] = useState<
     { company: string; role: string; period: string; desc: string }[]
-  >([
-    {
-      company: "Learnify AI",
-      role: "Lead Full Stack & AI Engineer",
-      period: "Jan 2024 – Present",
-      desc: "Architected end-to-end AI learning platform serving 10,000+ students. Integrated Supabase RLS, OpenRouter LLM tools, Cashfree billing, and ATS resume studio.",
-    },
-  ]);
-  const [projects, setProjects] = useState<{ name: string; url: string; desc: string }[]>([
-    {
-      name: "DreamSync Career Studio",
-      url: "https://learnifyaitool.vercel.app/career-studio",
-      desc: "AI-powered suite featuring ATS checker, real-time 3D voice interactor, resume builder, and skill gap matrix.",
-    },
-  ]);
+  >([]);
+  const [projects, setProjects] = useState<{ name: string; url: string; desc: string }[]>([]);
   const [education, setEducation] = useState<
     { institution: string; degree: string; year: string }[]
-  >([
-    { institution: "St. Aloysius Institute", degree: "B.Tech Computer Science", year: "2020 – 2024" },
-  ]);
+  >([]);
   const [activeSection, setActiveSection] = useState<"edit" | "preview" | "posts">("edit");
   const [generatedHeadlines, setGeneratedHeadlines] = useState<string[]>([]);
   const [optimizedAbout, setOptimizedAbout] = useState("");
   const [aboutStyle, setAboutStyle] = useState<"story" | "recruiter" | "executive" | "creative">("story");
   const [generatedPosts, setGeneratedPosts] = useState<string[]>([]);
   const [generating, setGenerating] = useState<string | null>(null);
+  const [linkedinStatus, setLinkedinStatus] = useState<{ status: string; appConfigured: boolean; note: string } | null>(null);
+  const [savingToDb, setSavingToDb] = useState(false);
 
   const photoRef = useRef<HTMLInputElement>(null);
 
-  // Persistence: Load from LocalStorage on mount
+  // Hydrate strictly from the logged-in user's canonical profile & saved drafts (never another person's hardcoded details)
   useEffect(() => {
-    const saved = localStorage.getItem("learnify_linkedin_profile_v2");
-    if (saved) {
-      try {
-        const data = JSON.parse(saved);
-        if (data.name) setName(data.name);
-        if (data.pronouns) setPronouns(data.pronouns);
-        if (data.headline) setHeadline(data.headline);
-        if (data.location) setLocation(data.location);
-        if (data.about) setAbout(data.about);
-        if (data.skills) setSkills(data.skills);
-        if (data.experiences) setExperiences(data.experiences);
-        if (data.projects) setProjects(data.projects);
-        if (data.education) setEducation(data.education);
-        if (data.featuredItems) setFeaturedItems(data.featuredItems);
-        if (data.profilePhoto) setProfilePhoto(data.profilePhoto);
-        if (data.bannerBg) setBannerBg(data.bannerBg);
-      } catch {
-        // ignore fallback
-      }
-    } else if (user) {
-      const uName = user.user_metadata?.full_name || user.email?.split("@")[0] || "Your Name";
-      setName(uName);
-    }
+    let active = true;
+    Promise.all([fetchCareerData({}), fetchIntegrationStatus({})])
+      .then(([res, intStatus]) => {
+        if (!active) return;
+        if (intStatus?.linkedin) {
+          setLinkedinStatus(intStatus.linkedin);
+        }
+        const p = res?.profile;
+        const cp = res?.careerProfile;
+        const dbSkills = (res?.skills || []).map((s: any) => s.skill_name);
+
+        if (p?.full_name) setName(p.full_name);
+        else if (user?.user_metadata?.full_name) setName(user.user_metadata.full_name);
+        else if (user?.email) setName(user.email.split("@")[0]);
+
+        if (cp?.headline) setHeadline(cp.headline);
+        if (cp?.location || p?.location) setLocation(cp?.location || p?.location || "");
+        if (p?.bio) setAbout(p.bio);
+        if (p?.avatar_url) setProfilePhoto(p.avatar_url);
+        if (dbSkills.length > 0) setSkills(dbSkills);
+        else if (Array.isArray(p?.skills)) setSkills(p.skills);
+        if (Array.isArray(cp?.experience) && cp.experience.length > 0) setExperiences(cp.experience);
+        if (Array.isArray(cp?.projects) && cp.projects.length > 0) setProjects(cp.projects);
+        if (Array.isArray(cp?.education) && cp.education.length > 0) setEducation(cp.education);
+      })
+      .catch(() => {
+        if (user && active) {
+          setName(user.user_metadata?.full_name || user.email?.split("@")[0] || "");
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, [user]);
 
-  // Auto save to LocalStorage
-  const saveToStorage = useCallback(() => {
-    const payload = {
-      name,
-      pronouns,
-      headline,
-      location,
-      about,
-      skills,
-      experiences,
-      projects,
-      education,
-      featuredItems,
-      profilePhoto,
-      bannerBg,
-    };
-    localStorage.setItem("learnify_linkedin_profile_v2", JSON.stringify(payload));
-  }, [name, pronouns, headline, location, about, skills, experiences, projects, education, featuredItems, profilePhoto, bannerBg]);
-
-  useEffect(() => {
-    saveToStorage();
-  }, [saveToStorage]);
+  const handleSaveToCareerProfile = async () => {
+    setSavingToDb(true);
+    try {
+      await saveCareerData({
+        data: {
+          headline,
+          location,
+          experience: experiences,
+          projects,
+          education,
+          source: "user_entered",
+        },
+      });
+      toast.success("Saved to: Career Profile & LinkedIn Drafts (Database)");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save to Career Profile");
+    } finally {
+      setSavingToDb(false);
+    }
+  };
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -604,19 +596,26 @@ function LinkedInOptimizerView() {
     const reader = new FileReader();
     reader.onload = (ev) => {
       setProfilePhoto(ev.target?.result as string);
-      toast.success("Profile photo uploaded!");
+      toast.success("Preview photo updated locally");
     };
     reader.readAsDataURL(file);
   };
 
-  const handleAutoFillAccount = () => {
-    const uName = user?.user_metadata?.full_name || "Vishwajeet Kumar";
-    setName(uName);
-    setLocation("Bengaluru, India");
-    setHeadline("Full Stack AI Engineer | React 19, Supabase & LLM Architect | Learnify AI");
-    setSkills(["React", "TypeScript", "Python", "Supabase", "Tailwind CSS", "Node.js", "Generative AI", "REST APIs"]);
-    setAbout("Full-stack engineer dedicated to building scalable web platforms and AI-driven creator tools. Experienced in React, Next.js, Supabase RLS, and LLM integrations.");
-    toast.success("Profile auto-filled from account!");
+  const handleAutoFillAccount = async () => {
+    try {
+      const res = await fetchCareerData({});
+      const p = res?.profile;
+      const cp = res?.careerProfile;
+      const dbSkills = (res?.skills || []).map((s: any) => s.skill_name);
+      setName(p?.full_name || user?.user_metadata?.full_name || "");
+      setLocation(cp?.location || p?.location || "");
+      setHeadline(cp?.headline || (cp?.target_roles?.[0] ? `${cp.target_roles[0]}` : ""));
+      setSkills(dbSkills.length > 0 ? dbSkills : Array.isArray(p?.skills) ? p.skills : []);
+      setAbout(p?.bio || cp?.career_goals || "");
+      toast.success("Loaded from: Canonical Career Profile (Database)");
+    } catch {
+      toast.error("Unable to load profile data");
+    }
   };
 
   const addSkill = () => {
@@ -815,7 +814,14 @@ function LinkedInOptimizerView() {
             onClick={handleAutoFillAccount}
             className="px-3 py-1.5 rounded-full text-xs font-bold bg-muted/60 hover:bg-muted text-foreground border border-border transition flex items-center gap-1.5 cursor-pointer"
           >
-            <UserCheck className="h-3.5 w-3.5 text-[#347A3D] dark:text-emerald-400" /> Auto-Fill Account Profile
+            <UserCheck className="h-3.5 w-3.5 text-primary" /> Sync Career Profile
+          </button>
+          <button
+            onClick={handleSaveToCareerProfile}
+            disabled={savingToDb}
+            className="px-3 py-1.5 rounded-full text-xs font-bold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 transition flex items-center gap-1.5 cursor-pointer"
+          >
+            {savingToDb ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Save Draft
           </button>
           <div className="h-4 w-[1px] bg-border mx-1 hidden sm:block" />
           {(["edit", "preview", "posts"] as const).map((s) => (
@@ -825,7 +831,7 @@ function LinkedInOptimizerView() {
               className={cn(
                 "px-4 py-1.5 rounded-full text-xs font-bold capitalize transition-all border cursor-pointer",
                 activeSection === s
-                  ? "bg-[#347A3D] text-white border-[#347A3D] shadow-sm"
+                  ? "bg-primary text-primary-foreground border-primary shadow-sm"
                   : "bg-muted/40 border-border text-muted-foreground hover:bg-muted",
               )}
             >
@@ -834,6 +840,18 @@ function LinkedInOptimizerView() {
           ))}
         </div>
       </motion.div>
+
+      {/* Honest LinkedIn OAuth Connection Banner */}
+      <div className="p-3.5 rounded-2xl border bg-muted/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="text-[10px] font-bold">
+            {linkedinStatus?.status === "connected" ? "Connected via OAuth" : "Not Connected"}
+          </Badge>
+          <span className="text-muted-foreground">
+            {linkedinStatus?.note || "Prepare and review drafts locally or save to your Career Profile. Direct publishing requires LinkedIn OAuth authorization."}
+          </span>
+        </div>
+      </div>
 
       {/* EDIT PANEL */}
       {activeSection === "edit" && (
@@ -867,8 +885,8 @@ function LinkedInOptimizerView() {
                       className="h-20 w-20 rounded-full border-4 border-card object-cover shadow-xl"
                     />
                   ) : (
-                    <div className="h-20 w-20 rounded-full border-4 border-card bg-gradient-to-br from-[#174422] to-[#347A3D] text-white flex items-center justify-center font-black text-2xl shadow-xl">
-                      {name?.charAt(0) || "?"}
+                    <div className="h-20 w-20 rounded-full border-4 border-card bg-gradient-to-br from-[#0A1128] to-[#1D4ED8] text-white flex items-center justify-center font-black text-2xl shadow-xl">
+                      {name?.charAt(0)?.toUpperCase() || "?"}
                     </div>
                   )}
                   <button
@@ -1310,14 +1328,14 @@ function LinkedInOptimizerView() {
             <button
               onClick={handleGeneratePosts}
               disabled={generating === "posts"}
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#245F30] to-[#347A3D] hover:from-[#174422] hover:to-[#245F30] text-white font-extrabold text-sm flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.98] transition shadow-lg shadow-emerald-950/20 disabled:opacity-60 cursor-pointer"
+              className="w-full py-3.5 rounded-2xl bg-primary hover:bg-primary/90 text-primary-foreground font-extrabold text-sm flex items-center justify-center gap-2 transition shadow-lg disabled:opacity-60 cursor-pointer"
             >
               {generating === "posts" ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Sparkles className="h-4 w-4" />
               )}
-              Generate 4 Viral LinkedIn Posts from My Profile
+              Generate LinkedIn Drafts (Requires Review Before Posting)
             </button>
           </div>
         </div>
@@ -1339,54 +1357,48 @@ function LinkedInOptimizerView() {
               </div>
             </div>
 
-            {/* Header info */}
-            <div className="px-6 pb-6 -mt-14">
-              <div className="flex items-end justify-between flex-wrap gap-4">
-                <div className="flex items-end gap-4">
-                  {profilePhoto ? (
-                    <img
-                      src={profilePhoto}
-                      alt={name}
-                      className="h-28 w-28 rounded-full border-4 border-card object-cover shadow-2xl"
-                    />
-                  ) : (
-                    <div className="h-28 w-28 rounded-full border-4 border-card bg-gradient-to-br from-[#174422] to-[#347A3D] text-white flex items-center justify-center font-black text-4xl shadow-2xl">
-                      {name?.charAt(0) || "?"}
-                    </div>
-                  )}
-                  <div className="pb-1">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-black text-2xl text-foreground">{name || "Your Name"}</h3>
-                      <CheckCircle2 className="h-5 w-5 text-blue-500 fill-blue-500/20" />
-                      {pronouns && (
-                        <span className="text-xs text-muted-foreground font-semibold">
-                          ({pronouns})
-                        </span>
-                      )}
-                    </div>
-                    {headline && <p className="text-sm font-semibold mt-1 max-w-xl text-foreground/90">{headline}</p>}
-                    <div className="flex items-center gap-3 mt-1.5 text-xs text-muted-foreground font-medium flex-wrap">
-                      {location && (
-                        <span className="flex items-center gap-1">
-                          <Globe className="h-3.5 w-3.5 text-muted-foreground" />
-                          {location}
-                        </span>
-                      )}
-                      <span className="text-blue-600 dark:text-blue-400 font-bold hover:underline cursor-pointer">
-                        500+ connections
-                      </span>
-                    </div>
+            {/* Header info — positioned cleanly above/below banner with z-10 so avatar & name never clip */}
+            <div className="px-6 pb-6 relative z-10">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-12 mb-3">
+                {profilePhoto ? (
+                  <img
+                    src={profilePhoto}
+                    alt={name || "Profile"}
+                    className="h-24 w-24 sm:h-28 sm:w-28 rounded-full border-4 border-card object-cover shadow-2xl bg-card"
+                  />
+                ) : (
+                  <div className="h-24 w-24 sm:h-28 sm:w-28 rounded-full border-4 border-card bg-gradient-to-br from-[#0A1128] to-[#1D4ED8] text-white flex items-center justify-center font-black text-3xl sm:text-4xl shadow-2xl">
+                    {name?.charAt(0)?.toUpperCase() || "?"}
                   </div>
-                </div>
+                )}
 
                 <div className="flex items-center gap-2 pb-1">
-                  <Badge className="bg-emerald-500 text-white font-bold text-xs px-3 py-1">
-                    Open to Work
+                  <Badge variant="outline" className="text-xs px-3 py-1 font-semibold">
+                    Draft Preview Only
                   </Badge>
-                  <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-full">
-                    More Options
-                  </Button>
                 </div>
+              </div>
+
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-black text-2xl text-foreground">{name || "Your Name"}</h3>
+                  {pronouns && (
+                    <span className="text-xs text-muted-foreground font-semibold">
+                      ({pronouns})
+                    </span>
+                  )}
+                </div>
+                {headline ? (
+                  <p className="text-sm font-semibold mt-1 max-w-2xl text-foreground/90">{headline}</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground mt-1">Add a headline in Edit Profile to preview here.</p>
+                )}
+                {location && (
+                  <div className="flex items-center gap-1.5 mt-1.5 text-xs text-muted-foreground font-medium">
+                    <Globe className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span>{location}</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1652,129 +1664,69 @@ function LinkedInOptimizerView() {
 
 function CareerAnalyticsView() {
   const { user } = useAuth();
-  const [chartType, setChartType] = useState<"salary" | "demand">("salary");
-  const [selectedRole, setSelectedRole] = useState<string>("AI/ML Eng");
-  const [locationFilter, setLocationFilter] = useState<string>("India");
+  const fetchCareerData = useServerFn(getCareerProfileData);
+  const [selectedRole, setSelectedRole] = useState<string>("Full Stack AI Engineer");
 
-  const { data: userCourseCategories } = useQuery({
-    queryKey: ["user-analytics-cats", user?.id],
+  const { data: careerSnapshot, isLoading } = useQuery({
+    queryKey: ["career-analytics-real", user?.id],
     queryFn: async () => {
-      if (!user) return [];
-      const { data } = await supabase
-        .from("enrollments")
-        .select("courses:course_id(category)")
-        .eq("user_id", user.id);
-      return [
-        ...new Set((data || []).map((r: any) => r.courses?.category).filter(Boolean)),
-      ] as string[];
+      const [profileRes, enrollmentsRes] = await Promise.all([
+        fetchCareerData({}),
+        user
+          ? supabase.from("enrollments").select("courses:course_id(title, category)").eq("user_id", user.id)
+          : Promise.resolve({ data: [] as any[] }),
+      ]);
+      return {
+        skills: (profileRes?.skills || []) as Array<{ skill_name: string; state: string; source: string }>,
+        targetRoles: (profileRes?.careerProfile?.target_roles || []) as string[],
+        courses: (enrollmentsRes.data || []).map((r: any) => r.courses).filter(Boolean),
+      };
     },
     enabled: !!user,
   });
 
-  const salaryData = [
+  const confirmedSkills = (careerSnapshot?.skills || []).map((s) => s.skill_name.toLowerCase());
+  const ROLE_CATALOG = [
     {
-      role: "AI/ML Eng",
-      entry: "8",
-      mid: "18",
-      senior: "35",
-      match: userCourseCategories?.some((c) => /ai|ml|llm|gen/i.test(c)) ? 96 : 88,
-      companies: ["Google DeepMind", "OpenAI", "Microsoft", "Zomato", "Swiggy AI"],
-      skills: ["PyTorch", "LLM APIs", "Python", "Vector DBs", "RAG Pipeline"],
-      growth: "+185%",
-      desc: "Architecting generative AI models, vector search indexing, and LLM application pipelines.",
+      role: "Full Stack AI Engineer",
+      skills: ["React", "TypeScript", "Next.js", "Python", "OpenAI", "PostgreSQL"],
+      desc: "End-to-end web architectures, API design, and LLM application integration.",
     },
     {
-      role: "Full Stack",
-      entry: "5",
-      mid: "12",
-      senior: "22",
-      match: userCourseCategories?.some((c) => /full|web|mern/i.test(c)) ? 95 : 75,
-      companies: ["Razorpay", "Flipkart", "Postman", "Atlassian", "PhonePe"],
-      skills: ["React 19", "Next.js", "TypeScript", "Node.js", "PostgreSQL"],
-      growth: "+45%",
-      desc: "Building end-to-end user interfaces, backend APIs, and real-time database applications.",
+      role: "Frontend Developer",
+      skills: ["React", "TypeScript", "Tailwind CSS", "Next.js", "Figma"],
+      desc: "Responsive, accessible user interfaces and design systems.",
     },
     {
-      role: "Backend Dev",
-      entry: "4",
-      mid: "10",
-      senior: "20",
-      match: userCourseCategories?.some((c) => /back|api|node/i.test(c)) ? 90 : 65,
-      companies: ["Uber India", "CRED", "Paytm", "Swiggy", "JPMorgan"],
-      skills: ["Go / Python", "Node.js", "Microservices", "Redis", "Kafka"],
-      growth: "+50%",
-      desc: "Designing high-throughput API gateways, database schemas, and message queues.",
+      role: "Backend Developer",
+      skills: ["Node.js", "Python", "PostgreSQL", "Redis", "Docker"],
+      desc: "High-throughput APIs, relational data modeling, caching, and containers.",
     },
     {
-      role: "Frontend Dev",
-      entry: "3.5",
-      mid: "8",
-      senior: "15",
-      match: userCourseCategories?.some((c) => /front|ui|react/i.test(c)) ? 92 : 70,
-      companies: ["Swiggy", "Unacademy", "Zepto", "Cars24", "InMobi"],
-      skills: ["React", "TypeScript", "Tailwind CSS", "Figma", "Web Performance"],
-      growth: "+35%",
-      desc: "Designing responsive, accessible, pixel-perfect user interfaces with micro-animations.",
+      role: "DevOps Engineer",
+      skills: ["Docker", "Kubernetes", "AWS", "Linux", "Terraform"],
+      desc: "Cloud infrastructure, CI/CD pipelines, and production reliability.",
     },
     {
       role: "Data Scientist",
-      entry: "6",
-      mid: "15",
-      senior: "28",
-      match: userCourseCategories?.some((c) => /data|ml|ai/i.test(c)) ? 88 : 60,
-      companies: ["Fractal Analytics", "Tiger Analytics", "Mu Sigma", "Amazon", "Walmart Labs"],
-      skills: ["Python", "SQL", "Pandas", "Scikit-Learn", "Tableau / PowerBI"],
-      growth: "+65%",
-      desc: "Extracting actionable business insights, predictive modeling, and statistical analysis.",
-    },
-    {
-      role: "DevOps Eng",
-      entry: "5.5",
-      mid: "13",
-      senior: "25",
-      match: userCourseCategories?.some((c) => /devops|cloud|aws/i.test(c)) ? 87 : 55,
-      companies: ["AWS India", "Red Hat", "NVIDIA", "Dell Technologies", "Oracle"],
-      skills: ["Docker", "Kubernetes", "AWS", "Terraform", "CI/CD Pipelines"],
-      growth: "+62%",
-      desc: "Managing cloud infrastructure, container orchestration, automated deployments, and security monitoring.",
-    },
-    {
-      role: "UI/UX Designer",
-      entry: "3.5",
-      mid: "9",
-      senior: "18",
-      match: userCourseCategories?.some((c) => /ui|ux|design|figma/i.test(c)) ? 91 : 58,
-      companies: ["Licious", "CRED", "MakeMyTrip", "OYO", "Freecharge"],
-      skills: ["Figma", "User Research", "Wireframing", "Design Systems", "Prototyping"],
-      growth: "+40%",
-      desc: "Creating high-fidelity design prototypes, user journey flows, and cohesive brand design systems.",
-    },
-    {
-      role: "Product Manager",
-      entry: "6",
-      mid: "15",
-      senior: "30",
-      match: userCourseCategories?.some((c) => /product|manage|pm/i.test(c)) ? 85 : 62,
-      companies: ["Paytm", "MakeMyTrip", "Freshworks", "Ola", "BrowserStack"],
-      skills: ["Product Roadmap", "User Stories", "A/B Testing", "Agile / Scrum", "Data Analytics"],
-      growth: "+55%",
-      desc: "Leading cross-functional engineering teams, feature prioritization, and product vision.",
+      skills: ["Python", "Machine Learning", "SQL", "Deep Learning", "Data Viz"],
+      desc: "Statistical modeling, data pipelines, and machine learning systems.",
     },
   ];
 
-  const demandData = [
-    { skill: "Generative AI", demand: 94, growth: 185 },
-    { skill: "Agentic AI & MCP", demand: 88, growth: 210 },
-    { skill: "Full Stack (React+Node)", demand: 85, growth: 45 },
-    { skill: "DevOps & Kubernetes", demand: 78, growth: 62 },
-    { skill: "Data Engineering", demand: 76, growth: 55 },
-    { skill: "Cybersecurity", demand: 72, growth: 70 },
-    { skill: "Cloud Architecture", demand: 70, growth: 48 },
-    { skill: "Mobile App Dev", demand: 65, growth: 30 },
-  ];
+  const roleComputations = ROLE_CATALOG.map((r) => {
+    if (confirmedSkills.length === 0) {
+      return { ...r, match: null as number | null, matched: [] as string[], missing: r.skills };
+    }
+    const matched = r.skills.filter((sk) => confirmedSkills.includes(sk.toLowerCase()));
+    const missing = r.skills.filter((sk) => !confirmedSkills.includes(sk.toLowerCase()));
+    const match = Math.min(100, Math.round((matched.length / r.skills.length) * 100));
+    return { ...r, match, matched, missing };
+  });
 
-  const bestFit = [...salaryData].sort((a, b) => b.match - a.match)[0];
-  const activeRoleData = salaryData.find((r) => r.role === selectedRole) || salaryData[0];
+  const scoredRoles = roleComputations.filter((r) => r.match !== null);
+  const bestFit = scoredRoles.length > 0 ? [...scoredRoles].sort((a, b) => (b.match ?? 0) - (a.match ?? 0))[0] : null;
+  const activeRoleData = roleComputations.find((r) => r.role === selectedRole) || roleComputations[0];
 
   return (
     <div className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-8">
@@ -1784,116 +1736,72 @@ function CareerAnalyticsView() {
         className="flex items-center justify-between gap-4 flex-wrap border-b pb-4"
       >
         <div className="flex items-center gap-4">
-          <div className="p-3 bg-violet-600 text-white rounded-2xl shadow-md">
+          <div className="p-3 bg-primary text-primary-foreground rounded-2xl shadow-md">
             <TrendingUp className="h-6 w-6" />
           </div>
           <div>
-            <h2 className="text-2xl font-bold tracking-tight">Career & Salary Analytics</h2>
+            <h2 className="text-2xl font-bold tracking-tight">Career Analytics</h2>
             <p className="text-sm text-muted-foreground">
-              Personalized market benchmarks & hiring demands based on your courses & interests.
+              Role alignment computed strictly from your confirmed Career Profile skills and enrollments.
             </p>
           </div>
         </div>
-
-        {/* Location Filter Controls */}
-        <div className="flex items-center gap-2">
-          <select
-            value={locationFilter}
-            onChange={(e) => setLocationFilter(e.target.value)}
-            className="text-xs font-bold h-9 px-3 rounded-xl border border-input bg-card shadow-sm cursor-pointer"
-          >
-            <option value="India">📍 India (Pan India)</option>
-            <option value="Bengaluru">📍 Bengaluru / NCR</option>
-            <option value="Hyderabad">📍 Hyderabad / Pune</option>
-            <option value="Remote">🌐 Remote / Global</option>
-          </select>
-        </div>
       </motion.div>
 
-      {/* Personalized Best-Fit Role Banner */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="p-5 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-cyan-500/15 border border-emerald-500/30 flex items-center justify-between gap-4 flex-wrap shadow-sm"
-      >
+      {/* Personalized Role Match Banner (Honest) */}
+      <div className="p-5 rounded-2xl bg-primary/5 border border-primary/20 flex items-center justify-between gap-4 flex-wrap shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-emerald-500 text-white rounded-xl shadow-md">
-            <Trophy className="h-5.5 w-5.5" />
+          <div className="p-2.5 bg-primary text-primary-foreground rounded-xl shadow-md">
+            <Trophy className="h-5 w-5" />
           </div>
           <div>
-            <div className="text-xs font-extrabold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
-              Personalized Career Recommendation
+            <div className="text-xs font-extrabold uppercase tracking-widest text-primary">
+              Computed Role Alignment
             </div>
             <div className="text-base sm:text-lg font-extrabold text-foreground mt-0.5">
-              Your Top Match:{" "}
-              <span className="text-emerald-600 dark:text-emerald-400">
-                {bestFit?.role}
-              </span>{" "}
-              — {bestFit?.match}% match based on your learning trajectory
+              {isLoading
+                ? "Calculating from your profile..."
+                : bestFit
+                  ? `Closest Match: ${bestFit.role} — ${bestFit.match}% skill overlap (${bestFit.matched.length}/${bestFit.skills.length} skills)`
+                  : "Not enough data yet — confirm skills in Skill Gap Analysis to compute role fit."}
             </div>
           </div>
         </div>
-        <button
-          onClick={() => setSelectedRole(bestFit.role)}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2 rounded-xl shadow-md cursor-pointer transition"
-        >
-          View Role Insights
-        </button>
-      </motion.div>
-
-      {/* 3 Metric Cards */}
-      <div className="grid sm:grid-cols-3 gap-4">
-        {[
-          {
-            label: "Avg Entry Salary",
-            value: `₹${activeRoleData.entry}L - ₹${activeRoleData.senior}L LPA`,
-            sub: `${activeRoleData.growth} demand growth YoY`,
-            color: "text-emerald-600 dark:text-emerald-400",
-            icon: DollarSign,
-          },
-          {
-            label: "Top Hiring Hubs",
-            value: "Bengaluru, NCR, Pune, Hyderabad",
-            sub: "68% of active job openings",
-            color: "text-blue-600 dark:text-blue-400",
-            icon: Map,
-          },
-          {
-            label: "Most Demanded Skill",
-            value: activeRoleData.skills[0] || "Generative AI",
-            sub: "210% YoY skill surge",
-            color: "text-violet-600 dark:text-violet-400",
-            icon: Zap,
-          },
-        ].map((item, i) => (
-          <motion.div
-            key={i}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.1 }}
-          >
-            <Card className="p-5 rounded-xl border shadow-sm hover:shadow-md transition-all">
-              <div className="flex items-center gap-2 mb-2">
-                <item.icon className={`h-4 w-4 ${item.color}`} />
-                <p className="text-[10px] font-extrabold text-muted-foreground uppercase tracking-widest">
-                  {item.label}
-                </p>
-              </div>
-              <p className={`text-lg sm:text-xl font-extrabold ${item.color}`}>{item.value}</p>
-              <p className="text-xs text-muted-foreground font-semibold mt-1">{item.sub}</p>
-            </Card>
-          </motion.div>
-        ))}
       </div>
 
-      {/* Interactive Selected Role Detail Card */}
+      {/* 3 Honest Provenance Cards */}
+      <div className="grid sm:grid-cols-3 gap-4">
+        <Card className="p-5 rounded-xl border shadow-sm">
+          <p className="text-[10px] font-extrabold text-muted-foreground uppercase tracking-widest mb-1">
+            Confirmed Skills
+          </p>
+          <p className="text-2xl font-extrabold text-primary">{confirmedSkills.length}</p>
+          <p className="text-xs text-muted-foreground mt-1">Source: user_skill_evidence</p>
+        </Card>
+        <Card className="p-5 rounded-xl border shadow-sm">
+          <p className="text-[10px] font-extrabold text-muted-foreground uppercase tracking-widest mb-1">
+            Enrolled Courses
+          </p>
+          <p className="text-2xl font-extrabold text-foreground">{careerSnapshot?.courses?.length || 0}</p>
+          <p className="text-xs text-muted-foreground mt-1">Source: enrollments</p>
+        </Card>
+        <Card className="p-5 rounded-xl border shadow-sm">
+          <p className="text-[10px] font-extrabold text-muted-foreground uppercase tracking-widest mb-1">
+            Live Market Salary Telemetry
+          </p>
+          <p className="text-sm font-bold text-amber-600 dark:text-amber-400 mt-1">Not Connected</p>
+          <p className="text-xs text-muted-foreground mt-1">Live salary dataset feed is not connected; estimates disabled to avoid fabricated figures.</p>
+        </Card>
+      </div>
+
+      {/* Selected Role Breakdown */}
       <Card className="p-6 rounded-2xl border bg-card shadow-sm space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3 border-b pb-4">
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-xl font-black text-foreground">{activeRoleData.role} Breakdown</h3>
-              <Badge className="bg-blue-600 text-white font-bold text-xs">
-                {activeRoleData.match}% Match
+              <Badge className="bg-primary text-primary-foreground font-bold text-xs">
+                {activeRoleData.match !== null ? `${activeRoleData.match}% Skill Overlap` : "Needs Skills"}
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground mt-1">{activeRoleData.desc}</p>
@@ -1905,9 +1813,9 @@ function CareerAnalyticsView() {
               onChange={(e) => setSelectedRole(e.target.value)}
               className="text-xs font-bold h-9 px-3 rounded-xl border border-input bg-background shadow-sm cursor-pointer"
             >
-              {salaryData.map((r) => (
+              {roleComputations.map((r) => (
                 <option key={r.role} value={r.role}>
-                  {r.role} ({r.match}%)
+                  {r.role} {r.match !== null ? `(${r.match}%)` : ""}
                 </option>
               ))}
             </select>
@@ -1917,24 +1825,28 @@ function CareerAnalyticsView() {
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="space-y-2 bg-muted/20 p-4 rounded-xl border">
             <span className="text-[10px] font-extrabold uppercase tracking-widest text-muted-foreground">
-              Core Required Skills
+              Matched Required Skills ({activeRoleData.matched.length})
             </span>
             <div className="flex flex-wrap gap-2 pt-1">
-              {activeRoleData.skills.map((s, i) => (
-                <Badge key={i} variant="secondary" className="text-xs font-bold gap-1">
-                  <Check className="h-3 w-3 text-emerald-500" /> {s}
-                </Badge>
-              ))}
+              {activeRoleData.matched.length === 0 ? (
+                <span className="text-xs text-muted-foreground">None confirmed yet.</span>
+              ) : (
+                activeRoleData.matched.map((s, i) => (
+                  <Badge key={i} variant="secondary" className="text-xs font-bold gap-1">
+                    <Check className="h-3 w-3 text-emerald-500" /> {s}
+                  </Badge>
+                ))
+              )}
             </div>
           </div>
           <div className="space-y-2 bg-muted/20 p-4 rounded-xl border">
             <span className="text-[10px] font-extrabold uppercase tracking-widest text-muted-foreground">
-              Top Hiring Companies in India
+              Remaining Skill Gaps ({activeRoleData.missing.length})
             </span>
             <div className="flex flex-wrap gap-2 pt-1">
-              {activeRoleData.companies.map((c, i) => (
+              {activeRoleData.missing.map((s, i) => (
                 <Badge key={i} variant="outline" className="text-xs font-semibold">
-                  <Building className="h-3 w-3 mr-1 text-blue-500" /> {c}
+                  {s}
                 </Badge>
               ))}
             </div>
@@ -1942,109 +1854,38 @@ function CareerAnalyticsView() {
         </div>
       </Card>
 
-      {/* Salary & Demand Benchmarks Bar Chart */}
+      {/* Transparent Role Comparison */}
       <Card className="rounded-2xl border shadow-sm overflow-hidden">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 border-b bg-muted/20 gap-3">
-          <div className="flex items-center gap-2">
-            <BarChart3 className="h-4 w-4 text-blue-600" />
-            <h3 className="text-sm font-bold">Salary Benchmarks (₹ LPA) & Market Demand</h3>
-          </div>
-          <div className="flex gap-1 bg-muted rounded-lg p-0.5">
-            <button
-              onClick={() => setChartType("salary")}
-              className={`px-3.5 py-1 text-[11px] rounded-md font-bold transition cursor-pointer ${chartType === "salary" ? "bg-primary text-primary-foreground shadow-sm" : "hover:bg-background text-muted-foreground"}`}
-            >
-              Salary Ranges
-            </button>
-            <button
-              onClick={() => setChartType("demand")}
-              className={`px-3.5 py-1 text-[11px] rounded-md font-bold transition cursor-pointer ${chartType === "demand" ? "bg-primary text-primary-foreground shadow-sm" : "hover:bg-background text-muted-foreground"}`}
-            >
-              Skill Growth (%)
-            </button>
-          </div>
+        <div className="p-4 border-b bg-muted/20 flex items-center gap-2">
+          <BarChart3 className="h-4 w-4 text-primary" />
+          <h3 className="text-sm font-bold">Role Skill Coverage Breakdown</h3>
         </div>
         <div className="p-5 space-y-3">
-          {(chartType === "salary" ? salaryData : demandData).map((item: any, i: number) => {
-            const isSelected = item.role === selectedRole;
-            return (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.03 }}
-                onClick={() => item.role && setSelectedRole(item.role)}
-                className={cn(
-                  "p-3 rounded-xl border transition-all cursor-pointer space-y-1.5",
-                  isSelected
-                    ? "bg-primary/10 border-primary shadow-xs ring-1 ring-primary/20"
-                    : "hover:bg-muted/30 border-border/70 bg-card",
-                )}
-              >
-                <div className="flex justify-between text-xs items-center">
-                  <span className="font-bold text-foreground flex items-center gap-2">
-                    {item.skill || item.role}
-                    {item.match && item.match >= 90 && (
-                      <Badge className="text-[9px] px-1.5 py-0 bg-emerald-500/10 text-emerald-600 border-emerald-200 font-extrabold">
-                        Top Fit
-                      </Badge>
-                    )}
-                  </span>
-                  <span className="font-extrabold text-blue-600 dark:text-blue-400">
-                    {chartType === "salary"
-                      ? `₹${item.entry}L - ₹${item.senior}L LPA`
-                      : `${item.demand}% Demand`}
-                  </span>
-                </div>
-                <div className="w-full h-3 bg-muted rounded-full overflow-hidden flex gap-0.5">
-                  {chartType === "salary" ? (
-                    <>
-                      <div
-                        className="h-full bg-blue-400 rounded-l-full transition-all"
-                        style={{ width: `${(Number(item.entry) / 35) * 100}%` }}
-                        title={`Entry: ₹${item.entry}L`}
-                      />
-                      <div
-                        className="h-full bg-blue-500 transition-all"
-                        style={{ width: `${((Number(item.mid) - Number(item.entry)) / 35) * 100}%` }}
-                        title={`Mid: ₹${item.mid}L`}
-                      />
-                      <div
-                        className="h-full bg-blue-600 rounded-r-full transition-all"
-                        style={{ width: `${((Number(item.senior) - Number(item.mid)) / 35) * 100}%` }}
-                        title={`Senior: ₹${item.senior}L`}
-                      />
-                    </>
-                  ) : (
-                    <div
-                      className="h-full bg-gradient-to-r from-violet-500 to-indigo-600 rounded-full transition-all"
-                      style={{ width: `${item.demand}%` }}
-                    />
-                  )}
-                </div>
-                <div className="flex justify-between text-[10px] text-muted-foreground">
-                  {chartType === "salary" ? (
-                    <div className="flex gap-4">
-                      <span className="flex items-center gap-1 font-semibold">
-                        <span className="w-2 h-2 rounded-sm bg-blue-400" /> Entry (₹{item.entry}L)
-                      </span>
-                      <span className="flex items-center gap-1 font-semibold">
-                        <span className="w-2 h-2 rounded-sm bg-blue-500" /> Mid (₹{item.mid}L)
-                      </span>
-                      <span className="flex items-center gap-1 font-semibold">
-                        <span className="w-2 h-2 rounded-sm bg-blue-600" /> Senior (₹{item.senior}L)
-                      </span>
-                    </div>
-                  ) : (
-                    <span>
-                      YoY Growth Surge: <span className="text-emerald-600 font-extrabold">+{item.growth}%</span>
-                    </span>
-                  )}
-                  {item.match && <span className="font-bold text-primary">{item.match}% Skill Match</span>}
-                </div>
-              </motion.div>
-            );
-          })}
+          {roleComputations.map((item, i) => (
+            <div
+              key={i}
+              onClick={() => setSelectedRole(item.role)}
+              className={cn(
+                "p-3 rounded-xl border transition-all cursor-pointer space-y-1.5",
+                item.role === selectedRole
+                  ? "bg-primary/10 border-primary shadow-xs"
+                  : "hover:bg-muted/30 border-border/70 bg-card",
+              )}
+            >
+              <div className="flex justify-between text-xs items-center">
+                <span className="font-bold text-foreground">{item.role}</span>
+                <span className="font-bold text-primary">
+                  {item.match !== null ? `${item.match}% (${item.matched.length}/${item.skills.length})` : "Confirm skills to compute"}
+                </span>
+              </div>
+              <div className="w-full h-2.5 bg-muted rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-primary rounded-full transition-all"
+                  style={{ width: `${item.match ?? 0}%` }}
+                />
+              </div>
+            </div>
+          ))}
         </div>
       </Card>
     </div>
@@ -2789,6 +2630,11 @@ function InternshipTrackerView() {
 
 function SkillGapView() {
   const navigate = useNavigate();
+  const fetchCareerData = useServerFn(getCareerProfileData);
+  const upsertSkillFn = useServerFn(upsertUserSkillEvidence);
+  const removeSkillFn = useServerFn(removeUserSkillEvidence);
+  const saveCareerData = useServerFn(saveCareerProfileSection);
+
   const [selectedRole, setSelectedRole] = useState("Full Stack AI Engineer");
   const [compareRoles, setCompareRoles] = useState<string[]>(["Full Stack AI Engineer", "Frontend Developer", "Backend Developer"]);
   const [viewMode, setViewMode] = useState<"single" | "compare">("single");
@@ -2799,17 +2645,26 @@ function SkillGapView() {
   const [customSkillName, setCustomSkillName] = useState("");
   const [customSkillWeight, setCustomSkillWeight] = useState("15");
 
-  // Mastered skills state (persisted)
-  const [masteredSkills, setMasteredSkills] = useState<string[]>(() => {
-    const saved = localStorage.getItem("learnify_skill_gap_mastered_v2");
-    return saved ? JSON.parse(saved) : ["React", "TypeScript", "Tailwind CSS", "Python"];
-  });
+  // Mastered/Confirmed skills loaded strictly from canonical DB (never pre-selected defaults)
+  const [masteredSkills, setMasteredSkills] = useState<string[]>([]);
+  const [customRoleDict, setCustomRoleDict] = useState<Record<string, Array<{ skill: string; weight: number; desc: string }>>>({});
 
-  // Custom roles dictionary (persisted)
-  const [customRoleDict, setCustomRoleDict] = useState<Record<string, Array<{ skill: string; weight: number; desc: string }>>>(() => {
-    const saved = localStorage.getItem("learnify_skill_gap_custom_roles_v2");
-    return saved ? JSON.parse(saved) : {};
-  });
+  useEffect(() => {
+    let active = true;
+    fetchCareerData({})
+      .then((res) => {
+        if (!active) return;
+        const confirmed = (res?.skills || []).map((s: any) => s.skill_name);
+        setMasteredSkills(confirmed);
+        if (res?.careerProfile?.target_roles?.[0]) {
+          setSelectedRole(res.careerProfile.target_roles[0]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const BASE_ROLE_REQUIREMENTS: Record<
     string,
@@ -2854,36 +2709,51 @@ function SkillGapView() {
     ...customRoleDict,
   };
 
-  useEffect(() => {
-    localStorage.setItem("learnify_skill_gap_mastered_v2", JSON.stringify(masteredSkills));
-  }, [masteredSkills]);
-
-  useEffect(() => {
-    localStorage.setItem("learnify_skill_gap_custom_roles_v2", JSON.stringify(customRoleDict));
-  }, [customRoleDict]);
-
-  const toggleSkill = (skill: string) => {
-    setMasteredSkills((prev) => {
-      const isMastered = prev.includes(skill);
-      const next = isMastered ? prev.filter((s) => s !== skill) : [...prev, skill];
-      toast.success(isMastered ? `Unmarked ${skill}` : `Marked ${skill} as Mastered! 🎉`);
-      return next;
-    });
+  const toggleSkill = async (skill: string) => {
+    const isMastered = masteredSkills.includes(skill);
+    if (isMastered) {
+      setMasteredSkills((prev) => prev.filter((s) => s !== skill));
+      try {
+        await removeSkillFn({ data: { skillName: skill } });
+        toast.success(`Removed ${skill} · Saved to: Career Profile → Skill Evidence`);
+      } catch {}
+    } else {
+      setMasteredSkills((prev) => [...prev, skill]);
+      try {
+        await upsertSkillFn({ data: { skillName: skill, state: "self_reported", source: "user_entered", confirmed: true } });
+        toast.success(`Confirmed ${skill} · Saved to: Career Profile → Skill Evidence (Database)`);
+      } catch {}
+    }
   };
 
   const calculateRoleScore = (roleName: string) => {
     const reqs = BASE_ROLE_REQUIREMENTS[roleName] || [];
-    if (!reqs.length) return 0;
+    if (!reqs.length || masteredSkills.length === 0) return 0;
+    const totalWeight = reqs.reduce((acc, r) => acc + r.weight, 0) || 100;
     const matched = reqs
-      .filter((r) => masteredSkills.includes(r.skill))
+      .filter((r) => masteredSkills.some((ms) => ms.toLowerCase() === r.skill.toLowerCase()))
       .reduce((acc, r) => acc + r.weight, 0);
-    return Math.min(Math.round(matched), 100);
+    return Math.min(100, Math.round((matched / totalWeight) * 100));
   };
 
   const currentReqs = BASE_ROLE_REQUIREMENTS[selectedRole] || BASE_ROLE_REQUIREMENTS["Full Stack AI Engineer"];
 
-  const selectAll = () => setMasteredSkills(Array.from(new Set([...masteredSkills, ...currentReqs.map((r) => r.skill)])));
-  const clearAllForRole = () => setMasteredSkills(masteredSkills.filter((s) => !currentReqs.some((r) => r.skill === s)));
+  const selectAll = async () => {
+    const toAdd = currentReqs.map((r) => r.skill).filter((s) => !masteredSkills.includes(s));
+    setMasteredSkills(Array.from(new Set([...masteredSkills, ...toAdd])));
+    for (const sk of toAdd) {
+      await upsertSkillFn({ data: { skillName: sk, state: "self_reported", source: "user_entered", confirmed: true } }).catch(() => {});
+    }
+    toast.success("All role skills confirmed · Saved to Career Profile (Database)");
+  };
+  const clearAllForRole = async () => {
+    const toRemove = currentReqs.map((r) => r.skill).filter((s) => masteredSkills.includes(s));
+    setMasteredSkills(masteredSkills.filter((s) => !currentReqs.some((r) => r.skill === s)));
+    for (const sk of toRemove) {
+      await removeSkillFn({ data: { skillName: sk } }).catch(() => {});
+    }
+    toast.info("Cleared role skills · Saved to Career Profile (Database)");
+  };
 
   const overallScore = calculateRoleScore(selectedRole);
 

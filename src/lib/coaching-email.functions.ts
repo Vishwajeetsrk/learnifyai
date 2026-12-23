@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { format } from "date-fns";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function sendEmail(data: {
   to: string;
@@ -68,10 +69,10 @@ function coachingEmailWrapper(content: string, previewText: string): string {
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 620px; margin: 0 auto; padding: 24px 12px; background-color: #F8FAF9; color: #1E293B;">
   <div style="background-color: #FFFFFF; border-radius: 16px; border: 1px solid #E2E8F0; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
     
-    <!-- Header with Learnify AI Brand Green -->
-    <div style="background: linear-gradient(135deg, #174422 0%, #245F30 50%, #347A3D 100%); padding: 28px 24px; text-align: center; color: white;">
+    <!-- Header with Learnify AI Brand Navy & Electric Blue -->
+    <div style="background: linear-gradient(135deg, #0A1128 0%, #1D4ED8 60%, #00A6FB 100%); padding: 28px 24px; text-align: center; color: white;">
       <h1 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em;">Learnify AI</h1>
-      <p style="margin: 6px 0 0; font-size: 13px; color: #E8F5E9; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 600;">
+      <p style="margin: 6px 0 0; font-size: 13px; color: #dbeafe; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 600;">
         Coaching &amp; Mentorship Studio
       </p>
     </div>
@@ -85,7 +86,7 @@ function coachingEmailWrapper(content: string, previewText: string): string {
     <div style="background-color: #F8FAF9; border-top: 1px solid #E2E8F0; padding: 20px 24px; text-align: center; font-size: 12px; color: #64748B;">
       <p style="margin: 0 0 8px;">
         Need to reschedule or have questions? Contact us at
-        <a href="mailto:support.learnifyai@gmail.com" style="color: #347A3D; font-weight: 600; text-decoration: none;">support.learnifyai@gmail.com</a>
+        <a href="mailto:support.learnifyai@gmail.com" style="color: #1D4ED8; font-weight: 600; text-decoration: none;">support.learnifyai@gmail.com</a>
       </p>
       <p style="margin: 0; color: #94A3B8;">
         &copy; ${new Date().getFullYear()} Learnify AI. All rights reserved. &bull; 
@@ -115,6 +116,7 @@ function buildGcalUrl(opts: {
 }
 
 export const dispatchCoachingBookingNotices = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
     z
       .object({
@@ -198,7 +200,7 @@ export const dispatchCoachingBookingNotices = createServerFn({ method: "POST" })
 
       <!-- Action Buttons -->
       <div style="text-align: center; margin: 28px 0 24px;">
-        <a href="${data.meetingLink}" target="_blank" style="display: inline-block; background-color: #347A3D; color: #FFFFFF; font-weight: 600; font-size: 15px; padding: 14px 28px; border-radius: 8px; text-decoration: none; box-shadow: 0 2px 6px rgba(52,122,61,0.3);">
+        <a href="${data.meetingLink}" target="_blank" style="display: inline-block; background-color: #1D4ED8; color: #FFFFFF; font-weight: 600; font-size: 15px; padding: 14px 28px; border-radius: 8px; text-decoration: none; box-shadow: 0 2px 6px rgba(29,78,216,0.3);">
           Join ${data.platform} Meeting Call &rarr;
         </a>
         <div style="margin-top: 14px;">
@@ -247,7 +249,7 @@ export const dispatchCoachingBookingNotices = createServerFn({ method: "POST" })
         <p style="margin: 0 0 6px;"><strong>Date &amp; Time:</strong> ${dateFormatted} at ${timeFormatted}</p>
         <p style="margin: 0 0 6px;"><strong>Duration:</strong> ${data.duration} mins</p>
         <p style="margin: 0 0 6px;"><strong>Platform:</strong> ${data.platform}</p>
-        <p style="margin: 0 0 6px;"><strong>Meeting Link:</strong> <a href="${data.meetingLink}" style="color: #347A3D; font-weight: 600;">${data.meetingLink}</a></p>
+        <p style="margin: 0 0 6px;"><strong>Meeting Link:</strong> <a href="${data.meetingLink}" style="color: #1D4ED8; font-weight: 600;">${data.meetingLink}</a></p>
         <p style="margin: 0 0 6px;"><strong>Notes/Agenda:</strong> ${data.agenda}</p>
         <p style="margin: 0;"><strong>Amount Paid:</strong> ₹${data.price.toLocaleString("en-IN")} (Ref: ${data.orderId})</p>
       </div>
@@ -286,6 +288,7 @@ export const dispatchCoachingBookingNotices = createServerFn({ method: "POST" })
   });
 
 const CoachingOrderSchema = z.object({
+  coachId: z.string().optional(),
   amountInr: z.number().min(1),
   sessionTitle: z.string(),
   coachName: z.string(),
@@ -293,114 +296,205 @@ const CoachingOrderSchema = z.object({
   learnerEmail: z.string().email(),
   learnerName: z.string(),
   startTime: z.string(),
-  duration: z.number(),
+  duration: z.number().int().min(15).max(180),
   platform: z.string(),
 });
 
 export const createCoachingRazorpayOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d: unknown) => CoachingOrderSchema.parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const keyId = process.env.RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID || "";
     const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
-
-    const amountInPaise = Math.round(data.amountInr * 100);
-    const receipt = `coach_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-
-    if (keyId && keySecret) {
-      try {
-        const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-        const res = await fetch("https://api.razorpay.com/v1/orders", {
-          method: "POST",
-          headers: {
-            Authorization: `Basic ${basicAuth}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            amount: amountInPaise,
-            currency: "INR",
-            receipt,
-            notes: {
-              sessionTitle: data.sessionTitle,
-              coachName: data.coachName,
-              coachRole: data.coachRole,
-              learnerEmail: data.learnerEmail,
-              learnerName: data.learnerName,
-              duration: `${data.duration} mins`,
-              platform: data.platform,
-              sac: "998431",
-              gst: "18%",
-            },
-          }),
-        });
-
-        if (res.ok) {
-          const order = await res.json();
-          return {
-            orderId: order.id,
-            amount: data.amountInr,
-            currency: "INR",
-            keyId,
-            receipt,
-          };
-        } else {
-          const errText = await res.text();
-          console.warn("Razorpay API order error, using resilient fallback:", errText);
-        }
-      } catch (err: any) {
-        console.warn("Razorpay order exception, using resilient fallback:", err?.message);
-      }
+    if (!keyId || !keySecret) {
+      throw new Error("Razorpay is not configured on the server. Unable to initiate checkout.");
     }
 
-    // Resilient fallback order ID
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // 1. Server-side double-booking conflict check for the requested time slot
+    const requestedStart = new Date(data.startTime);
+    if (Number.isNaN(requestedStart.getTime())) {
+      throw new Error("Invalid session start time.");
+    }
+    const requestedEnd = new Date(requestedStart.getTime() + data.duration * 60_000);
+    const { data: conflicting } = await (supabaseAdmin as any)
+      .from("coach_bookings")
+      .select("id, scheduled_at, duration_mins")
+      .eq("coach_id", data.coachId || "primary-coach")
+      .neq("status", "cancelled")
+      .gte("scheduled_at", new Date(requestedStart.getTime() - 180 * 60_000).toISOString())
+      .lte("scheduled_at", requestedEnd.toISOString());
+
+    const hasConflict = (conflicting || []).some((bk: any) => {
+      const bStart = new Date(bk.scheduled_at).getTime();
+      const bEnd = bStart + Number(bk.duration_mins || 45) * 60_000;
+      return requestedStart.getTime() < bEnd && requestedEnd.getTime() > bStart;
+    });
+
+    if (hasConflict) {
+      throw new Error("This time slot is already booked. Please select another available time.");
+    }
+
+    // 2. Server-side rate lookup: never blindly trust client-supplied price when coach pricing exists
+    let authoritativeAmountInr = data.amountInr;
+    try {
+      const { data: setting } = await supabaseAdmin
+        .from("site_settings")
+        .select("value")
+        .eq("key", "primary_coach_profile")
+        .maybeSingle();
+      if (setting?.value) {
+        const parsed = JSON.parse(setting.value);
+        const serverDurPrice = Number(parsed?.durationPrices?.[String(data.duration)] ?? parsed?.durationPrices?.[data.duration]);
+        if (serverDurPrice > 0) {
+          authoritativeAmountInr = serverDurPrice;
+        }
+      }
+    } catch {}
+
+    const amountInPaise = Math.round(authoritativeAmountInr * 100);
+    const receipt = `coach_${context.userId.slice(0, 6)}_${Date.now().toString(36)}`;
+
+    const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+    const res = await fetch("https://api.razorpay.com/v1/orders", {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${basicAuth}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        amount: amountInPaise,
+        currency: "INR",
+        receipt,
+        notes: {
+          userId: context.userId,
+          coachId: data.coachId || "primary-coach",
+          sessionTitle: data.sessionTitle,
+          coachName: data.coachName,
+          coachRole: data.coachRole,
+          learnerEmail: data.learnerEmail,
+          learnerName: data.learnerName,
+          startTime: data.startTime,
+          duration: `${data.duration} mins`,
+          platform: data.platform,
+          sac: "998431",
+        },
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Razorpay order creation failed: ${errText.slice(0, 200)}`);
+    }
+
+    const order = await res.json();
     return {
-      orderId: `order_sim_${Date.now()}_${receipt}`,
-      amount: data.amountInr,
+      orderId: order.id,
+      amount: authoritativeAmountInr,
       currency: "INR",
-      keyId: keyId || "rzp_test_fallback",
+      keyId,
       receipt,
     };
   });
 
 const VerifyCoachingPaymentSchema = z.object({
-  orderId: z.string(),
-  paymentId: z.string(),
-  signature: z.string().optional(),
+  orderId: z.string().min(5),
+  paymentId: z.string().min(5),
+  signature: z.string().min(10),
+  coachId: z.string().optional().default("primary-coach"),
   booking: z.object({
-    learnerName: z.string(),
-    learnerEmail: z.string(),
-    coachName: z.string(),
-    coachRole: z.string(),
-    title: z.string(),
+    learnerName: z.string().min(1),
+    learnerEmail: z.string().email(),
+    coachName: z.string().min(1),
+    coachRole: z.string().min(1),
+    title: z.string().min(1),
     agenda: z.string().optional(),
     startTime: z.string(),
     endTime: z.string(),
-    duration: z.number(),
-    price: z.number(),
+    duration: z.number().int().min(15).max(180),
+    price: z.number().min(1),
     platform: z.string(),
     meetingLink: z.string(),
   }),
 });
 
 export const verifyCoachingRazorpayPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator((d: unknown) => VerifyCoachingPaymentSchema.parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    if (!keySecret) {
+      throw new Error("Razorpay Key Secret is not configured on the server. Cannot verify payment.");
+    }
 
-    // Strict signature verification when real secret is present
-    if (keySecret && data.signature && !data.orderId.startsWith("order_sim_")) {
-      const crypto = await import("node:crypto");
-      const expectedSignature = crypto
-        .createHmac("sha256", keySecret)
-        .update(`${data.orderId}|${data.paymentId}`)
-        .digest("hex");
+    const crypto = await import("node:crypto");
+    const expectedSignature = crypto
+      .createHmac("sha256", keySecret)
+      .update(`${data.orderId}|${data.paymentId}`)
+      .digest("hex");
 
-      if (expectedSignature !== data.signature) {
-        console.warn("[Coaching Verification] Invalid Razorpay signature", {
-          orderId: data.orderId,
-          paymentId: data.paymentId,
-        });
-        throw new Error("Razorpay payment signature verification failed.");
-      }
+    const sigBuf = Buffer.from(data.signature, "hex");
+    const expBuf = Buffer.from(expectedSignature, "hex");
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      console.warn("[Coaching Verification] Invalid Razorpay signature", {
+        userId: context.userId,
+        orderId: data.orderId,
+        paymentId: data.paymentId,
+      });
+      throw new Error("Razorpay payment signature verification failed.");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Re-check double booking right before finalizing confirmed booking
+    const requestedStart = new Date(data.booking.startTime);
+    const requestedEnd = new Date(requestedStart.getTime() + data.booking.duration * 60_000);
+    const { data: conflicting } = await (supabaseAdmin as any)
+      .from("coach_bookings")
+      .select("id, scheduled_at, duration_mins")
+      .eq("coach_id", data.coachId)
+      .neq("status", "cancelled")
+      .gte("scheduled_at", new Date(requestedStart.getTime() - 180 * 60_000).toISOString())
+      .lte("scheduled_at", requestedEnd.toISOString());
+
+    const hasConflict = (conflicting || []).some((bk: any) => {
+      const bStart = new Date(bk.scheduled_at).getTime();
+      const bEnd = bStart + Number(bk.duration_mins || 45) * 60_000;
+      return requestedStart.getTime() < bEnd && requestedEnd.getTime() > bStart;
+    });
+
+    if (hasConflict) {
+      throw new Error("Slot was booked concurrently. Please contact support for immediate refund or reschedule.");
+    }
+
+    // Persist verified booking server-side scoped to context.userId
+    const { data: savedBooking, error: saveErr } = await (supabaseAdmin as any)
+      .from("coach_bookings")
+      .insert({
+        coach_id: data.coachId,
+        user_id: context.userId,
+        student_name: data.booking.learnerName,
+        student_email: data.booking.learnerEmail,
+        student_notes: data.booking.agenda || "",
+        tier_id: `dur_${data.booking.duration}`,
+        tier_name: data.booking.title,
+        duration_mins: data.booking.duration,
+        price_inr: data.booking.price,
+        meeting_provider: data.booking.platform.toLowerCase().includes("zoom")
+          ? "zoom"
+          : data.booking.platform.toLowerCase().includes("teams")
+            ? "microsoft"
+            : "google_meet",
+        meeting_url: data.booking.meetingLink,
+        scheduled_at: data.booking.startTime,
+        status: "confirmed",
+      })
+      .select("id")
+      .single();
+
+    if (saveErr) {
+      console.error("[Coaching Verification] Failed to persist verified booking:", saveErr.message);
     }
 
     // Dispatch real email notice automatically
@@ -425,6 +519,7 @@ export const verifyCoachingRazorpayPayment = createServerFn({ method: "POST" })
 
     return {
       success: true,
+      bookingId: savedBooking?.id || data.orderId,
       orderId: data.orderId,
       paymentId: data.paymentId,
     };

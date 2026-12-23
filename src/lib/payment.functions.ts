@@ -25,71 +25,19 @@ async function checkWalletTopupPermission(userId: string) {
   }
 }
 
+  // Enforced: Razorpay exclusive gateway — Cashfree is permanently disabled in production
+  const throwDisabled = () => {
+    throw new Error("Cashfree gateway is disabled. Learnify AI processes all payments exclusively via Razorpay.");
+  };
+
 export const createCashfreeOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: { amountInr: number; email?: string }) =>
     z.object({ amountInr: z.number(), email: z.string().optional() }).parse(d),
   )
-  .handler(async ({ data: { amountInr, email }, context }) => {
-    if (!context.userId) throw new Error("Unauthorized");
-    await checkWalletTopupPermission(context.userId);
-
-    const appId = process.env.CASHFREE_APP_ID;
-    const secretKey = process.env.CASHFREE_SECRET_KEY;
-
-    if (!appId || !secretKey) {
-      throw new Error("Cashfree credentials not configured on the server.");
-    }
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: profile } = await (supabaseAdmin as any)
-      .from("profiles")
-      .select("*")
-      .eq("id", context.userId)
-      .maybeSingle();
-    const customerPhone = (profile as any)?.phone || (profile as any)?.phone_number || "9918231234";
-    const customerName = (profile as any)?.full_name || "Valued Learner";
-    const customerEmail = email || (profile as any)?.email || "support.learnifyai@gmail.com";
-
-    const orderId = `ord_${context.userId}_${Date.now()}`;
-
-    const res = await fetch(`${getCashfreeApi()}/orders`, {
-      method: "POST",
-      headers: {
-        "x-api-version": CASHFREE_API_VERSION,
-        "x-client-id": appId,
-        "x-client-secret": secretKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        order_id: orderId,
-        order_amount: amountInr,
-        order_currency: "INR",
-        customer_details: {
-          customer_id: context.userId,
-          customer_name: customerName,
-          customer_email: customerEmail,
-          customer_phone: customerPhone,
-        },
-      }),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text();
-      if (errText.includes("not enabled or approved") || errText.includes("whitelist")) {
-        throw new Error(
-          "Cashfree Domain Whitelisting Required: Domain 'https://www.learnifyai.in/' is pending approval. Please whitelist it in Cashfree Merchant Dashboard > Developers > Whitelisting.",
-        );
-      }
-      throw new Error(`Cashfree order failed: ${errText}`);
-    }
-
-    const data = await res.json();
-    return {
-      payment_session_id: data.payment_session_id,
-      order_id: data.order_id,
-      order_amount: data.order_amount,
-    };
+  .handler(async () => {
+    throwDisabled();
+    return { payment_session_id: "", order_id: "", order_amount: 0 };
   });
 
 export const verifyCashfreePayment = createServerFn({ method: "POST" })
@@ -103,65 +51,9 @@ export const verifyCashfreePayment = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data, context }) => {
-    if (!context.userId) throw new Error("Unauthorized");
-    await checkWalletTopupPermission(context.userId);
-
-    const appId = process.env.CASHFREE_APP_ID;
-    const secretKey = process.env.CASHFREE_SECRET_KEY;
-    if (!appId || !secretKey) throw new Error("Cashfree credentials missing");
-
-    const res = await fetch(`${getCashfreeApi()}/orders/${data.cashfree_order_id}`, {
-      method: "GET",
-      headers: {
-        "x-api-version": CASHFREE_API_VERSION,
-        "x-client-id": appId,
-        "x-client-secret": secretKey,
-      },
-    });
-
-    if (!res.ok) {
-      const err = await res.text();
-      throw new Error(`Cashfree verification failed: ${err}`);
-    }
-
-    const orderData = await res.json();
-
-    // STRICT SECURITY CHECK 1: Ensure order customer_id matches current authenticated user ID
-    const cashfreeCustomerId = orderData.customer_details?.customer_id;
-    if (!cashfreeCustomerId || cashfreeCustomerId !== context.userId) {
-      throw new Error("Security Error: Cashfree order customer ID mismatch.");
-    }
-
-    // STRICT SECURITY CHECK 2: Ensure order amount matches requested verification amount
-    if (Math.abs(Number(orderData.order_amount) - Number(data.amountInr)) > 0.01) {
-      throw new Error("Security Error: Cashfree order amount mismatch.");
-    }
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const { data: existingTx } = await supabaseAdmin
-      .from("wallet_transactions")
-      .select("id")
-      .eq("description", `Top-up via ${data.method} (Cashfree: ${data.cashfree_order_id})`)
-      .maybeSingle();
-
-    if (orderData.order_status === "PAID") {
-      if (existingTx) return { success: true, already_processed: true };
-      const { error } = await supabaseAdmin.from("wallet_transactions").insert({
-        user_id: context.userId,
-        amount_inr: data.amountInr,
-        type: "credit",
-        status: "completed",
-        description: `Top-up via ${data.method} (Cashfree: ${data.cashfree_order_id})`,
-      });
-      if (error) throw new Error(error.message);
-      return { success: true };
-    }
-
-    throw new Error(
-      "Payment not confirmed by Cashfree. Order status: " + (orderData.order_status || "unknown"),
-    );
+  .handler(async () => {
+    throwDisabled();
+    return { success: false, already_processed: false };
   });
 
 export const processCashfreePayout = createServerFn({ method: "POST" })
@@ -171,7 +63,6 @@ export const processCashfreePayout = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     if (!context.userId) throw new Error("Unauthorized");
-
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // Check wallet balance
@@ -185,11 +76,8 @@ export const processCashfreePayout = createServerFn({ method: "POST" })
       0,
     );
     if (data.amountInr > balance) throw new Error("Insufficient wallet balance");
-
-    // Check minimum payout threshold
     if (data.amountInr < 500) throw new Error("Minimum withdrawal amount is ₹500");
 
-    // Debit wallet immediately
     const { error: txErr } = await supabaseAdmin.from("wallet_transactions").insert({
       user_id: context.userId,
       amount_inr: data.amountInr,
@@ -199,7 +87,6 @@ export const processCashfreePayout = createServerFn({ method: "POST" })
     });
     if (txErr) throw new Error(txErr.message);
 
-    // Queue withdrawal for weekly batch processing
     const { error: wdErr } = await (supabaseAdmin as any).from("creator_withdrawals").insert({
       user_id: context.userId,
       amount_inr: data.amountInr,
@@ -213,7 +100,7 @@ export const processCashfreePayout = createServerFn({ method: "POST" })
     return {
       success: true,
       pending: true,
-      note: "Withdrawal queued for weekly batch processing. Funds arrive within 5–7 business days.",
+      note: "Withdrawal queued for manual RazorpayX/Bank batch settlement (5–7 business days).",
     };
   });
 

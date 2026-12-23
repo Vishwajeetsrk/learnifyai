@@ -120,7 +120,7 @@ export const HUMAN_INTERVIEWERS: HumanInterviewer[] = [
     gender: "female",
     bio: "Evaluates architectural trade-offs, system scalability, and core algorithmic precision.",
     badge: "Staff Architect",
-    accentColor: "from-[#347A3D] to-emerald-700",
+    accentColor: "from-[#0A1128] to-[#1D4ED8]",
   },
   {
     id: "vikram",
@@ -131,7 +131,7 @@ export const HUMAN_INTERVIEWERS: HumanInterviewer[] = [
     gender: "male",
     bio: "Focuses on high-scale backend design, production resilience, and leadership maturity.",
     badge: "Director",
-    accentColor: "from-emerald-600 to-[#174422]",
+    accentColor: "from-[#1D4ED8] to-[#0A1128]",
   },
   {
     id: "anjali",
@@ -153,7 +153,7 @@ export const HUMAN_INTERVIEWERS: HumanInterviewer[] = [
     gender: "male",
     bio: "Deep-dives into distributed systems, data structures, concurrency, and debugging.",
     badge: "Staff Engineer",
-    accentColor: "from-emerald-500 to-teal-600",
+    accentColor: "from-[#1D4ED8] to-[#00A6FB]",
   },
 ];
 

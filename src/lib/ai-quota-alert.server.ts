@@ -129,7 +129,7 @@ export async function notifyAdminOnAiAlert(payload: AiAlertPayload): Promise<voi
       </div>
 
       <div style="text-align: center; margin-top: 24px;">
-        <a href="${BASE_URL}/admin/users" style="display: inline-block; background: #347A3D; color: white; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; margin-right: 10px;">
+        <a href="${BASE_URL}/admin/users" style="display: inline-block; background: #1D4ED8; color: white; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; margin-right: 10px;">
           Manage Users in Admin
         </a>
         <a href="${BASE_URL}/admin/subscriptions" style="display: inline-block; background: #0f172a; color: white; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none;">

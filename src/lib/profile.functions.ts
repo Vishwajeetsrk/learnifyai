@@ -66,6 +66,29 @@ export const getPublicProfile = createServerFn({ method: "GET" })
         .maybeSingle();
       profileData = data;
 
+      // Check username_aliases for renamed handles
+      if (!profileData) {
+        try {
+          const { data: alias } = await (supabaseAdmin as any)
+            .from("username_aliases")
+            .select("user_id")
+            .ilike("old_username", rawId)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (alias?.user_id) {
+            const { data: targetProfile } = await supabaseAdmin
+              .from("profiles")
+              .select(
+                "id, full_name, avatar_url, bio, created_at, banner_url, social_links, username, location, work, education, skills, email, website, xp, current_streak, ui_prefs"
+              )
+              .eq("id", alias.user_id)
+              .maybeSingle();
+            profileData = targetProfile;
+          }
+        } catch {}
+      }
+
       // Fallback: search by name or custom handle
       if (!profileData) {
         const { data: fallback } = await supabaseAdmin

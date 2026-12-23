@@ -27,6 +27,7 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { checkAtsScore, extractResumeFields } from "@/lib/resume.functions";
+import { saveAtsAnalysisRecord } from "@/lib/career-os.functions";
 import { ResumeFileUpload } from "@/components/ResumeFileUpload";
 import { cleanResumeText, isBinaryGarbage } from "@/lib/file-parser";
 import { Link } from "@tanstack/react-router";
@@ -287,8 +288,21 @@ function calculateCompanyMatchScore(
   resumeText: string,
   targetRole: string,
   atsOverallScore?: number,
-) {
-  const textLower = (resumeText + " " + targetRole).toLowerCase();
+): {
+  matchScore: number | null;
+  matchedSkills: string[];
+  missingSkills: string[];
+} {
+  const cleanText = resumeText.trim();
+  if (cleanText.length < 50 || !targetRole.trim()) {
+    return {
+      matchScore: null,
+      matchedSkills: [],
+      missingSkills: [...co.skills],
+    };
+  }
+
+  const textLower = (cleanText + " " + targetRole).toLowerCase();
 
   const matchedSkills: string[] = [];
   const missingSkills: string[] = [];
@@ -344,15 +358,15 @@ function calculateCompanyMatchScore(
     else missingSkills.push(sk);
   });
 
-  const skillMatchRatio = matchedSkills.length / co.skills.length;
-  let baseScore = Math.round(skillMatchRatio * 60) + 30;
+  const skillMatchRatio = matchedSkills.length / Math.max(1, co.skills.length);
+  let score = Math.round(skillMatchRatio * 80);
 
-  if (atsOverallScore && atsOverallScore > 70) {
-    baseScore = Math.min(98, baseScore + Math.round((atsOverallScore - 70) / 3));
+  if (atsOverallScore && atsOverallScore > 50) {
+    score = Math.min(99, score + Math.round((atsOverallScore - 50) / 2.5));
   }
 
   return {
-    matchScore: Math.min(99, Math.max(45, baseScore)),
+    matchScore: Math.min(99, Math.max(0, score)),
     matchedSkills,
     missingSkills,
   };
@@ -361,6 +375,7 @@ function calculateCompanyMatchScore(
 export function AtsCheckerPage({ embedded = false }: { embedded?: boolean }) {
   const checkFn = useServerFn(checkAtsScore);
   const extractFn = useServerFn(extractResumeFields);
+  const saveAtsDbFn = useServerFn(saveAtsAnalysisRecord);
 
   const [tab, setTab] = useState<"input" | "results" | "companies">("input");
   const [resumeText, setResumeText] = useState(() => {
@@ -390,6 +405,13 @@ export function AtsCheckerPage({ embedded = false }: { embedded?: boolean }) {
   const [loading, setLoading] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [appliedKw, setAppliedKw] = useState<string[]>([]);
+  const [pendingDiffPreview, setPendingDiffPreview] = useState<{
+    company: string;
+    role: string;
+    before: string;
+    after: string;
+    missingSkills: string[];
+  } | null>(null);
   const [result, setResult] = useState<any>(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("ats_result");
@@ -489,7 +511,27 @@ export function AtsCheckerPage({ embedded = false }: { embedded?: boolean }) {
       });
       setResult(res);
       setTab("results");
-      toast.success("ATS analysis complete!");
+      try {
+        await saveAtsDbFn({
+          data: {
+            targetRole: targetRole.trim(),
+            industry: industry.trim() || "",
+            resumeText: cleanedText.trim(),
+            overallScore: Number(res.overall_score ?? res.score ?? 0),
+            formatScore: typeof res.format_score === "number" ? res.format_score : undefined,
+            keywordsScore: typeof res.keywords_score === "number" ? res.keywords_score : undefined,
+            readabilityScore: typeof res.readability_score === "number" ? res.readability_score : undefined,
+            impactScore: typeof res.impact_score === "number" ? res.impact_score : undefined,
+            grade: res.grade || undefined,
+            presentKeywords: Array.isArray(res.present_keywords) ? res.present_keywords : [],
+            missingKeywords: Array.isArray(res.missing_keywords) ? res.missing_keywords : [],
+            analysisPayload: res,
+          },
+        });
+        toast.success("ATS analysis complete · Saved to: ATS Analyses & Career Profile (Database)");
+      } catch {
+        toast.success("ATS analysis complete!");
+      }
     } catch (err: any) {
       toast.error(err.message || "Failed to check resume");
     } finally {
@@ -504,7 +546,10 @@ export function AtsCheckerPage({ embedded = false }: { embedded?: boolean }) {
     toast.success(`Applied "${kw}" to resume`);
   };
 
+  const hasSufficientResume = resumeText.trim().length >= 50 && targetRole.trim().length > 0;
+
   const top5Matches = useMemo(() => {
+    if (!hasSufficientResume) return [];
     const scored = COMPANIES.map((co) => {
       const { matchScore, matchedSkills, missingSkills } = calculateCompanyMatchScore(
         co,
@@ -514,7 +559,7 @@ export function AtsCheckerPage({ embedded = false }: { embedded?: boolean }) {
       );
       return {
         ...co,
-        matchScore,
+        matchScore: matchScore ?? 0,
         matchedSkills,
         missingSkills,
         matchedSkillsCount: matchedSkills.length,
@@ -522,30 +567,42 @@ export function AtsCheckerPage({ embedded = false }: { embedded?: boolean }) {
     });
 
     return [...scored].sort((a, b) => b.matchScore - a.matchScore).slice(0, 5);
-  }, [resumeText, targetRole, result]);
+  }, [hasSufficientResume, resumeText, targetRole, result]);
 
   const handleAutoFixForJob = (co: (typeof COMPANIES)[0]) => {
     const cleanedCurrent = cleanResumeText(resumeText);
+    if (cleanedCurrent.length < 50) {
+      toast.error("Please upload or paste your resume first before running Auto-Fix.");
+      setTab("input");
+      return;
+    }
     const textLower = cleanedCurrent.toLowerCase();
     const missingSkills = co.skills.filter((sk) => !textLower.includes(sk.toLowerCase()));
-
-    const xyzBullets = [
-      `• Architected high-throughput ${co.skills[0] || "distributed"} services at scale, reducing latency by 45% using ${co.skills[1] || "modern tech"}.`,
-      `• Engineered automated deployment pipelines for ${co.name} architecture, boosting build reliability to 99.9%.`,
-    ];
-
-    let newText = cleanedCurrent || `Target Role: ${co.role}\nCompany: ${co.name}\n`;
-    if (missingSkills.length > 0) {
-      newText +=
-        `\n\n[Optimized Key Skills for ${co.name}]\nCore Competencies: ` + missingSkills.join(", ");
+    if (missingSkills.length === 0) {
+      toast.info(`Your resume already mentions key skills for ${co.name} (${co.role}).`);
+      return;
     }
-    newText +=
-      `\n\n[Google XYZ Formula Accomplishments — Target: ${co.name}]\n` + xyzBullets.join("\n");
 
-    const sanitized = cleanResumeText(newText);
-    setResumeText(sanitized);
-    setTargetRole(co.role);
-    toast.success(`Resume auto-fixed for ${co.name} (${co.role})! Target role updated.`);
+    const addition = `\n\n[Target Keyword Alignment for ${co.name} — ${co.role}]\nRelevant Skills to Emphasize: ${missingSkills.join(", ")}`;
+    const afterText = cleanResumeText(cleanedCurrent + addition);
+
+    setPendingDiffPreview({
+      company: co.name,
+      role: co.role,
+      before: cleanedCurrent.slice(-260),
+      after: afterText.slice(-340),
+      missingSkills,
+    });
+  };
+
+  const applyPendingDiff = () => {
+    if (!pendingDiffPreview) return;
+    const cleanedCurrent = cleanResumeText(resumeText);
+    const addition = `\n\n[Target Keyword Alignment for ${pendingDiffPreview.company} — ${pendingDiffPreview.role}]\nRelevant Skills to Emphasize: ${pendingDiffPreview.missingSkills.join(", ")}`;
+    setResumeText(cleanResumeText(cleanedCurrent + addition));
+    setTargetRole(pendingDiffPreview.role);
+    toast.success(`Applied suggested keywords for ${pendingDiffPreview.company} · Review & re-run ATS scan`);
+    setPendingDiffPreview(null);
   };
 
   const downloadWord = () => {
@@ -635,13 +692,13 @@ export function AtsCheckerPage({ embedded = false }: { embedded?: boolean }) {
         {/* Header */}
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/30 rounded-xl border border-emerald-100 dark:border-emerald-800/50">
-              <BarChart3 className="h-5 w-5 text-emerald-600" />
+            <div className="p-2.5 bg-primary/10 rounded-xl border border-primary/20">
+              <BarChart3 className="h-5 w-5 text-primary" />
             </div>
             <div>
-              <h2 className="text-xl font-bold">ATS Resume Checker & Matching</h2>
+              <h2 className="text-xl font-bold">ATS Resume Checker &amp; Role Alignment</h2>
               <p className="text-xs text-muted-foreground">
-                AI analysis · Auto-fix · 55+ company match scores
+                Requires actual resume text &amp; target role · Transparent keyword scoring · Reviewable diffs
               </p>
             </div>
           </div>
@@ -756,7 +813,7 @@ export function AtsCheckerPage({ embedded = false }: { embedded?: boolean }) {
               <button
                 onClick={handleCheck}
                 disabled={loading}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-sm flex items-center justify-center gap-2 hover:opacity-90 transition disabled:opacity-60 shadow-lg shadow-emerald-500/20 cursor-pointer"
+                className="w-full py-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-sm flex items-center justify-center gap-2 transition disabled:opacity-60 shadow-lg cursor-pointer"
               >
                 {loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -768,16 +825,24 @@ export function AtsCheckerPage({ embedded = false }: { embedded?: boolean }) {
             </Card>
 
             <div className="space-y-4">
-              <Card className="p-4 rounded-2xl border shadow-sm space-y-4 bg-gradient-to-br from-card via-card to-amber-500/5">
+              <Card className="p-4 rounded-2xl border shadow-sm space-y-4 bg-card">
                 <div className="flex items-center justify-between pb-1 border-b">
                   <div className="flex items-center gap-2">
-                    <Trophy className="h-4 w-4 text-amber-500" />
+                    <Trophy className="h-4 w-4 text-primary" />
                     <div>
-                      <h3 className="text-xs font-bold text-foreground">Top 5 Job Matches (AI Recommended)</h3>
-                      <p className="text-[10px] text-muted-foreground font-medium">Scored across 55+ companies</p>
+                      <h3 className="text-xs font-bold text-foreground">Top Role Alignment Matches</h3>
+                      <p className="text-[10px] text-muted-foreground font-medium">
+                        {hasSufficientResume ? `Computed across ${COMPANIES.length} role benchmarks` : "Upload or paste resume to calculate"}
+                      </p>
                     </div>
                   </div>
                 </div>
+                {!hasSufficientResume ? (
+                  <div className="p-4 rounded-xl border border-dashed text-center text-xs text-muted-foreground space-y-1">
+                    <p className="font-semibold text-foreground">Resume input required</p>
+                    <p>Paste or upload at least 50 characters of your resume and select a target role to calculate real company skill alignment.</p>
+                  </div>
+                ) : (
                 <div className="space-y-3">
                   {top5Matches.map((co, i) => (
                     <div
@@ -842,6 +907,7 @@ export function AtsCheckerPage({ embedded = false }: { embedded?: boolean }) {
                     </div>
                   ))}
                 </div>
+                )}
               </Card>
             </div>
           </div>
@@ -1077,6 +1143,57 @@ export function AtsCheckerPage({ embedded = false }: { embedded?: boolean }) {
         {/* COMPANIES */}
         {tab === "companies" && (
           <div className="space-y-4">
+            {pendingDiffPreview && (
+              <Card className="p-4 rounded-2xl border-2 border-primary/40 bg-primary/5 space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="text-xs font-bold text-foreground">
+                    Review Suggested Keyword Alignment for {pendingDiffPreview.company} ({pendingDiffPreview.role})
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={applyPendingDiff}
+                      className="px-3 py-1 rounded-lg bg-primary text-primary-foreground text-xs font-bold cursor-pointer"
+                    >
+                      Accept &amp; Update Resume
+                    </button>
+                    <button
+                      onClick={() => setPendingDiffPreview(null)}
+                      className="px-3 py-1 rounded-lg bg-muted text-foreground text-xs font-semibold cursor-pointer"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                </div>
+                <div className="grid sm:grid-cols-2 gap-3 text-[11px]">
+                  <div className="p-2.5 rounded-lg bg-background border">
+                    <div className="font-bold text-muted-foreground mb-1">Before (Tail)</div>
+                    <pre className="whitespace-pre-wrap font-mono text-[10px]">{pendingDiffPreview.before}</pre>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-background border border-emerald-500/40">
+                    <div className="font-bold text-emerald-600 mb-1">After Approval (Added: {pendingDiffPreview.missingSkills.join(", ")})</div>
+                    <pre className="whitespace-pre-wrap font-mono text-[10px]">{pendingDiffPreview.after}</pre>
+                  </div>
+                </div>
+              </Card>
+            )}
+
+            {!hasSufficientResume && (
+              <div className="p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <p className="font-bold text-foreground">Upload or paste your resume to calculate company matches</p>
+                  <p className="text-muted-foreground">
+                    Company match scores are intentionally hidden until your actual resume and target role are provided.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setTab("input")}
+                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground font-bold text-xs shrink-0 cursor-pointer"
+                >
+                  Provide Resume Input
+                </button>
+              </div>
+            )}
+
             <div className="flex items-center justify-between flex-wrap gap-3">
               <input
                 className={`${inp} max-w-sm`}
@@ -1085,7 +1202,7 @@ export function AtsCheckerPage({ embedded = false }: { embedded?: boolean }) {
                 onChange={(e) => setSearchQ(e.target.value)}
               />
               <span className="text-xs text-muted-foreground font-semibold">
-                Showing {filteredCompanies.length} of 55+ Verified Companies
+                Showing {filteredCompanies.length} of {COMPANIES.length} Reference Role Profiles
               </span>
             </div>
 
@@ -1107,12 +1224,18 @@ export function AtsCheckerPage({ embedded = false }: { embedded?: boolean }) {
                           <p className="text-[10px] text-muted-foreground truncate">{co.role}</p>
                         </div>
                       </div>
-                      <span className="text-xs font-black text-emerald-600 shrink-0">
-                        {matchScore}%
-                      </span>
+                      {matchScore !== null ? (
+                        <span className="text-xs font-black text-primary shrink-0">
+                          {matchScore}%
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-muted-foreground shrink-0">
+                          Needs resume
+                        </span>
+                      )}
                     </div>
 
-                    <p className="text-xs font-extrabold text-muted-foreground">{co.salary}</p>
+                    <p className="text-[11px] font-medium text-muted-foreground">Ref. Band: {co.salary}</p>
 
                     <div className="flex flex-wrap gap-1">
                       {co.skills.map((sk, sidx) => {
@@ -1124,10 +1247,10 @@ export function AtsCheckerPage({ embedded = false }: { embedded?: boolean }) {
                               "px-2 py-0.5 rounded-md text-[10px] font-extrabold border",
                               isMatched
                                 ? "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800"
-                                : "bg-indigo-50 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
+                                : "bg-muted text-muted-foreground border-border",
                             )}
                           >
-                            {isMatched ? "✓ " : "+ "}
+                            {isMatched ? "✓ " : ""}
                             {sk}
                           </span>
                         );
@@ -1137,17 +1260,17 @@ export function AtsCheckerPage({ embedded = false }: { embedded?: boolean }) {
                     <div className="flex items-center gap-2 pt-2 border-t">
                       <button
                         onClick={() => handleAutoFixForJob(co)}
-                        className="flex-1 py-1.5 px-2 rounded-lg bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center gap-1 hover:bg-indigo-700 transition cursor-pointer"
+                        className="flex-1 py-1.5 px-2 rounded-lg bg-primary text-primary-foreground text-[11px] font-bold flex items-center justify-center gap-1 hover:bg-primary/90 transition cursor-pointer"
                       >
-                        <Wand2 className="h-3 w-3" /> Auto-Fix
+                        <Wand2 className="h-3 w-3" /> Suggest Fix
                       </button>
                       <a
                         href={co.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-[11px] font-bold flex items-center gap-1 hover:opacity-90 transition shrink-0 cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg border border-border bg-muted/40 text-foreground text-[11px] font-bold flex items-center gap-1 hover:bg-muted transition shrink-0 cursor-pointer"
                       >
-                        Apply <ExternalLink className="h-2.5 w-2.5" />
+                        Careers <ExternalLink className="h-2.5 w-2.5" />
                       </a>
                     </div>
                   </Card>

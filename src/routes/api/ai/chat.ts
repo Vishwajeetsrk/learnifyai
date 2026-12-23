@@ -2,6 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { redisRateLimit, RedisUnavailableError } from "@/lib/redis";
 import { generateEmbedding } from "@/lib/rag.functions";
+import {
+  reserveAiCredits,
+  settleAiCredits,
+  releaseAiCredits,
+  getCreditAccountSummary,
+} from "@/lib/ai-credits.server";
 import { z } from "zod";
 
 // Redis rate limit: 15 requests per 60 seconds per user
@@ -79,17 +85,24 @@ export const Route = (createFileRoute as any)("/api/ai/chat")({
           );
         }
 
-        // 2. Credits check & metering
-        const { data: creditRow } = await supabaseAdmin
-          .from("ai_credits")
-          .select("credits_remaining")
-          .eq("user_id", userId)
-          .maybeSingle();
+        // 2. Canonical Credit Ledger: Reserve -> Execute -> Settle / Release
+        const requestId = `chat_${userId.slice(0, 8)}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const creditCost = 1;
+        const reservation = await reserveAiCredits({
+          userId,
+          amount: creditCost,
+          feature: "ai_tutor_chat",
+          requestId,
+        });
 
-        let credits = creditRow?.credits_remaining ?? 100;
-        if (credits < 1) {
+        if (!reservation.ok) {
           return new Response(
-            JSON.stringify({ error: "Insufficient AI credits. Please recharge your wallet." }),
+            JSON.stringify({
+              error: reservation.error || "Your AI credits are used up.",
+              creditsRemaining: reservation.summary.available,
+              resetAt: reservation.summary.resetAt,
+              planName: reservation.summary.planName,
+            }),
             { status: 402, headers: { "Content-Type": "application/json" } },
           );
         }
@@ -98,6 +111,13 @@ export const Route = (createFileRoute as any)("/api/ai/chat")({
         try {
           body = BodySchema.parse(await request.json());
         } catch {
+          await releaseAiCredits({
+            userId,
+            requestId,
+            amount: creditCost,
+            feature: "ai_tutor_chat",
+            reason: "invalid_payload",
+          });
           return new Response(JSON.stringify({ error: "Invalid request payload" }), {
             status: 400,
             headers: { "Content-Type": "application/json" },
@@ -137,7 +157,15 @@ Provide comprehensive, structured, step-by-step technical explanations with clea
         // 5. Call AI Engine with fallback
         const geminiKey = process.env.GEMINI_API_KEY;
         const groqKey = process.env.GROQ_API_KEY;
-        if (!geminiKey && !groqKey) {
+        const openRouterKey = process.env.OPENROUTER_API_KEY;
+        if (!geminiKey && !groqKey && !openRouterKey) {
+          await releaseAiCredits({
+            userId,
+            requestId,
+            amount: creditCost,
+            feature: "ai_tutor_chat",
+            reason: "no_provider_configured",
+          });
           return new Response(JSON.stringify({ error: "AI service configuration error" }), {
             status: 503,
             headers: { "Content-Type": "application/json" },
@@ -148,6 +176,7 @@ Provide comprehensive, structured, step-by-step technical explanations with clea
         const estimatedPromptTokens = Math.ceil(promptChars / 4);
 
         let aiResponse: Response | null = null;
+        let activeProvider = "gemini";
         let selectedModel = body.model === "gemini-flash-lite-latest" ? "gemini-2.5-flash" : (body.model || "gemini-2.5-flash");
 
         if (geminiKey) {
@@ -170,7 +199,10 @@ Provide comprehensive, structured, step-by-step technical explanations with clea
                 }),
               },
             );
-            if (res.ok) aiResponse = res;
+            if (res.ok) {
+              aiResponse = res;
+              activeProvider = "gemini";
+            }
           } catch (e) {
             console.warn("[ai/chat] Gemini attempt failed, trying Groq fallback", e);
           }
@@ -195,14 +227,52 @@ Provide comprehensive, structured, step-by-step technical explanations with clea
                 max_tokens: 2500,
               }),
             });
-            if (res.ok) aiResponse = res;
+            if (res.ok) {
+              aiResponse = res;
+              activeProvider = "groq";
+            }
           } catch (e) {
             console.warn("[ai/chat] Groq fallback failed", e);
           }
         }
 
+        // Secondary Fallback to OpenRouter
+        if (!aiResponse && openRouterKey) {
+          try {
+            selectedModel = "google/gemini-2.0-flash-001";
+            const res = await fetch(`https://openrouter.ai/api/v1/chat/completions`, {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${openRouterKey}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                model: selectedModel,
+                messages: [
+                  { role: "system", content: systemPrompt },
+                  { role: "user", content: body.message },
+                ],
+                max_tokens: 2500,
+              }),
+            });
+            if (res.ok) {
+              aiResponse = res;
+              activeProvider = "openrouter";
+            }
+          } catch (e) {
+            console.warn("[ai/chat] OpenRouter fallback failed", e);
+          }
+        }
+
         if (!aiResponse) {
-          return new Response(JSON.stringify({ error: "AI engine busy. Please retry." }), {
+          await releaseAiCredits({
+            userId,
+            requestId,
+            amount: creditCost,
+            feature: "ai_tutor_chat",
+            reason: "upstream_ai_failure",
+          });
+          return new Response(JSON.stringify({ error: "AI engine busy. Reserved credit released — please retry." }), {
             status: 502,
             headers: { "Content-Type": "application/json" },
           });
@@ -213,23 +283,33 @@ Provide comprehensive, structured, step-by-step technical explanations with clea
         const completionTokens = aiData.usage?.completion_tokens || Math.ceil(content.length / 4);
         const totalTokens = (aiData.usage?.prompt_tokens || estimatedPromptTokens) + completionTokens;
 
-        // Deduct 1 credit & log usage
-        const newCredits = Math.max(0, credits - 1);
-        await supabaseAdmin
-          .from("ai_credits")
-          .update({ credits_remaining: newCredits, updated_at: new Date().toISOString() })
-          .eq("user_id", userId);
+        // Settle reserved credit cleanly in ledger
+        const finalSummary = await settleAiCredits({
+          userId,
+          requestId,
+          reservedAmount: creditCost,
+          actualAmount: creditCost,
+          feature: "ai_tutor_chat",
+          model: selectedModel,
+          provider: activeProvider,
+        });
 
         return new Response(
           JSON.stringify({
             content,
             ragGrounded: Boolean(ragContext),
+            provider: activeProvider,
+            model: selectedModel,
             metering: {
               promptTokens: aiData.usage?.prompt_tokens || estimatedPromptTokens,
               completionTokens,
               totalTokens,
-              creditsRemaining: newCredits,
-              lowCreditAlert: newCredits < 15,
+              creditsRemaining: finalSummary.available,
+              monthlyAllowance: finalSummary.monthlyAllowance,
+              usagePercent: finalSummary.usagePercent,
+              warningLevel: finalSummary.warningLevel,
+              resetAt: finalSummary.resetAt,
+              lowCreditAlert: finalSummary.warningLevel !== "none",
             },
           }),
           {

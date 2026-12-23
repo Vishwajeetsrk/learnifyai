@@ -120,7 +120,7 @@ export const submitUserFeedback = createServerFn({ method: "POST" })
 <head><meta charset="utf-8"></head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 620px; margin: 0 auto; padding: 20px; background: #f8fafc;">
   <div style="background: white; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
-    <div style="background: #347A3D; padding: 20px 24px; color: white;">
+    <div style="background: linear-gradient(135deg, #0A1128 0%, #1D4ED8 100%); padding: 20px 24px; color: white;">
       <h2 style="margin: 0; font-size: 18px; font-weight: 700;">New User Feedback Received</h2>
       <p style="margin: 4px 0 0; font-size: 13px; opacity: 0.9;">Direct Learner Feedback &amp; Screenshot Submission</p>
     </div>
@@ -161,12 +161,12 @@ ${data.message}
           </a>
         </div>
         <div style="font-size: 11px; color: #64748b; margin-top: 6px;">
-          <a href="${publicScreenshotUrl}" target="_blank" style="color: #347A3D; font-weight: 600;">Open full size screenshot &rarr;</a>
+          <a href="${publicScreenshotUrl}" target="_blank" style="color: #1D4ED8; font-weight: 600;">Open full size screenshot &rarr;</a>
         </div>
       </div>` : ""}
 
       <div style="text-align: center; margin-top: 24px;">
-        <a href="https://www.learnifyai.in/admin" style="display: inline-block; background: #347A3D; color: white; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none;">
+        <a href="https://www.learnifyai.in/admin" style="display: inline-block; background: #1D4ED8; color: white; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none;">
           Open Admin Dashboard
         </a>
       </div>

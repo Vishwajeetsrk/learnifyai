@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
 import {
   Map,
   Loader2,
@@ -19,6 +20,8 @@ import {
   Code,
   BarChart3,
   Bookmark,
+  Plus,
+  Info,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -37,6 +40,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { generateCareerRoadmap } from "@/lib/resume.functions";
+import {
+  getCareerProfileData,
+  upsertUserSkillEvidence,
+  removeUserSkillEvidence,
+  saveCareerRoadmapRecord,
+  listCareerRoadmaps,
+  ROLE_SKILL_BENCHMARKS,
+} from "@/lib/career-os.functions";
 import { SkillBadge } from "@/components/SkillBadge";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
 
@@ -130,79 +141,135 @@ interface RoadmapData {
 
 export function CareerRoadmapPage({ embedded = false }: { embedded?: boolean }) {
   const generateFn = useServerFn(generateCareerRoadmap);
+  const fetchCareerData = useServerFn(getCareerProfileData);
+  const upsertSkillFn = useServerFn(upsertUserSkillEvidence);
+  const removeSkillFn = useServerFn(removeUserSkillEvidence);
+  const saveRoadmapDbFn = useServerFn(saveCareerRoadmapRecord);
+  const listRoadmapsDbFn = useServerFn(listCareerRoadmaps);
+
   const [tab, setTab] = useState("form");
   const [loading, setLoading] = useState(false);
   const [roadmapData, setRoadmapData] = useState<RoadmapData | null>(null);
   const [rawContent, setRawContent] = useState<string | null>(null);
+  const [customSkillInput, setCustomSkillInput] = useState("");
   const [savedRoadmaps, setSavedRoadmaps] = useState<
-    Array<{ id: string; role: string; date: string; data: RoadmapData }>
-  >(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("saved_career_roadmaps");
-        return saved ? JSON.parse(saved) : [];
-      } catch {
-        return [];
-      }
-    }
-    return [];
+    Array<{ id: string; role: string; date: string; source?: string; data: RoadmapData }>
+  >([]);
+
+  const [form, setForm] = useState({
+    currentRole: "",
+    targetRole: "Full Stack AI Engineer",
+    skills: "",
+    experience: "",
+    education: "",
+    timeline: "6 months",
+    learningStyle: "self-paced",
   });
 
-  const [form, setForm] = useState(() => {
-    let initialSkills = "React, TypeScript, Python, SQL, Supabase, Tailwind CSS, REST APIs, Git";
-    if (typeof window !== "undefined") {
-      try {
-        const savedResume = localStorage.getItem("resume_builder_form");
-        if (savedResume) {
-          const parsed = JSON.parse(savedResume);
-          if (parsed.skills) initialSkills = parsed.skills;
+  // Never pre-select catalog skills blindly: load strictly from canonical user_skill_evidence DB
+  const [activeSkills, setActiveSkills] = useState<string[]>([]);
+  const [skillSources, setSkillSources] = useState<Record<string, { source: string; confirmed: boolean }>>({});
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetchCareerData({}), listRoadmapsDbFn({})])
+      .then(([profileRes, dbRoadmaps]) => {
+        if (!active) return;
+        const dbSkills = (profileRes?.skills || []) as Array<{ skill_name: string; source: string; confirmed: boolean }>;
+        if (dbSkills.length > 0) {
+          const names = dbSkills.map((s) => s.skill_name);
+          setActiveSkills(names);
+          const srcMap: Record<string, { source: string; confirmed: boolean }> = {};
+          dbSkills.forEach((s) => {
+            srcMap[s.skill_name] = { source: s.source, confirmed: s.confirmed };
+          });
+          setSkillSources(srcMap);
+          setForm((f) => ({ ...f, skills: names.join(", ") }));
         }
+        if (profileRes?.careerProfile?.target_roles?.[0]) {
+          setForm((f) => ({ ...f, targetRole: profileRes.careerProfile.target_roles[0] }));
+        }
+        if (Array.isArray(dbRoadmaps) && dbRoadmaps.length > 0) {
+          setSavedRoadmaps(
+            dbRoadmaps.map((r: any) => ({
+              id: r.id,
+              role: r.title || r.target_role,
+              date: new Date(r.updated_at || r.created_at).toLocaleDateString("en-IN", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              }),
+              source: r.source_label || r.source_type,
+              data: r.data,
+            })),
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const toggleSkill = async (skill: string) => {
+    const exists = activeSkills.includes(skill);
+    if (exists) {
+      const next = activeSkills.filter((s) => s !== skill);
+      setActiveSkills(next);
+      setForm((f) => ({ ...f, skills: next.join(", ") }));
+      try {
+        await removeSkillFn({ data: { skillName: skill } });
+        toast.info(`Removed ${skill} · Saved to Career Profile`);
+      } catch {}
+    } else {
+      const next = [...activeSkills, skill];
+      setActiveSkills(next);
+      setSkillSources((prev) => ({ ...prev, [skill]: { source: "user_entered", confirmed: true } }));
+      setForm((f) => ({ ...f, skills: next.join(", ") }));
+      try {
+        await upsertSkillFn({ data: { skillName: skill, source: "user_entered", state: "self_reported", confirmed: true } });
+        toast.success(`Confirmed ${skill} · Saved to Career Profile (Database)`);
       } catch {}
     }
-    return {
-      currentRole: "AI Software Engineer / Developer",
-      targetRole: "Senior Full-Stack Engineer & AI Architect",
-      skills: initialSkills,
-      experience: "Full Stack Development & Data Reconciliation at Rootbridge",
-      education: "B.Tech / BCA in Computer Science",
-      timeline: "12 months",
-      learningStyle: "self-paced",
-    };
-  });
+  };
 
-  const [activeSkills, setActiveSkills] = useState<string[]>(() => {
-    return form.skills.split(/[,|]/).map((s) => s.trim()).filter(Boolean);
-  });
-
-  const toggleSkill = (skill: string) => {
-    setActiveSkills((prev) => {
-      const exists = prev.includes(skill);
-      const next = exists ? prev.filter((s) => s !== skill) : [...prev, skill];
-      setForm((f) => ({ ...f, skills: next.join(", ") }));
-      return next;
-    });
+  const handleAddCustomSkill = async () => {
+    const s = customSkillInput.trim();
+    if (!s) return;
+    if (!activeSkills.includes(s)) {
+      await toggleSkill(s);
+    }
+    setCustomSkillInput("");
   };
 
   const update = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
 
-  const handleSaveRoadmap = () => {
+  const handleSaveRoadmap = async () => {
     if (!roadmapData) return;
-    const newEntry = {
-      id: `rm-${Date.now()}`,
-      role: roadmapData.title || form.targetRole || "Career Roadmap",
-      date: new Date().toLocaleDateString("en-IN", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      }),
-      data: roadmapData,
-    };
-    const updated = [newEntry, ...savedRoadmaps.filter((r) => r.role !== newEntry.role)];
-    setSavedRoadmaps(updated);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("saved_career_roadmaps", JSON.stringify(updated));
+    const roleTitle = roadmapData.title || form.targetRole || "Career Roadmap";
+    try {
+      const res = await saveRoadmapDbFn({
+        data: {
+          title: roleTitle,
+          targetRole: form.targetRole,
+          sourceType: "ai_mentor",
+          sourceLabel: "AI Career Roadmap Engine",
+          timelineMonths: parseInt(form.timeline) || 6,
+          data: roadmapData as any,
+        },
+      });
+      const newEntry = {
+        id: res.roadmap?.id || `rm-${Date.now()}`,
+        role: roleTitle,
+        date: new Date().toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }),
+        source: "AI Career Roadmap Engine",
+        data: roadmapData,
+      };
+      setSavedRoadmaps((prev) => [newEntry, ...prev.filter((r) => r.role !== newEntry.role)]);
+      toast.success("Saved to: Career Roadmap (Database)");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save roadmap to database");
     }
-    toast.success("Roadmap saved to your profile!");
   };
 
   const handleLoadSaved = (saved: {
@@ -305,93 +372,150 @@ export function CareerRoadmapPage({ embedded = false }: { embedded?: boolean }) 
 
         <TabsContent value="gap" className="pt-4 space-y-6 max-w-4xl">
           <Card className="p-6 rounded-2xl border shadow-sm space-y-6">
-            <div className="flex items-center justify-between flex-wrap gap-3 border-b pb-4">
-              <div>
-                <h3 className="text-base font-bold text-foreground">Interactive Skill Gap Matrix</h3>
-                <p className="text-xs text-muted-foreground">
-                  Select target role, toggle skills — matched to your courses & interests.
-                </p>
-              </div>
-              <div className="px-4 py-1.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-xs font-black">
-                {Math.round((activeSkills.length / 12) * 100)}% Role Readiness
-              </div>
-            </div>
+            {(() => {
+              const roleReqs =
+                ROLE_SKILL_BENCHMARKS[form.targetRole] ||
+                ROLE_SKILL_BENCHMARKS["Full Stack AI Engineer"];
+              const totalW = roleReqs.reduce((s, r) => s + r.weight, 0) || 100;
+              const matchedW = roleReqs
+                .filter((r) => activeSkills.some((as) => as.toLowerCase() === r.skill.toLowerCase()))
+                .reduce((s, r) => s + r.weight, 0);
+              const boundedScore = Math.min(100, Math.max(0, Math.round((matchedW / totalW) * 100)));
 
-            <div className="space-y-3">
-              <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Your Skills (Click to Toggle / Add to Profile)
-              </Label>
-              <div className="flex flex-wrap gap-2">
-                {[
-                  "React",
-                  "TypeScript",
-                  "Python",
-                  "Node.js",
-                  "SQL",
-                  "PostgreSQL",
-                  "Supabase",
-                  "AWS",
-                  "Docker",
-                  "REST APIs",
-                  "Microservices",
-                  "System Design",
-                  "CI/CD",
-                  "Git",
-                  "Salesforce CRM",
-                  "Generative AI",
-                  "Tailwind CSS",
-                  "GraphQL",
-                  "Redis",
-                ].map((skill) => {
-                  const has = activeSkills.includes(skill);
-                  return (
-                    <button
-                      key={skill}
-                      onClick={() => toggleSkill(skill)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                        has
-                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                          : "bg-muted text-muted-foreground hover:bg-muted/80 border border-transparent"
-                      }`}
-                    >
-                      {has ? <Check className="h-3.5 w-3.5" /> : <Circle className="h-3 w-3" />}
-                      <span>{skill}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="pt-4 border-t space-y-3">
-              <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Recommended Learnify AI Courses to Bridge Missing Gaps
-              </Label>
-              <div className="grid sm:grid-cols-3 gap-3">
-                {[
-                  { name: "Full Stack AI Engineer", cat: "AI & Development", match: "98%" },
-                  { name: "Data Science & ML Bootcamp", cat: "Data & Analytics", match: "95%" },
-                  { name: "System Design Mastery", cat: "Architecture", match: "91%" },
-                  { name: "DSA & Competitive Programming", cat: "Core CS", match: "88%" },
-                  { name: "React + Next.js Pro", cat: "Frontend", match: "85%" },
-                  { name: "Cloud & DevOps with AWS", cat: "Infrastructure", match: "82%" },
-                ].map((c) => (
-                  <div key={c.name} className="p-3.5 rounded-xl border bg-card space-y-2 flex flex-col justify-between">
+              return (
+                <>
+                  <div className="flex items-center justify-between flex-wrap gap-3 border-b pb-4">
                     <div>
-                      <span className="text-[10px] font-bold text-indigo-500">{c.cat} · {c.match} Match</span>
-                      <p className="text-xs font-bold text-foreground mt-0.5">{c.name}</p>
+                      <h3 className="text-base font-bold text-foreground">Interactive Skill Gap Matrix</h3>
+                      <p className="text-xs text-muted-foreground">
+                        Confirm skills you have verified evidence for — never exceeds 100% and never auto-selects catalog skills.
+                      </p>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="w-full h-7 text-[11px] font-bold text-primary hover:bg-primary/5 cursor-pointer"
-                      onClick={() => toast.success(`Enrolled in ${c.name}!`)}
-                    >
-                      + Enroll Course
-                    </Button>
+                    <div className="px-4 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-black">
+                      {activeSkills.length === 0
+                        ? "Confirm skills to calculate"
+                        : `${boundedScore}% Role Readiness`}
+                    </div>
                   </div>
-                ))}
-              </div>
-            </div>
+
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        Your Confirmed Skills (Click to Toggle)
+                      </Label>
+                      <div className="flex gap-2">
+                        <Input
+                          value={customSkillInput}
+                          onChange={(e) => setCustomSkillInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddCustomSkill();
+                            }
+                          }}
+                          placeholder="Add custom skill..."
+                          className="h-8 text-xs w-40"
+                        />
+                        <Button size="sm" variant="outline" className="h-8 text-xs" onClick={handleAddCustomSkill}>
+                          <Plus className="h-3.5 w-3.5 mr-1" /> Add
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {Array.from(
+                        new Set([
+                          "React",
+                          "TypeScript",
+                          "Python",
+                          "Node.js",
+                          "SQL",
+                          "PostgreSQL",
+                          "Supabase",
+                          "AWS",
+                          "Docker",
+                          "REST APIs",
+                          "Microservices",
+                          "System Design",
+                          "CI/CD",
+                          "Git",
+                          "Generative AI",
+                          "Tailwind CSS",
+                          "GraphQL",
+                          "Redis",
+                          ...activeSkills,
+                        ]),
+                      ).map((skill) => {
+                        const has = activeSkills.includes(skill);
+                        const src = skillSources[skill];
+                        return (
+                          <button
+                            key={skill}
+                            onClick={() => toggleSkill(skill)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                              has
+                                ? "bg-primary/10 text-primary border border-primary/30"
+                                : "bg-muted text-muted-foreground hover:bg-muted/80 border border-transparent"
+                            }`}
+                          >
+                            {has ? <Check className="h-3.5 w-3.5" /> : <Circle className="h-3 w-3" />}
+                            <span>{skill}</span>
+                            {has && src && (
+                              <span className="text-[9px] font-normal opacity-80">
+                                ({src.source === "ai_inferred" ? "AI detected" : "Confirmed"})
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-muted/40 border text-xs text-muted-foreground flex items-center gap-2">
+                    <Info className="h-4 w-4 text-primary shrink-0" />
+                    <span>
+                      Calculated strictly against <strong>{form.targetRole}</strong> benchmark weights ({roleReqs.map((r) => r.skill).join(", ")}), capped at 100%.
+                    </span>
+                  </div>
+
+                  <div className="pt-4 border-t space-y-3">
+                    <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Explore Learnify AI Courses
+                    </Label>
+                    {activeSkills.length === 0 ? (
+                      <div className="p-4 rounded-xl border border-dashed text-xs text-muted-foreground text-center">
+                        Select your current skills above to identify missing gaps and relevant courses.
+                      </div>
+                    ) : (
+                      <div className="grid sm:grid-cols-3 gap-3">
+                        {roleReqs
+                          .filter((r) => !activeSkills.some((as) => as.toLowerCase() === r.skill.toLowerCase()))
+                          .slice(0, 6)
+                          .map((gap) => (
+                            <div key={gap.skill} className="p-3.5 rounded-xl border bg-card space-y-2 flex flex-col justify-between">
+                              <div>
+                                <span className="text-[10px] font-bold text-primary">
+                                  Missing Skill · Weight {gap.weight}%
+                                </span>
+                                <p className="text-xs font-bold text-foreground mt-0.5">{gap.skill}</p>
+                              </div>
+                              <Link to="/courses">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="w-full h-7 text-[11px] font-bold text-primary hover:bg-primary/5 cursor-pointer"
+                                >
+                                  Find {gap.skill} Courses &rarr;
+                                </Button>
+                              </Link>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
           </Card>
         </TabsContent>
 

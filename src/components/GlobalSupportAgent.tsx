@@ -43,17 +43,17 @@ function BotAvatar({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "h-9 w-9 rounded-full bg-gradient-to-tr from-[#174422] via-[#245F30] to-emerald-500 p-[1.5px] shrink-0 shadow-lg relative flex items-center justify-center",
+        "h-9 w-9 rounded-full bg-gradient-to-tr from-[#0A1128] via-[#1D4ED8] to-[#00A6FB] p-[1.5px] shrink-0 shadow-lg relative flex items-center justify-center",
         className,
       )}
     >
       <div className="h-full w-full rounded-full bg-slate-950 flex items-center justify-center overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_120%,rgba(52,122,61,0.4),transparent_70%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_120%,rgba(0,166,251,0.4),transparent_70%)]" />
 
         <svg
           viewBox="0 0 24 24"
           fill="none"
-          className="h-4.5 w-4.5 text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.5)]"
+          className="h-4.5 w-4.5 text-[#38BDF8] drop-shadow-[0_0_8px_rgba(56,189,248,0.5)]"
         >
           <rect
             x="4"
@@ -214,10 +214,10 @@ export function GlobalSupportAgent() {
             setMinimized(false);
             localStorage.setItem("learnify_support_minimized", "false");
           }}
-          className="px-2.5 py-1 text-[11px] font-medium rounded-full bg-card/90 border border-emerald-500/30 shadow-md hover:bg-card flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition cursor-pointer backdrop-blur"
+          className="px-2.5 py-1 text-[11px] font-medium rounded-full bg-card/90 border border-primary/30 shadow-md hover:bg-card flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition cursor-pointer backdrop-blur"
           title="Show Support Assistant"
         >
-          <Bot className="h-3.5 w-3.5 text-[#347A3D]" />
+          <Bot className="h-3.5 w-3.5 text-primary" />
           <span>Support</span>
         </button>
       </div>
@@ -240,10 +240,10 @@ export function GlobalSupportAgent() {
       style={{ touchAction: "none" }}
     >
       {open ? (
-        <div className="w-96 max-w-[calc(100vw-2rem)] h-[550px] max-h-[calc(100vh-8rem)] bg-card border border-emerald-500/20 rounded-2xl shadow-2xl flex flex-col overflow-hidden mb-3 animate-in fade-in slide-in-from-bottom-5 duration-200">
+        <div className="w-96 max-w-[calc(100vw-2rem)] h-[550px] max-h-[calc(100vh-8rem)] bg-card border border-primary/20 rounded-2xl shadow-2xl flex flex-col overflow-hidden mb-3 animate-in fade-in slide-in-from-bottom-5 duration-200">
           {/* Header */}
           <header
-            className="bg-gradient-to-r from-[#174422] via-[#245F30] to-[#347A3D] text-white px-4 py-3 flex items-center justify-between shrink-0 shadow-sm relative overflow-hidden cursor-grab active:cursor-grabbing"
+            className="bg-gradient-to-r from-[#0A1128] via-[#1D4ED8] to-[#00A6FB] text-white px-4 py-3 flex items-center justify-between shrink-0 shadow-sm relative overflow-hidden cursor-grab active:cursor-grabbing"
             onPointerDown={(e) => dragControls.start(e)}
           >
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.1),transparent_60%)] pointer-events-none" />
@@ -458,7 +458,7 @@ export function GlobalSupportAgent() {
               size="icon"
               onClick={send}
               disabled={!input.trim() || busy}
-              className="shrink-0 rounded-xl h-[38px] w-[38px] bg-gradient-to-r from-[#245F30] to-[#347A3D] hover:from-[#174422] hover:to-[#245F30] text-white"
+              className="shrink-0 rounded-xl h-[38px] w-[38px] bg-gradient-to-r from-[#0A1128] to-[#1D4ED8] hover:opacity-90 text-white"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>
@@ -466,17 +466,17 @@ export function GlobalSupportAgent() {
         </div>
       ) : (
         <div
-          className={cn("flex flex-col gap-2 group/widget", isLeft ? "items-start" : "items-end")}
+          className={cn("hidden md:flex flex-col gap-2 group/widget", isLeft ? "items-start" : "items-end")}
         >
-          {/* A small premium greeting pill */}
+          {/* Compact pill hidden on <768px mobile so bottom nav is never obscured */}
           <div
-            className="bg-card/95 border shadow-xl rounded-2xl py-1.5 px-3 flex items-center gap-2 border-emerald-500/30 backdrop-blur-md cursor-pointer hover:border-emerald-500 transition"
+            className="bg-card/95 border shadow-xl rounded-2xl py-1.5 px-3 flex items-center gap-2 border-primary/30 backdrop-blur-md cursor-pointer hover:border-primary transition"
             onClick={() => setOpen(true)}
           >
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0 shadow-[0_0_8px_rgba(52,122,61,0.6)]" />
+            <span className="h-2 w-2 rounded-full bg-[#00A6FB] animate-pulse shrink-0 shadow-[0_0_8px_rgba(0,166,251,0.6)]" />
             <div className="text-left leading-tight pr-1">
               <div className="text-[10px] font-bold text-foreground">Learnify Support</div>
-              <div className="text-[8px] text-muted-foreground">Online Assistant</div>
+              <div className="text-[8px] text-muted-foreground">AI Assistant</div>
             </div>
             <button
               type="button"
@@ -489,7 +489,7 @@ export function GlobalSupportAgent() {
           </div>
           <button
             onClick={() => setOpen(true)}
-            className="h-13 w-13 rounded-full bg-gradient-to-tr from-[#174422] via-[#245F30] to-[#347A3D] text-white shadow-xl flex items-center justify-center hover:scale-105 transition-all duration-300 group relative border border-emerald-400/20 cursor-pointer"
+            className="h-13 w-13 rounded-full bg-gradient-to-tr from-[#0A1128] via-[#1D4ED8] to-[#00A6FB] text-white shadow-xl flex items-center justify-center hover:scale-105 transition-all duration-300 group relative border border-white/20 cursor-pointer"
             title="Open Help & Support"
           >
             <BotAvatar className="h-10 w-10 border border-white/10" />

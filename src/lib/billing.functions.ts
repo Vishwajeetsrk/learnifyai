@@ -268,10 +268,10 @@ export const updateBillingSetting = createServerFn({ method: "POST" })
       email: "support",
       phone: "support",
       address: "support",
-      environment: "cashfree",
-      connected_merchant: "cashfree",
-      last_sync: "cashfree",
-      webhook_url: "cashfree",
+      environment: "razorpay",
+      connected_merchant: "razorpay",
+      last_sync: "razorpay",
+      webhook_url: "razorpay",
     };
 
     const group = keyGroupMap[data.key] || "branding";

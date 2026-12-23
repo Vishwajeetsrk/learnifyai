@@ -170,7 +170,7 @@ export const adminSendMarketingCampaign = createServerFn({ method: "POST" })
         <a href="${data.ctaUrl}" style="display: inline-block; background: #1D4ED8; color: white; padding: 14px 32px; border-radius: 12px; font-size: 15px; font-weight: 700; text-decoration: none; box-shadow: 0 4px 14px rgba(29, 78, 216, 0.35);">
           ${data.ctaText} &rarr;
         </a>
-        <div style="font-size: 11px; color: #94a3b8; margin-top: 8px;">Instant activation &bull; 1-click cancel anytime &bull; 100% Secure via Cashfree &amp; Razorpay</div>
+        <div style="font-size: 11px; color: #94a3b8; margin-top: 8px;">Instant activation &bull; 1-click cancel anytime &bull; Secure checkout via Razorpay</div>
       </div>
     </div>
 

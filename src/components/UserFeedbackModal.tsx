@@ -113,7 +113,7 @@ export function UserFeedbackModal({
       <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto rounded-3xl" onPaste={handlePaste}>
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <div className="h-9 w-9 rounded-xl bg-emerald-500/10 text-[#347A3D] dark:text-emerald-400 flex items-center justify-center">
+            <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
               <MessageSquare className="h-5 w-5" />
             </div>
             <div>
@@ -148,7 +148,7 @@ export function UserFeedbackModal({
                     onClick={() => setCategory(cat.id)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${
                       category === cat.id
-                        ? "bg-[#347A3D] text-white font-semibold shadow-xs"
+                        ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                         : "bg-muted hover:bg-muted/80 text-muted-foreground"
                     }`}
                   >
@@ -208,7 +208,7 @@ export function UserFeedbackModal({
                   </button>
                 </div>
               ) : (
-                <label className="flex flex-col items-center justify-center border-2 border-dashed border-border/80 hover:border-[#347A3D] rounded-2xl p-4 cursor-pointer transition bg-muted/20 hover:bg-muted/40">
+                <label className="flex flex-col items-center justify-center border-2 border-dashed border-border/80 hover:border-primary rounded-2xl p-4 cursor-pointer transition bg-muted/20 hover:bg-muted/40">
                   <ImageIcon className="h-6 w-6 text-muted-foreground mb-1" />
                   <span className="text-xs font-medium text-foreground">Click to upload or drag &amp; drop</span>
                   <span className="text-[10px] text-muted-foreground mt-0.5">or paste screenshot directly with Ctrl+V</span>
@@ -238,7 +238,7 @@ export function UserFeedbackModal({
                 type="submit"
                 size="sm"
                 disabled={submitting || !subject.trim() || !message.trim()}
-                className="bg-[#347A3D] hover:bg-[#245F30] text-white font-semibold text-xs h-9 rounded-xl gap-1.5 shadow-sm"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-9 rounded-xl gap-1.5 shadow-sm"
               >
                 {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                 {submitting ? "Sending..." : "Submit to Team"}

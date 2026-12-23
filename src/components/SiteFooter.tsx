@@ -186,15 +186,15 @@ export function SiteFooter() {
           href="https://www.linkedin.com/in/vishwajeetsrk"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-card border border-border/80 text-foreground shadow-xs hover:border-[#347A3D] hover:bg-muted/70 hover:scale-105 transition-all group"
+          className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-card border border-border/80 text-foreground shadow-xs hover:border-primary hover:bg-muted/70 hover:scale-105 transition-all group"
           title="Connect with Vishwajeet on LinkedIn"
         >
           <img
             src="/assets/vishwajeet-profile.png"
             alt="Vishwajeet"
-            className="w-5 h-5 rounded-full object-cover object-top ring-1 ring-emerald-500/50 group-hover:ring-emerald-500 transition"
+            className="w-5 h-5 rounded-full object-cover object-top ring-1 ring-primary/50 group-hover:ring-primary transition"
           />
-          <span className="font-semibold text-xs text-foreground group-hover:text-[#347A3D] dark:group-hover:text-emerald-400 transition-colors">
+          <span className="font-semibold text-xs text-foreground group-hover:text-primary transition-colors">
             Vishwajeet
           </span>
         </a>
@@ -206,12 +206,12 @@ export function SiteFooter() {
     <div
       className={cn(
         "relative mt-20 border-t transition-colors duration-300",
-        isDark ? "border-emerald-950/40 bg-[#070c08] text-[#f2fbf4]" : "border-[#DDE8DC] bg-[#F8FAF8] text-[#0f2415]"
+        isDark ? "border-slate-800/80 bg-[#0A1128] text-slate-100" : "border-slate-200 bg-[#F8FAFC] text-[#0A1128]"
       )}
     >
-      {/* ─── Brand Green & Orange Ambient Glow ─── */}
-      <div className="absolute top-0 left-1/4 -translate-y-1/2 w-96 h-96 bg-emerald-500/10 dark:bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute top-1/2 right-1/4 -translate-y-1/2 w-96 h-96 bg-orange-500/10 dark:bg-orange-500/5 rounded-full blur-3xl pointer-events-none" />
+      {/* ─── Learnify AI Brand Ambient Glow ─── */}
+      <div className="absolute top-0 left-1/4 -translate-y-1/2 w-96 h-96 bg-[#1D4ED8]/10 dark:bg-[#00A6FB]/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/2 right-1/4 -translate-y-1/2 w-96 h-96 bg-[#00A6FB]/10 dark:bg-[#1D4ED8]/10 rounded-full blur-3xl pointer-events-none" />
 
       <DoodleCrewFooter
         wordmark="LEARNIFY"
@@ -223,7 +223,7 @@ export function SiteFooter() {
         tagline="Hand-drawn intelligence for the builders and learners of tomorrow."
         columns={columns}
         actions={ACTIONS}
-        copyright={`© ${currentYear} Learnify AI Inc. All rights reserved.`}
+        copyright={`© ${currentYear} Learnify AI. All rights reserved.`}
         legal={legal}
         socials={socials}
         crew={LEARNIFY_CREW}
@@ -231,14 +231,14 @@ export function SiteFooter() {
         palette={
           isDark
             ? {
-                background: "#070c08",
-                ink: "#f2fbf4",
-                accent: "#347A3D",
+                background: "#0A1128",
+                ink: "#f8fafc",
+                accent: "#3B82F6",
               }
             : {
-                background: "#F8FAF8",
-                ink: "#0f2415",
-                accent: "#245F30",
+                background: "#F8FAFC",
+                ink: "#0A1128",
+                accent: "#1D4ED8",
               }
         }
         interactive={true}

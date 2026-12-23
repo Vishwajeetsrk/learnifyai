@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useTranslation } from "react-i18next";
 import { SUPPORTED_LANGUAGES } from "@/i18n";
 import { saveProfileField } from "@/lib/profile-save.functions";
+import { checkUsernameAvailability, changeUsername } from "@/lib/career-os.functions";
 import {
   Loader2,
   Upload,
@@ -148,6 +149,7 @@ export default function SettingsPage() {
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
   const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
+  const [usernameStatusMsg, setUsernameStatusMsg] = useState<string>("");
   const [usernameChecking, setUsernameChecking] = useState(false);
   const [bio, setBio] = useState("");
   const [location, setLocation] = useState("");
@@ -625,6 +627,8 @@ export default function SettingsPage() {
     setPreviewNonce((n) => n + 1);
   }, [currentCartoonUrl]);
   const doSaveField = useServerFn(saveProfileField);
+  const doCheckUsername = useServerFn(checkUsernameAvailability);
+  const doChangeUsername = useServerFn(changeUsername);
 
   async function saveCartoonAvatar() {
     if (!user) return;
@@ -1113,55 +1117,73 @@ export default function SettingsPage() {
     }
   }, [profileQ.data]);
 
-  /* ── Username availability ── */
+  /* ── Username availability (Server-validated: case-insensitive, reserved words, regex) ── */
   useEffect(() => {
-    if (!username || username.length < 3) {
+    const clean = username.trim().toLowerCase();
+    if (!clean || clean.length < 3) {
       setUsernameAvailable(null);
+      setUsernameStatusMsg("");
+      return;
+    }
+    if (profileQ.data?.username && clean === profileQ.data.username.toLowerCase()) {
+      setUsernameAvailable(true);
+      setUsernameStatusMsg("Current username");
       return;
     }
     setUsernameChecking(true);
     const timer = setTimeout(async () => {
-      const { data } = await supabase
-        .from("profiles")
-        .select("id")
-        .eq("username", username)
-        .neq("id", user!.id)
-        .maybeSingle();
-      setUsernameAvailable(!data);
-      setUsernameChecking(false);
-    }, 400);
+      try {
+        const res = await doCheckUsername({ data: { username: clean } });
+        setUsernameAvailable(res.available);
+        setUsernameStatusMsg(res.message);
+      } catch {
+        setUsernameAvailable(null);
+        setUsernameStatusMsg("");
+      } finally {
+        setUsernameChecking(false);
+      }
+    }, 350);
     return () => clearTimeout(timer);
-  }, [username, user?.id]);
+  }, [username, user?.id, profileQ.data?.username]);
 
   /* ── Profile save ── */
   async function saveProfile() {
     if (!user) return;
     if (!fullName.trim()) return toast.error("Name cannot be empty");
     setSavingProfile(true);
-    const { error } = await supabase
-      .from("profiles")
-      .update({
-        full_name: fullName.trim(),
-        username: username.trim() || null,
-        bio: bio.trim() || null,
-        location: location.trim() || null,
-        work: work.trim() || null,
-        education: education.trim() || null,
-        phone: phone.trim() || null,
-        website: website.trim() || null,
-        skills: skills.length ? skills : [],
-        social_links: links,
-        name_color: nameColor || null,
-        show_banner: profileQ.data?.show_banner ?? true,
-      } as any)
-      .eq("id", user.id);
-    setSavingProfile(false);
-    if (error) return toast.error(error.message);
-    toast.success("Profile saved");
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ["profile-full"] }),
-      qc.refetchQueries({ queryKey: ["profile-full"] }),
-    ]);
+    try {
+      const normalizedNewUser = username.trim().toLowerCase();
+      const currentStoredUser = (profileQ.data?.username || "").toLowerCase();
+      if (normalizedNewUser && normalizedNewUser !== currentStoredUser) {
+        await doChangeUsername({ data: { username: normalizedNewUser } });
+      }
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          full_name: fullName.trim(),
+          bio: bio.trim() || null,
+          location: location.trim() || null,
+          work: work.trim() || null,
+          education: education.trim() || null,
+          phone: phone.trim() || null,
+          website: website.trim() || null,
+          skills: skills.length ? skills : [],
+          social_links: links,
+          name_color: nameColor || null,
+          show_banner: profileQ.data?.show_banner ?? true,
+        } as any)
+        .eq("id", user.id);
+      if (error) throw new Error(error.message);
+      toast.success("Saved to: Account Profile & Public URL (Database)");
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["profile-full"] }),
+        qc.refetchQueries({ queryKey: ["profile-full"] }),
+      ]);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save profile");
+    } finally {
+      setSavingProfile(false);
+    }
   }
 
   /* ── Avatar ── */
@@ -2522,10 +2544,10 @@ export default function SettingsPage() {
                     )}
                   </div>
                   {usernameAvailable === true && (
-                    <p className="text-[10px] text-emerald-600 mt-0.5">Username is available</p>
+                    <p className="text-[10px] text-emerald-600 mt-0.5">{usernameStatusMsg || "Username is available"}</p>
                   )}
                   {usernameAvailable === false && (
-                    <p className="text-[10px] text-destructive mt-0.5">Username taken</p>
+                    <p className="text-[10px] text-destructive mt-0.5">{usernameStatusMsg || "Username unavailable"}</p>
                   )}
                 </Field>
                 <Field label="Email">

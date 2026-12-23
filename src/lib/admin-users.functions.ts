@@ -4,21 +4,32 @@ import { createClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-async function assertAdmin(userId: string) {
-  // Always grant immediate super_admin clearance to platform owner
+async function getCallerRoles(userId: string): Promise<string[]> {
   const { data: userAuth } = await supabaseAdmin.auth.admin.getUserById(userId);
-  if (userAuth?.user?.email?.toLowerCase() === "vishwajeetsrk@gmail.com") {
-    return;
-  }
-
   const { data, error } = await supabaseAdmin
     .from("user_roles")
     .select("role")
     .eq("user_id", userId);
   if (error) throw new Error(error.message);
   const roles = (data ?? []).map((r) => r.role);
+  if (userAuth?.user?.email?.toLowerCase() === "vishwajeetsrk@gmail.com" && !roles.includes("super_admin")) {
+    roles.push("super_admin");
+  }
+  return roles;
+}
+
+async function assertAdmin(userId: string) {
+  const roles = await getCallerRoles(userId);
   if (!roles.includes("super_admin") && !roles.includes("admin")) {
     throw new Error("Forbidden: admin or super_admin only");
+  }
+  return roles;
+}
+
+async function assertSuperAdmin(userId: string) {
+  const roles = await getCallerRoles(userId);
+  if (!roles.includes("super_admin")) {
+    throw new Error("Forbidden: super_admin privileges required for administrative role escalation");
   }
 }
 
@@ -234,11 +245,31 @@ export const adminSetUserRoles = createServerFn({ method: "POST" })
       .object({
         userId: z.string().uuid(),
         roles: z.array(appRoleSchema).max(10),
+        reason: z.string().max(500).optional(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.userId);
+    const callerRoles = await assertAdmin(context.userId);
+
+    const { data: prevRows } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", data.userId);
+    const previousRoles = (prevRows ?? []).map((r) => r.role);
+    const unique = Array.from(new Set(data.roles));
+
+    // Prevent non-super_admin admins from granting or revoking super_admin/admin roles
+    const touchesSuperAdmin =
+      unique.includes("super_admin") !== previousRoles.includes("super_admin");
+    const touchesAdmin =
+      unique.includes("admin") !== previousRoles.includes("admin");
+
+    if ((touchesSuperAdmin || touchesAdmin) && !callerRoles.includes("super_admin")) {
+      throw new Error(
+        "Forbidden: Only a super_admin may grant or revoke admin/super_admin roles.",
+      );
+    }
 
     if (
       data.userId === context.userId &&
@@ -247,8 +278,6 @@ export const adminSetUserRoles = createServerFn({ method: "POST" })
     ) {
       throw new Error("You cannot remove admin access from your own account");
     }
-
-    const unique = Array.from(new Set(data.roles));
 
     const { error: delErr } = await supabaseAdmin
       .from("user_roles")
@@ -261,6 +290,18 @@ export const adminSetUserRoles = createServerFn({ method: "POST" })
       const { error: insErr } = await supabaseAdmin.from("user_roles").insert(rows as any);
       if (insErr) throw new Error(insErr.message);
     }
+
+    // Write immutable audit log for every role mutation
+    try {
+      await supabaseAdmin.from("admin_audit_logs").insert({
+        admin_id: context.userId,
+        action: "role_change",
+        entity_type: "user_roles",
+        entity_id: data.userId,
+        changes: { before: previousRoles, after: unique, reason: data.reason || null },
+      } as any);
+    } catch {}
+
     return { ok: true, roles: unique };
   });
 
@@ -277,7 +318,13 @@ export const adminCreateUser = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.userId);
+    const callerRoles = await assertAdmin(context.userId);
+    if (
+      (data.roles.includes("super_admin") || data.roles.includes("admin")) &&
+      !callerRoles.includes("super_admin")
+    ) {
+      throw new Error("Forbidden: Only a super_admin may create admin or super_admin accounts.");
+    }
 
     const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
       email: data.email,
@@ -301,6 +348,16 @@ export const adminCreateUser = createServerFn({ method: "POST" })
       .from("profiles")
       .update({ full_name: data.fullName, email: data.email })
       .eq("id", newUserId);
+
+    try {
+      await supabaseAdmin.from("admin_audit_logs").insert({
+        admin_id: context.userId,
+        action: "admin_create_user",
+        entity_type: "users",
+        entity_id: newUserId,
+        changes: { roles: unique, email: data.email },
+      } as any);
+    } catch {}
 
     return { ok: true, userId: newUserId };
   });

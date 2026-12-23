@@ -197,7 +197,7 @@ export const CANONICAL_PLANS: Record<string, CanonicalPlan> = {
 
 export const CANONICAL_PAYMENT_PROVIDERS = {
   PRIMARY: "razorpay",
-  SECONDARY: "cashfree",
+  SECONDARY: null,
 } as const;
 
 export const DEFAULT_TAX_CONFIG = {

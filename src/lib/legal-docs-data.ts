@@ -12,7 +12,7 @@ export const DOC_CONTENTS: Record<string, string> = {
 <p>Learnify AI provides online learning resources, interactive coding playgrounds, project blueprinters, career tools (Resume Builder, ATS Checker, Mock Interviews), and AI-assisted educational mentorship. Users must provide accurate, current registration information and maintain password confidentiality.</p>
 
 <h3>3. Subscription Tiers & Billing Rules</h3>
-<p>Paid subscriptions (Pro at ₹199/month, Career Pro at ₹499/month) provide access to specified features and monthly AI credit quotas as detailed on our Pricing page. Payments are securely processed via Razorpay (primary) and Cashfree (secondary) in Indian Rupees (INR ₹). Subscriptions auto-renew periodically unless cancelled via Account Settings.</p>
+<p>Paid subscriptions (Pro at ₹199/month, Career Pro at ₹499/month) provide access to specified features and monthly AI credit quotas as detailed on our Pricing page. Payments are securely processed via Razorpay in Indian Rupees (INR ₹). Subscriptions auto-renew periodically unless cancelled via Account Settings.</p>
 
 <h3>4. Cancellation & Access Retention</h3>
 <p>When you cancel a subscription, your cancellation is scheduled immediately and auto-renewal is terminated. You will retain complete, uninterrupted access to all plan features until the end of your current paid billing period, after which your account seamlessly transitions to the Free tier without loss of progress or certificates.</p>
@@ -30,10 +30,11 @@ export const DOC_CONTENTS: Record<string, string> = {
 
 <h3>2. Information We Collect</h3>
 <ul>
-  <li><strong>Account Credentials:</strong> Name, verified email address, phone number (where provided), and profile preferences.</li>
-  <li><strong>Learning Telemetry:</strong> Course completion rates, playground submissions, quiz scores, and certificate verifications.</li>
-  <li><strong>AI Interaction Logs:</strong> Prompt topics, token latency, and operation types necessary for credit accounting and abuse prevention.</li>
-  <li><strong>Billing Records:</strong> Transaction IDs, order identifiers, and payment status returned by certified payment processors (Razorpay and Cashfree). <em>We never store card numbers, CVVs, or bank passwords on our servers.</em></li>
+  <li><strong>Account Credentials:</strong> Name, verified email address, phone number (where provided), username, and profile visibility preferences.</li>
+  <li><strong>Learning Telemetry & Career Profile:</strong> Course completion rates, playground submissions, quiz scores, resume drafts, confirmed skills, roadmaps, and certificate verifications.</li>
+  <li><strong>AI Interaction & Interview Logs:</strong> Prompt topics, AI mentor conversations, memory settings (which you can clear or disable in Settings), token latency, and operation types necessary for credit ledger accounting and abuse prevention.</li>
+  <li><strong>Camera & Microphone Usage:</strong> Used strictly locally in your browser during live Mock Interview practice sessions when explicitly permitted by you; media permissions and device states are verified before capture.</li>
+  <li><strong>Billing Records:</strong> Transaction IDs, order identifiers, subscription status, and invoices returned by our certified payment processor (Razorpay). <em>We never store card numbers, CVVs, or bank passwords on our servers.</em></li>
 </ul>
 
 <h3>3. How We Use Information</h3>
@@ -43,7 +44,7 @@ export const DOC_CONTENTS: Record<string, string> = {
 <p>You may request data export or complete account deletion at any time by contacting support.learnifyai@gmail.com. Upon verified request, personal identifiable information is securely purged in accordance with statutory retention obligations.</p>
 
 <h3>5. Regional Localization & Zero-GPS Detection</h3>
-<p>Learnify AI does not collect or store precise GPS geolocation data, latitude, or longitude to determine your country, language, or currency. Localization relies solely on authenticated profile preferences, browser language settings, and coarse network IP-country headers. Pricing is canonically denominated in Indian Rupees (INR ₹), and multi-currency processing is handled by certified payment gateways (Razorpay and Cashfree) without persisting card credentials.</p>
+<p>Learnify AI does not collect or store precise GPS geolocation data, latitude, or longitude to determine your country, language, or currency. Localization relies solely on authenticated profile preferences, browser language settings, and coarse network IP-country headers. Pricing is canonically denominated in Indian Rupees (INR ₹), and multi-currency processing is handled by Razorpay without persisting card credentials.</p>
 `,
 
   "cancellation-refund": `
@@ -77,7 +78,7 @@ export const DOC_CONTENTS: Record<string, string> = {
 <p>For payment, delivery, cancellation or access issues, contact Learnify AI through <a href="mailto:support.learnifyai@gmail.com">support.learnifyai@gmail.com</a> or the official support and grievance channels displayed on the website. Please provide the order ID, transaction reference, registered email address and relevant payment details. Never share passwords, OTPs or full card details.</p>
 
 <h3>8. Legal Compliance</h3>
-<p>This policy does not remove or restrict any non-waivable rights or remedies available to consumers under applicable Indian law. It applies consistently to Razorpay and Cashfree transactions and is reviewed and updated when relevant legal or payment-provider requirements change.</p>
+<p>This policy does not remove or restrict any non-waivable rights or remedies available to consumers under applicable Indian law (including the Digital Personal Data Protection Act, 2023 and DPDP Rules, 2025 framework). It applies consistently to all Razorpay transactions and is reviewed and updated when relevant legal or payment-provider requirements change.</p>
 `,
 
   "digital-delivery": `

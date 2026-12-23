@@ -158,7 +158,7 @@ const FEATURES = [
       {
         icon: Wallet,
         title: "Wallet & Integrated Payments",
-        desc: "Cashfree-powered wallet with UPI/card/netbanking top-ups, course purchases, creator payouts, and downloadable invoices.",
+        desc: "Razorpay-powered checkout & wallet with UPI/card/netbanking, course purchases, creator payouts, and downloadable invoices.",
       },
       {
         icon: Trophy,
