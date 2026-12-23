@@ -2525,22 +2525,22 @@ function DemoVideoManager() {
   const doGetSignedUploadUrl = useServerFn(adminGetSignedDemoUploadUrl);
 
   const ACTION_TOOLS = [
-    { id: "ai-tutor", name: "AI Tutor", description: "Personal AI teacher, notes & interactive study help" },
-    { id: "resume", name: "Resume Builder", description: "ATS-friendly resume creation in minutes" },
-    { id: "ats", name: "ATS Checker", description: "Resume scanner, keyword scoring & feedback" },
-    { id: "mock-interview", name: "Interview Prep", description: "AI voice & video technical and HR interview prep" },
-    { id: "roadmap", name: "Career Roadmap", description: "Step-by-step career path milestones & gap analysis" },
-    { id: "portfolio", name: "Portfolio Builder", description: "Personal portfolio website & showcase generator" },
-    { id: "linkedin", name: "LinkedIn Optimizer", description: "Headline, summary & experience ATS enhancer" },
-    { id: "analytics", name: "Career Analytics", description: "Skill progression, metrics & wage insights" },
-    { id: "internships", name: "Internship Tracker", description: "Application status pipeline & deadline tracker" },
-    { id: "skillgap", name: "Skill Gap Analysis", description: "Real-time missing competencies vs target roles" },
-    { id: "ikigai", name: "Career Finder", description: "Passion, mission, vocation & profession discovery" },
-    { id: "job-board", name: "Job Board Sync", description: "Aggregated hiring opportunities matching profile" },
-    { id: "github-audit", name: "GitHub Auditor", description: "Repository cleanliness, commits & code quality" },
-    { id: "guides", name: "Skill Roadmaps", description: "Curated learning paths & domain curriculum guides" },
-    { id: "agents", name: "AI Agents", description: "Autonomous career assistants & research bots" },
-    { id: "certificate", name: "Certificate Generator", description: "Verified credentials with QR codes" },
+    { id: "ai-tutor", name: "AI Tutor", description: "Personal AI teacher, notes & interactive study help", route: "/ai-tutor" },
+    { id: "resume", name: "Resume Builder", description: "ATS-friendly resume creation in minutes", route: "/career-studio?tab=resume" },
+    { id: "ats", name: "ATS Checker", description: "Resume scanner, keyword scoring & feedback", route: "/career-studio?tab=ats" },
+    { id: "mock-interview", name: "Interview Prep", description: "AI voice & video technical and HR interview prep", route: "/career-studio?tab=interview" },
+    { id: "roadmap", name: "Career Roadmap", description: "Step-by-step career path milestones & gap analysis", route: "/career-studio?tab=roadmap" },
+    { id: "portfolio", name: "Portfolio Builder", description: "Personal portfolio website & showcase generator", route: "/career-studio?tab=portfolio" },
+    { id: "linkedin", name: "LinkedIn Optimizer", description: "Headline, summary & experience ATS enhancer", route: "/career-studio?tab=linkedin" },
+    { id: "analytics", name: "Career Analytics", description: "Skill progression, metrics & wage insights", route: "/career-studio?tab=analytics" },
+    { id: "internships", name: "Internship Tracker", description: "Application status pipeline & deadline tracker", route: "/career-studio?tab=agents" },
+    { id: "skillgap", name: "Skill Gap Analysis", description: "Real-time missing competencies vs target roles", route: "/career-studio?tab=skillgap" },
+    { id: "ikigai", name: "Career Finder", description: "Passion, mission, vocation & profession discovery", route: "/career-studio?tab=overview" },
+    { id: "job-board", name: "Job Board Sync", description: "Aggregated hiring opportunities matching profile", route: "/career-studio?tab=job-board" },
+    { id: "github-audit", name: "GitHub Auditor", description: "Repository cleanliness, commits & code quality", route: "/career-studio?tab=overview" },
+    { id: "guides", name: "Skill Roadmaps", description: "Curated learning paths & domain curriculum guides", route: "/career-studio?tab=guides" },
+    { id: "agents", name: "AI Agents", description: "Autonomous career assistants & research bots", route: "/career-studio?tab=agents" },
+    { id: "certificate", name: "Certificate Generator", description: "Verified credentials with QR codes", route: "/certificates" },
   ];
 
   // Tour Video Query
@@ -2606,6 +2606,7 @@ function DemoVideoManager() {
       });
       toast.success("Tour demo video saved");
       qc.invalidateQueries({ queryKey: ["admin-demo-video"] });
+      qc.invalidateQueries({ queryKey: ["public-demo-videos"] });
     } catch (e: any) {
       toast.error(e?.message || "Save failed");
     } finally {
@@ -2623,6 +2624,7 @@ function DemoVideoManager() {
       setVideoUrl("");
       toast.success("Tour demo video removed");
       qc.invalidateQueries({ queryKey: ["admin-demo-video"] });
+      qc.invalidateQueries({ queryKey: ["public-demo-videos"] });
     } catch (e: any) {
       toast.error(e?.message || "Delete failed");
     } finally {
@@ -2651,6 +2653,7 @@ function DemoVideoManager() {
       toast.success(`Video saved for ${ACTION_TOOLS.find((t) => t.id === selectedToolId)?.name}`);
       qc.invalidateQueries({ queryKey: ["admin-action-demo-videos"] });
       qc.invalidateQueries({ queryKey: ["site-settings-action-demo-videos"] });
+      qc.invalidateQueries({ queryKey: ["public-demo-videos"] });
     } catch (e: any) {
       toast.error(e?.message || "Save failed");
     } finally {
@@ -2675,6 +2678,7 @@ function DemoVideoManager() {
       toast.success("Demo video removed. Card reverted to interactive demo.");
       qc.invalidateQueries({ queryKey: ["admin-action-demo-videos"] });
       qc.invalidateQueries({ queryKey: ["site-settings-action-demo-videos"] });
+      qc.invalidateQueries({ queryKey: ["public-demo-videos"] });
     } catch (e: any) {
       toast.error(e?.message || "Remove failed");
     } finally {
@@ -2786,7 +2790,7 @@ function DemoVideoManager() {
 
           {/* Active Tool Editor */}
           <div className="border border-border/80 rounded-xl p-4 bg-muted/20 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h4 className="font-bold text-sm text-foreground">{currentTool.name} Demo Video</h4>
                 <p className="text-xs text-muted-foreground">{currentTool.description}</p>
@@ -2796,6 +2800,23 @@ function DemoVideoManager() {
                   Video Active
                 </Badge>
               )}
+            </div>
+
+            {/* Live Display Destinations */}
+            <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-muted-foreground">
+                Displays in: <strong className="text-foreground">Landing Page (&ldquo;See Learnify AI In Action&rdquo;)</strong> &amp; <strong className="text-foreground">In-App Tool Header (&ldquo;Watch Demo&rdquo;)</strong>
+              </span>
+              <div className="flex items-center gap-3 shrink-0">
+                <a href="/#demos" target="_blank" rel="noreferrer" className="text-primary font-semibold hover:underline">
+                  View on Homepage &rarr;
+                </a>
+                {currentTool.route && (
+                  <a href={currentTool.route} target="_blank" rel="noreferrer" className="text-primary font-semibold hover:underline">
+                    Open Tool &rarr;
+                  </a>
+                )}
+              </div>
             </div>
 
             {/* Video preview */}
@@ -4293,7 +4314,7 @@ function FaqsManager() {
       {
         question: "What payment methods do you accept?",
         answer:
-          "We accept all major credit cards, debit cards, UPI, Net Banking, and popular wallets through our secure payment partner Cashfree.",
+          "We accept all major credit cards, debit cards, UPI, Net Banking, and wallets securely via Razorpay with 18% GST tax invoices.",
         category: "Billing",
         order_index: 60,
         published: true,
@@ -4317,7 +4338,7 @@ function FaqsManager() {
       {
         question: "Is my payment information secure?",
         answer:
-          "Absolutely. We use PCI-compliant payment processing through Cashfree. Your card details are never stored on our servers.",
+          "Absolutely. All checkouts and subscriptions are verified server-side via Razorpay PCI-DSS compliant checkout. Card details are never stored on our servers.",
         category: "Billing",
         order_index: 90,
         published: true,
@@ -4375,7 +4396,7 @@ function FaqsManager() {
       {
         question: "Is my data secure?",
         answer:
-          "Yes, we use SSL encryption, secure payment processing, and follow industry best practices for data protection. Your data is stored securely on Cloudflare.",
+          "Yes, we use HTTPS/SSL encryption, Razorpay verified payment processing, and Supabase PostgreSQL with Row-Level Security (RLS) policies.",
         category: "Technical",
         order_index: 160,
         published: true,
@@ -4407,7 +4428,7 @@ function FaqsManager() {
       {
         question: "What is the AI Tutor and how does it work?",
         answer:
-          "The AI Tutor is an intelligent chatbot powered by GPT-4 that can explain concepts, debug code, answer questions, and guide you through your learning journey in real-time.",
+          "The AI Tutor is routed through Learnify's central AI Gateway to explain concepts, debug code, generate study notes, and guide your learning path with metered AI credits.",
         category: "Technical",
         order_index: 200,
         published: true,

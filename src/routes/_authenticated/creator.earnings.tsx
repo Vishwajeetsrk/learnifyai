@@ -198,7 +198,7 @@ function CreatorEarningsPage() {
         },
       });
 
-      const txId = `CF-PAYOUT-${Math.random().toString(36).substring(2, 9).toUpperCase()}`;
+      const txId = `RZP-PAYOUT-${Math.random().toString(36).substring(2, 9).toUpperCase()}`;
       setPayoutSuccess({
         txId,
         amount: numAmt,
@@ -257,17 +257,23 @@ function CreatorEarningsPage() {
               Paid course enrollments credit your creator wallet automatically after checkout.
             </p>
           </div>
-          <Button
-            size="sm"
-            onClick={() => {
-              setPayoutAmount(available > 0 ? String(Math.min(available, 1000)) : "100");
-              setWithdrawModalOpen(true);
-            }}
-            disabled={available < 100}
-            className="cursor-pointer gap-2 shadow-sm font-semibold"
-          >
-            <ArrowDownToLine className="h-4 w-4" /> Request Payout
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild size="sm" variant="outline" className="text-xs">
+              <Link to="/settings">Payout Settings</Link>
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                setPayoutAmount(available > 0 ? String(Math.min(available, 1000)) : "100");
+                setWithdrawModalOpen(true);
+              }}
+              disabled={available < 100}
+              title={available < 100 ? "Minimum ₹100 available balance required to request payout" : "Request Bank or UPI Payout"}
+              className="cursor-pointer gap-2 shadow-sm font-semibold"
+            >
+              <ArrowDownToLine className="h-4 w-4" /> Request Payout
+            </Button>
+          </div>
         </div>
 
         <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">

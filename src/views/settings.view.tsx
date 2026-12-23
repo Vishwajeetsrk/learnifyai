@@ -3343,9 +3343,20 @@ export default function SettingsPage() {
             {isCreator && (
               <>
                 <div className="rounded-2xl border bg-card p-5 sm:p-6 shadow-sm space-y-4">
-                  <h2 className="font-display font-semibold flex items-center gap-2">
-                    <Globe className="h-4 w-4 text-primary" /> Payout method
-                  </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-display font-semibold flex items-center gap-2">
+                        <Globe className="h-4 w-4 text-primary" /> Payout method
+                      </h2>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Configure your Indian Bank Account (IMPS/NEFT) or UPI VPA for Razorpay creator settlements (Min ₹100).
+                      </p>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={saveExtra} disabled={savingExtra} className="h-8 text-xs cursor-pointer">
+                      {savingExtra ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+                      Save Payout Method
+                    </Button>
+                  </div>
                   <Field label="Method">
                     <Select
                       value={payout.method ?? "bank"}
@@ -3355,8 +3366,8 @@ export default function SettingsPage() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="upi">UPI</SelectItem>
-                        <SelectItem value="bank">Bank transfer</SelectItem>
+                        <SelectItem value="upi">UPI (Instant VPA)</SelectItem>
+                        <SelectItem value="bank">Bank transfer (IMPS / NEFT)</SelectItem>
                       </SelectContent>
                     </Select>
                   </Field>
@@ -3365,7 +3376,7 @@ export default function SettingsPage() {
                       <Input
                         value={payout.upi_id ?? ""}
                         onChange={(e) => setPayout({ ...payout, upi_id: e.target.value })}
-                        placeholder="name@bank"
+                        placeholder="yourname@okaxis / yourname@ybl"
                       />
                     </Field>
                   ) : (
@@ -3374,18 +3385,24 @@ export default function SettingsPage() {
                         <Input
                           value={payout.account_name ?? ""}
                           onChange={(e) => setPayout({ ...payout, account_name: e.target.value })}
+                          placeholder="Full name as on bank account"
                         />
                       </Field>
                       <Field label="IFSC">
                         <Input
                           value={payout.ifsc ?? ""}
-                          onChange={(e) => setPayout({ ...payout, ifsc: e.target.value })}
+                          maxLength={11}
+                          onChange={(e) => setPayout({ ...payout, ifsc: e.target.value.toUpperCase() })}
+                          placeholder="e.g. HDFC0001234"
+                          className="font-mono uppercase"
                         />
                       </Field>
                       <Field label="Account number" className="sm:col-span-2">
                         <Input
                           value={payout.account_number ?? ""}
                           onChange={(e) => setPayout({ ...payout, account_number: e.target.value })}
+                          placeholder="Enter bank account number"
+                          className="font-mono"
                         />
                       </Field>
                     </div>

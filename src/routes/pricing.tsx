@@ -49,7 +49,8 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { FaqDrawer } from "@/components/ui/faq-drawer";
+import { FaqDrawer, type FaqCard } from "@/components/ui/faq-drawer";
+import { getPublicFaqs } from "@/lib/admin-content.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
@@ -1364,65 +1365,9 @@ function PricingPage() {
           </div>
         </div>
 
-        {/* ========== FAQ (Tactile Card-Index Drawer) ========== */}
+        {/* ========== FAQ (Tactile Card-Index Drawer — Live Admin Managed) ========== */}
         <section id="faq-section" className="w-full py-12 md:py-16">
-          <FaqDrawer
-            label="Pricing & Billing"
-            title="Questions before you sign."
-            lead="Everything you need to know about plans, ₹99 single courses, 18% GST tax invoices, and creator revenue."
-            drawer="Learnify · Pricing"
-            count={7}
-            open="1"
-            single={true}
-            finish="auto"
-            cards={[
-              {
-                id: "course-pricing",
-                tab: "Courses",
-                q: "How does the ₹99 course pricing work?",
-                a: "Individual courses and website templates can be purchased ala-carte for just ₹99 with lifetime access, free future updates, and a verifiable digital certificate of technical mastery.",
-              },
-              {
-                id: "career-pro-perks",
-                tab: "Career Pro",
-                q: "What is included with Career Pro?",
-                a: "Career Pro provides all-access entry to 50+ production website templates with full source-code ZIP export, AI interview simulations, interactive Scrimba workshops, and high-DPI verified credentials.",
-              },
-              {
-                id: "payment-methods",
-                tab: "UPI & Cards",
-                q: "What payment methods are supported in India?",
-                a: "We support instant UPI (Google Pay, PhonePe, Paytm, BHIM), all major Credit/Debit Cards (Visa, Mastercard, RuPay), NetBanking from 50+ Indian banks, and supported international credit cards via Razorpay.",
-              },
-              {
-                id: "gst-invoices",
-                tab: "GST Invoices",
-                q: "Do you issue official GST tax invoices?",
-                a: "Yes. All transactions include 18% GST (CGST 9% + SGST 9% or IGST 18%) with complete HSN/SAC codes (998431). You can input your business GSTIN during checkout for input tax credit.",
-              },
-              {
-                id: "cancellation",
-                tab: "Cancellation",
-                q: "Can I cancel my subscription at any time?",
-                a: "Yes, you can cancel your subscription with one click from your billing dashboard. You will continue to have full Pro access until the end of your current billing cycle with zero renewal charges.",
-              },
-              {
-                id: "refund-guarantee",
-                tab: "Guarantee",
-                q: "What is the 7-day money-back guarantee?",
-                a: "If you are unsatisfied with Career Pro for any reason, request a refund within 7 days. If you have exported fewer than 2 source ZIPs, you receive a 100% full refund with an official GST credit note.",
-              },
-              {
-                id: "creator-earnings",
-                tab: "Creators",
-                q: "How do creator payouts and commissions work?",
-                a: "Educators and UI designers earn 80% on all course and template sales. Payouts are transferred automatically to your verified Indian bank account or UPI VPA every week.",
-              },
-            ]}
-            askNote="Have a custom enterprise training requirement or bulk team query?"
-            askLabel="Contact Billing"
-            askHref="mailto:support.learnifyai@gmail.com"
-          />
+          <PricingLiveFaqSection />
         </section>
 
 
@@ -1728,5 +1673,90 @@ export function PricingCard({
         </div>
       </div>
     </div>
+  );
+}
+
+const PRICING_FALLBACK_CARDS: readonly FaqCard[] = [
+  {
+    id: "course-pricing",
+    tab: "Courses",
+    q: "How does the ₹99 course pricing work?",
+    a: "Individual courses and website templates can be purchased ala-carte for just ₹99 with lifetime access, free future updates, and a verifiable digital certificate of technical mastery.",
+  },
+  {
+    id: "career-pro-perks",
+    tab: "Career Pro",
+    q: "What is included with Career Pro?",
+    a: "Career Pro provides all-access entry to 50+ production website templates with full source-code ZIP export, AI interview simulations, interactive Scrimba workshops, and high-DPI verified credentials.",
+  },
+  {
+    id: "payment-methods",
+    tab: "UPI & Cards",
+    q: "What payment methods are supported in India?",
+    a: "We support instant UPI (Google Pay, PhonePe, Paytm, BHIM), all major Credit/Debit Cards (Visa, Mastercard, RuPay), NetBanking from 50+ Indian banks, and supported international credit cards via Razorpay.",
+  },
+  {
+    id: "gst-invoices",
+    tab: "GST Invoices",
+    q: "Do you issue official GST tax invoices?",
+    a: "Yes. All transactions include 18% GST (CGST 9% + SGST 9% or IGST 18%) with complete HSN/SAC codes (998431). You can input your business GSTIN during checkout for input tax credit.",
+  },
+  {
+    id: "cancellation",
+    tab: "Cancellation",
+    q: "Can I cancel my subscription at any time?",
+    a: "Yes, you can cancel your subscription with one click from your billing dashboard. You will continue to have full Pro access until the end of your current billing cycle with zero renewal charges.",
+  },
+  {
+    id: "refund-guarantee",
+    tab: "Guarantee",
+    q: "What is the 7-day money-back guarantee?",
+    a: "If you are unsatisfied with Career Pro for any reason, request a refund within 7 days. If you have exported fewer than 2 source ZIPs, you receive a 100% full refund with an official GST credit note.",
+  },
+  {
+    id: "creator-earnings",
+    tab: "Creators",
+    q: "How do creator payouts and commissions work?",
+    a: "Educators and UI designers earn 80% on all course and template sales. Payouts are transferred automatically to your verified Indian bank account or UPI VPA via Razorpay.",
+  },
+];
+
+function PricingLiveFaqSection() {
+  const fetchFaqs = useServerFn(getPublicFaqs);
+  const { data: dbFaqs } = useQuery({
+    queryKey: ["public-faqs"],
+    queryFn: () => fetchFaqs(),
+    staleTime: 30_000,
+  });
+
+  const liveCards: readonly FaqCard[] = useMemo(() => {
+    if (!dbFaqs || dbFaqs.length === 0) return PRICING_FALLBACK_CARDS;
+    const priority = dbFaqs.filter((f) =>
+      ["Billing", "Plans & Pricing", "Pricing", "Certificates", "Creators"].includes(f.category)
+    );
+    const chosen = priority.length >= 3 ? priority : dbFaqs;
+    return chosen.slice(0, 12).map((f) => ({
+      id: f.id,
+      tab: f.category || "FAQ",
+      q: f.question,
+      a: f.answer,
+    }));
+  }, [dbFaqs]);
+
+  return (
+    <FaqDrawer
+      label="Pricing & Billing"
+      title="Questions before you sign."
+      lead="Everything you need to know about plans, ₹99 single courses, 18% GST tax invoices, and creator revenue."
+      drawer="Learnify · Pricing"
+      count={Math.max(3, Math.min(12, liveCards.length))}
+      open="1"
+      single={true}
+      finish="auto"
+      cards={liveCards}
+      askNote="Have a custom enterprise training requirement or bulk team query?"
+      askLabel="Contact Billing"
+      askHref="mailto:support.learnifyai@gmail.com"
+    />
   );
 }

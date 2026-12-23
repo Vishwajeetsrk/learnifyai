@@ -56,7 +56,7 @@ function CreatorHub() {
 
       const courseIds = (courses ?? []).map((c) => c.id);
 
-      const [{ count: subs }, lessonsRes, enrollmentsRes] = await Promise.all([
+      const [{ count: subs }, lessonsRes, enrollmentsRes, walletCreditsRes] = await Promise.all([
         supabase
           .from("creator_subscriptions")
           .select("*", { count: "exact", head: true })
@@ -67,6 +67,13 @@ function CreatorHub() {
         courseIds.length
           ? supabase.from("enrollments").select("course_id").in("course_id", courseIds)
           : Promise.resolve({ data: [] as { course_id: string }[] }),
+        supabase
+          .from("wallet_transactions")
+          .select("amount_inr, description")
+          .eq("user_id", uid)
+          .eq("type", "credit")
+          .eq("status", "completed")
+          .ilike("description", "Creator earning:%"),
       ]);
 
       const lessons = lessonsRes.data ?? [];
@@ -101,11 +108,16 @@ function CreatorHub() {
         enrollByCourse.set(e.course_id, (enrollByCourse.get(e.course_id) ?? 0) + 1),
       );
 
-      // Earnings = sum(enrollments × price) per course
-      const earnings = (courses ?? []).reduce(
+      // Verified wallet credits take precedence over price*enrollment estimates
+      const enrollmentEarnings = (courses ?? []).reduce(
         (sum, c) => sum + (enrollByCourse.get(c.id) ?? 0) * Number(c.price_inr ?? 0),
         0,
       );
+      const walletEarnings = (walletCreditsRes.data ?? []).reduce(
+        (sum: number, tx: any) => sum + Number(tx.amount_inr ?? 0),
+        0,
+      );
+      const earnings = Math.max(walletEarnings, enrollmentEarnings);
 
       const totalEnrolls = enrolls.length;
 

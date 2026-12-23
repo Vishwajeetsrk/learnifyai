@@ -145,6 +145,7 @@ import {
   removeUserSkillEvidence,
   getUserIntegrationStatuses,
 } from "@/lib/career-os.functions";
+import { getPublicDemoVideos } from "@/lib/admin-content.functions";
 
 export const Route = createFileRoute("/_authenticated/career-studio")({
   head: () => ({ meta: [{ title: "Career Studio — Learnify AI" }] }),
@@ -219,6 +220,31 @@ function CareerStudioHub() {
   const ActiveIcon = activeTabInfo.icon;
   const username = user?.user_metadata?.user_name || user?.user_metadata?.preferred_username || "";
 
+  const fetchDemoVideosFn = useServerFn(getPublicDemoVideos);
+  const { data: demoVideosData } = useQuery({
+    queryKey: ["public-demo-videos"],
+    queryFn: () => fetchDemoVideosFn(),
+    staleTime: 60_000,
+  });
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
+
+  const demoKeyByTab: Record<string, string> = {
+    interview: "mock-interview",
+    resume: "resume",
+    ats: "ats",
+    roadmap: "roadmap",
+    portfolio: "portfolio",
+    linkedin: "linkedin",
+    analytics: "analytics",
+    skillgap: "skillgap",
+    "job-board": "job-board",
+    guides: "guides",
+    agents: "agents",
+    overview: "ai-tutor",
+  };
+  const currentToolDemoUrl =
+    demoVideosData?.actionVideos?.[demoKeyByTab[activeTab] || activeTab]?.videoUrl || "";
+
   return (
     <AppShell>
       {/* ── Header ── */}
@@ -236,8 +262,20 @@ function CareerStudioHub() {
             </div>
           </div>
 
-          {/* Single unified menu button — same on all screen sizes */}
-          <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
+          <div className="flex items-center gap-2">
+            {currentToolDemoUrl && (
+              <button
+                type="button"
+                onClick={() => setDemoModalOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 font-semibold text-xs border border-emerald-400/30 transition-colors cursor-pointer"
+                title={`Watch ${activeTabInfo.label} Demo Video`}
+              >
+                <MonitorPlay className="h-3.5 w-3.5 text-emerald-300" />
+                <span className="hidden sm:inline">Watch Demo</span>
+              </button>
+            )}
+            {/* Single unified menu button — same on all screen sizes */}
+            <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
             <DialogTrigger asChild>
               <button
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-sm border border-white/20 transition-colors backdrop-blur-sm cursor-pointer"
@@ -295,8 +333,32 @@ function CareerStudioHub() {
               </div>
             </DialogContent>
           </Dialog>
+          </div>
         </div>
       </div>
+
+      {/* In-App Tool Demo Video Modal */}
+      {currentToolDemoUrl && (
+        <Dialog open={demoModalOpen} onOpenChange={setDemoModalOpen}>
+          <DialogContent className="w-[95%] max-w-3xl p-4 sm:p-6 rounded-2xl bg-card border shadow-2xl">
+            <DialogHeader className="pb-2">
+              <DialogTitle className="text-base font-bold flex items-center gap-2">
+                <MonitorPlay className="h-4 w-4 text-primary" />
+                {activeTabInfo.label} — Official Video Walkthrough
+              </DialogTitle>
+            </DialogHeader>
+            <div className="rounded-xl overflow-hidden bg-black border aspect-video">
+              <video
+                src={currentToolDemoUrl}
+                controls
+                autoPlay
+                playsInline
+                className="w-full h-full object-contain"
+              />
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* ── Sticky Fast-Scroll Tool Pills Bar ── */}
       <div className="sticky top-16 z-30 bg-background/95 backdrop-blur-md border-b border-border/60 py-2 px-3 sm:px-6">

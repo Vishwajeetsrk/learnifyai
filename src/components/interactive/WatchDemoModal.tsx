@@ -91,7 +91,7 @@ const TOUR_STEPS = [
       {
         title: "Course Creators",
         subtitle: "80/20 Revenue Split",
-        desc: "Publish paid courses or cohort programs. Keep 80% of all sales with automated Cashfree payouts directly to your bank account.",
+        desc: "Publish paid courses or cohort programs. Keep 80% of all sales with automated Razorpay payouts directly to your bank account.",
         items: ["Free or Paid Creator Plans", "Automated GST Invoicing & Tax handling"],
         color: "emerald",
         icon: DollarSign,

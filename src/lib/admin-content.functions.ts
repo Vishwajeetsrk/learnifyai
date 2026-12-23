@@ -775,4 +775,26 @@ export const getPublicDemoVideos = createServerFn({ method: "GET" }).handler(asy
   };
 });
 
+export interface PublicFaqItem {
+  id: string;
+  question: string;
+  answer: string;
+  category: string;
+  order_index: number;
+}
+
+export const getPublicFaqs = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await (supabaseAdmin as any)
+    .from("faqs")
+    .select("id, question, answer, category, order_index")
+    .eq("published", true)
+    .order("order_index", { ascending: true });
+
+  if (error) {
+    return [] as PublicFaqItem[];
+  }
+  return (data ?? []) as PublicFaqItem[];
+});
+
 

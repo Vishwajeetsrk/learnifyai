@@ -54,9 +54,41 @@ export function CreatorRevenueBento({
     }).format(c);
   };
 
-  const courseRoyalties = Math.round(gross * 0.65);
-  const mentorshipEarnings = Math.round(gross * 0.25);
-  const assetEarnings = Math.round(gross * 0.10);
+  // Calculate genuine revenue streams strictly from actual creatorCredits rows
+  const { courseRoyalties, mentorshipEarnings, assetEarnings } = useMemo(() => {
+    if (!creatorCredits || creatorCredits.length === 0) {
+      return {
+        courseRoyalties: gross,
+        mentorshipEarnings: 0,
+        assetEarnings: 0,
+      };
+    }
+    let coursesSum = 0;
+    let mentorSum = 0;
+    let assetSum = 0;
+    for (const tx of creatorCredits) {
+      const amt = Number(tx?.amount_inr || 0);
+      const desc = String(tx?.description || "").toLowerCase();
+      if (desc.includes("session") || desc.includes("mentor") || desc.includes("coaching")) {
+        mentorSum += amt;
+      } else if (desc.includes("asset") || desc.includes("template") || desc.includes("project")) {
+        assetSum += amt;
+      } else {
+        coursesSum += amt;
+      }
+    }
+    return {
+      courseRoyalties: coursesSum,
+      mentorshipEarnings: mentorSum,
+      assetEarnings: assetSum,
+    };
+  }, [creatorCredits, gross]);
+
+  const totalVolume = courseRoyalties + mentorshipEarnings + assetEarnings;
+  const coursePct = totalVolume > 0 ? Math.round((courseRoyalties / totalVolume) * 100) : 0;
+  const mentorPct = totalVolume > 0 ? Math.round((mentorshipEarnings / totalVolume) * 100) : 0;
+  const assetPct = totalVolume > 0 ? Math.max(0, 100 - coursePct - mentorPct) : 0;
+  const canWithdraw = available >= 100;
 
   const milestoneGoal = 100000;
   const milestoneProgress = Math.min(100, Math.round((gross / milestoneGoal) * 100));
@@ -87,7 +119,7 @@ export function CreatorRevenueBento({
             </h2>
           </div>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1 max-w-2xl">
-            Live course sales, 1-on-1 mentorship bookings, project asset royalties, and instant Cashfree payouts.
+            Live course sales, 1-on-1 mentorship bookings, and project asset royalties settled via Razorpay Bank &amp; UPI payouts.
           </p>
         </div>
 
@@ -109,17 +141,11 @@ export function CreatorRevenueBento({
           </div>
 
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10">
-            <img
-              src={avatarUrl}
-              alt={creatorName}
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).src =
-                  "https://api.dicebear.com/7.x/bottts/svg?seed=Creator";
-              }}
-              className="w-6 h-6 rounded-full object-cover ring-1 ring-emerald-500/50"
-            />
-            <span className="text-xs font-medium text-zinc-200">{creatorName}</span>
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <div className="w-6 h-6 rounded-full bg-emerald-600/30 border border-emerald-400/50 flex items-center justify-center text-[10px] font-bold text-emerald-200 shrink-0">
+              {(creatorName || "C").charAt(0).toUpperCase()}
+            </div>
+            <span className="text-xs font-medium text-zinc-200 truncate max-w-[140px]">{creatorName}</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
           </div>
         </div>
       </div>
@@ -135,7 +161,7 @@ export function CreatorRevenueBento({
                 Revenue Streams Breakdown
               </span>
               <span className="text-xs font-mono text-emerald-400 font-semibold flex items-center gap-1">
-                <ArrowUpRight className="h-3 w-3" /> +14.2% MoM
+                {creatorCredits.length > 0 ? `${creatorCredits.length} verified credit${creatorCredits.length === 1 ? "" : "s"}` : "No credits yet"}
               </span>
             </div>
 
@@ -148,9 +174,15 @@ export function CreatorRevenueBento({
 
             {/* Visual Stream Bar */}
             <div className="mt-5 h-3 w-full rounded-full bg-white/5 overflow-hidden flex p-0.5 gap-1">
-              <div style={{ width: "65%" }} className="h-full rounded-full bg-emerald-500" title="Course Sales 65%" />
-              <div style={{ width: "25%" }} className="h-full rounded-full bg-blue-500" title="Mentorship 25%" />
-              <div style={{ width: "10%" }} className="h-full rounded-full bg-purple-500" title="Assets 10%" />
+              {totalVolume > 0 ? (
+                <>
+                  {coursePct > 0 && <div style={{ width: `${coursePct}%` }} className="h-full rounded-full bg-emerald-500" title={`Course Sales ${coursePct}%`} />}
+                  {mentorPct > 0 && <div style={{ width: `${mentorPct}%` }} className="h-full rounded-full bg-blue-500" title={`Mentorship ${mentorPct}%`} />}
+                  {assetPct > 0 && <div style={{ width: `${assetPct}%` }} className="h-full rounded-full bg-purple-500" title={`Assets ${assetPct}%`} />}
+                </>
+              ) : (
+                <div className="h-full w-full rounded-full bg-white/10" />
+              )}
             </div>
 
             {/* Channels List */}
@@ -161,13 +193,13 @@ export function CreatorRevenueBento({
                     <BookOpen className="h-4 w-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-semibold text-white">Course Royalties (70% share)</h4>
+                    <h4 className="text-xs font-semibold text-white">Course Royalties (70%–80% share)</h4>
                     <p className="text-[10px] text-zinc-400">Paid enrollments directly credited</p>
                   </div>
                 </div>
                 <div className="text-right">
                   <span className="text-xs font-bold font-mono text-white">{formatMoney(courseRoyalties)}</span>
-                  <p className="text-[10px] text-emerald-400 font-mono">65% of volume</p>
+                  <p className="text-[10px] text-emerald-400 font-mono">{coursePct}% of volume</p>
                 </div>
               </div>
 
@@ -183,7 +215,7 @@ export function CreatorRevenueBento({
                 </div>
                 <div className="text-right">
                   <span className="text-xs font-bold font-mono text-white">{formatMoney(mentorshipEarnings)}</span>
-                  <p className="text-[10px] text-blue-400 font-mono">25% of volume</p>
+                  <p className="text-[10px] text-blue-400 font-mono">{mentorPct}% of volume</p>
                 </div>
               </div>
 
@@ -193,13 +225,13 @@ export function CreatorRevenueBento({
                     <Code className="h-4 w-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-semibold text-white">Digital Project Assets & Code</h4>
-                    <p className="text-[10px] text-zinc-400">Starter templates & boilerplate sales</p>
+                    <h4 className="text-xs font-semibold text-white">Digital Project Assets &amp; Code</h4>
+                    <p className="text-[10px] text-zinc-400">Starter templates &amp; boilerplate sales</p>
                   </div>
                 </div>
                 <div className="text-right">
                   <span className="text-xs font-bold font-mono text-white">{formatMoney(assetEarnings)}</span>
-                  <p className="text-[10px] text-purple-400 font-mono">10% of volume</p>
+                  <p className="text-[10px] text-purple-400 font-mono">{assetPct}% of volume</p>
                 </div>
               </div>
             </div>
@@ -208,9 +240,9 @@ export function CreatorRevenueBento({
           <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs text-zinc-400">
             <span className="flex items-center gap-1.5 text-emerald-400">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Cashfree Instant Settlement Active
+              Razorpay Bank &amp; UPI Settlement Ready
             </span>
-            <span className="font-mono">Direct Bank Transfer</span>
+            <span className="font-mono">IMPS / NEFT / UPI</span>
           </div>
         </div>
 
@@ -261,18 +293,26 @@ export function CreatorRevenueBento({
           </div>
 
           {/* Payout SLA Pill */}
-          <div className="rounded-2xl border border-white/10 bg-zinc-950/60 p-4 backdrop-blur-xl flex items-center justify-between">
+          <div className="rounded-2xl border border-white/10 bg-zinc-950/60 p-4 backdrop-blur-xl flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400 shrink-0">
                 <CheckCircle2 className="h-4 w-4" />
               </div>
               <div>
                 <h4 className="text-xs font-semibold text-white">Payout Clearing SLA</h4>
-                <p className="text-[10px] text-zinc-400">Cashfree Payouts: &lt; 2 Hours avg</p>
+                <p className="text-[10px] text-zinc-400">Razorpay Payouts: Instant UPI / IMPS (Min ₹100)</p>
               </div>
             </div>
-            <Badge variant="outline" className="border-emerald-500/30 text-emerald-400 bg-emerald-500/10 text-[10px]">
-              Ready to Withdraw
+            <Badge
+              variant="outline"
+              className={cn(
+                "text-[10px]",
+                canWithdraw
+                  ? "border-emerald-500/30 text-emerald-400 bg-emerald-500/10"
+                  : "border-amber-500/30 text-amber-300 bg-amber-500/10",
+              )}
+            >
+              {canWithdraw ? "Ready to Withdraw" : `₹${Math.max(1, Math.ceil(100 - available))} more to withdraw`}
             </Badge>
           </div>
         </div>
