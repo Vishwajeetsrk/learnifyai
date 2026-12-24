@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import {
   Activity,
   Server,
@@ -22,11 +23,21 @@ import {
   Wrench,
   Sparkles,
   FileText,
+  Film,
+  Check,
+  X,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getSystemHealth, getQueueStatus, type SystemDiagnosticIssue } from "@/lib/system-health.functions";
+import {
+  getAdminStorageHealthOverview,
+  reviewCreatorStorageRequest,
+  type CreatorStorageRequest,
+  type VideoUploadDiagnostic,
+} from "@/lib/creator-storage.functions";
+import { formatBytesCompact } from "@/lib/video-upload-pipeline";
 import { cn } from "@/lib/utils";
 
 function StatusBadge({ status }: { status: string }) {
@@ -73,9 +84,13 @@ const SERVICE_CONFIG = [
 ];
 
 export function SystemHealthView() {
+  const qc = useQueryClient();
   const healthFn = useServerFn(getSystemHealth);
   const queueFn = useServerFn(getQueueStatus);
+  const storageOverviewFn = useServerFn(getAdminStorageHealthOverview);
+  const reviewRequestFn = useServerFn(reviewCreatorStorageRequest);
   const [severityFilter, setSeverityFilter] = useState<string>("ALL");
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
 
   const {
     data: health,
@@ -92,6 +107,36 @@ export function SystemHealthView() {
     queryFn: () => queueFn({}),
     refetchInterval: 30000,
   });
+
+  const { data: storageOverview } = useQuery({
+    queryKey: ["admin-storage-health"],
+    queryFn: () => storageOverviewFn({}),
+    refetchInterval: 30000,
+  });
+
+  async function handleReviewRequest(req: CreatorStorageRequest, decision: "approved" | "declined") {
+    setReviewingId(req.id);
+    try {
+      await reviewRequestFn({
+        data: {
+          requestId: req.id,
+          decision,
+          approvedMb: decision === "approved" ? req.requestedMb : undefined,
+        },
+      });
+      toast.success(
+        decision === "approved"
+          ? `Approved ${req.creatorName} for ${(req.requestedMb / 1024).toFixed(1)} GB quota`
+          : `Declined storage request from ${req.creatorName}`,
+      );
+      qc.invalidateQueries({ queryKey: ["admin-storage-health"] });
+      qc.invalidateQueries({ queryKey: ["system-health"] });
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to update request");
+    } finally {
+      setReviewingId(null);
+    }
+  }
 
   if (isLoading) {
     return (
@@ -293,6 +338,167 @@ export function SystemHealthView() {
           </div>
         </Card>
       </div>
+
+      {/* Video & Storage Scale Center: Buckets, Creator Space Applications & Live Failure Diagnostics */}
+      {storageOverview && (
+        <Card className="p-5 rounded-xl border shadow-sm space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-sm font-bold flex items-center gap-2">
+                <Film className="h-4 w-4 text-primary" /> Video &amp; Storage Scale Center
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                Monitor active storage caps, review creator quota requests, and inspect exact upload failure causes.
+              </p>
+            </div>
+            <Badge
+              variant="outline"
+              className={cn(
+                "text-[11px]",
+                storageOverview.r2Enabled
+                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                  : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30",
+              )}
+            >
+              {storageOverview.r2Enabled
+                ? "Cloudflare R2 Active · 5 GB/file · 0 Egress"
+                : "Supabase Storage Mode · Add R2 env vars for 10 GB Free + 5 GB/file"}
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {storageOverview.buckets.map((b) => (
+              <div key={b.id} className="rounded-xl border bg-muted/30 p-3 text-xs space-y-1">
+                <div className="flex items-center justify-between font-bold">
+                  <span className="font-mono">{b.name}</span>
+                  <Badge variant="secondary" className="text-[10px]">
+                    {b.public ? "Public" : "Private"}
+                  </Badge>
+                </div>
+                <div className="text-muted-foreground">
+                  Max Object:{" "}
+                  <strong className="text-foreground">
+                    {b.fileSizeLimitBytes ? formatBytesCompact(b.fileSizeLimitBytes) : "Plan Default (50 MB Free)"}
+                  </strong>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Pending & Recent Creator Storage Requests */}
+          <div className="space-y-2.5">
+            <h5 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Creator Storage Requests ({storageOverview.requests.length})
+            </h5>
+            {storageOverview.requests.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No creator storage upgrade requests yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {storageOverview.requests.slice(0, 10).map((req) => (
+                  <div
+                    key={req.id}
+                    className="rounded-xl border bg-background p-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="space-y-0.5 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold">{req.creatorName}</span>
+                        <span className="text-muted-foreground font-mono">{req.creatorEmail}</span>
+                        <Badge
+                          variant={
+                            req.status === "approved"
+                              ? "default"
+                              : req.status === "declined"
+                                ? "destructive"
+                                : "secondary"
+                          }
+                          className="text-[10px] uppercase"
+                        >
+                          {req.status}
+                        </Badge>
+                      </div>
+                      <p className="text-muted-foreground">
+                        Used {formatBytesCompact(req.usedBytes)} / {req.currentQuotaMb} MB → Requests{" "}
+                        <strong className="text-foreground">{(req.requestedMb / 1024).toFixed(1)} GB</strong> · &ldquo;{req.reason}&rdquo;
+                      </p>
+                    </div>
+                    {req.status === "pending" && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          size="sm"
+                          className="h-8 text-xs bg-[#347A3D] hover:bg-[#245F30] text-white"
+                          disabled={reviewingId === req.id}
+                          onClick={() => handleReviewRequest(req, "approved")}
+                        >
+                          <Check className="h-3.5 w-3.5 mr-1" /> Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 text-xs text-destructive"
+                          disabled={reviewingId === req.id}
+                          onClick={() => handleReviewRequest(req, "declined")}
+                        >
+                          <X className="h-3.5 w-3.5 mr-1" /> Decline
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Live Upload Failure & Telemetry Feed */}
+          <div className="space-y-2.5">
+            <h5 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Recent Video Upload Telemetry ({storageOverview.diagnostics.length})
+            </h5>
+            {storageOverview.diagnostics.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No video upload telemetry recorded yet.</p>
+            ) : (
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                {storageOverview.diagnostics.slice(0, 15).map((log: VideoUploadDiagnostic) => (
+                  <div
+                    key={log.id}
+                    className={cn(
+                      "rounded-xl border p-3 text-xs space-y-1",
+                      log.status === "failed"
+                        ? "border-red-500/30 bg-red-500/5"
+                        : "border-emerald-500/20 bg-emerald-500/5",
+                    )}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Badge
+                          variant={log.status === "failed" ? "destructive" : "default"}
+                          className="text-[10px] uppercase"
+                        >
+                          {log.status === "failed" ? log.errorCode || "FAILED" : log.backend.toUpperCase()}
+                        </Badge>
+                        <span className="font-semibold truncate max-w-[240px]">{log.fileName}</span>
+                        <span className="text-muted-foreground font-mono">
+                          ({formatBytesCompact(log.originalBytes)}
+                          {log.uploadedBytes > 0 && log.uploadedBytes !== log.originalBytes
+                            ? ` → ${formatBytesCompact(log.uploadedBytes)}`
+                            : ""}
+                          )
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground font-mono">
+                        {log.userEmail} · {new Date(log.timestamp).toLocaleString()}
+                      </span>
+                    </div>
+                    <p className="text-muted-foreground">{log.message}</p>
+                    {log.howToFix && (
+                      <p className="text-primary font-medium">Fix: {log.howToFix}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </Card>
+      )}
 
       {queue && (
         <Card className="p-4 rounded-xl border shadow-sm">

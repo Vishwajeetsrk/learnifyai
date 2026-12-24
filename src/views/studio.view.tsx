@@ -30,7 +30,11 @@ import {
   Video as VideoIcon,
   HelpCircle,
   GripVertical,
+  HardDrive,
+  Gauge,
+  Zap,
 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { cn, getCleanBannerUrl } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
 import { runAiTool } from "@/lib/ai-tools.functions";
@@ -75,6 +79,11 @@ import {
   ensureVideoBucketCapacity,
   getCloudflareR2PresignedUploadUrl,
 } from "@/lib/admin-content.functions";
+import {
+  getMyCreatorStorageStatus,
+  requestCreatorStorageUpgrade,
+  logVideoUploadEvent,
+} from "@/lib/creator-storage.functions";
 import { ThumbnailEditor } from "@/components/ThumbnailEditor";
 import { RichLessonEditor } from "@/components/courses/RichLessonEditor";
 import {
@@ -243,6 +252,38 @@ export default function StudioPage() {
   const [autoCompleting, setAutoCompleting] = useState<string | null>(null);
   const [autoCompleteResult, setAutoCompleteResult] = useState<any>(null);
   const autoCompleteFn = useServerFn(autoCompleteCourse);
+  const getStorageStatusFn = useServerFn(getMyCreatorStorageStatus);
+  const requestSpaceFn = useServerFn(requestCreatorStorageUpgrade);
+
+  const [spaceModalOpen, setSpaceModalOpen] = useState(false);
+  const [requestedMb, setRequestedMb] = useState<number>(2048);
+  const [spaceReason, setSpaceReason] = useState("");
+  const [submittingSpace, setSubmittingSpace] = useState(false);
+
+  const storageQuery = useQuery({
+    enabled: isCreator,
+    queryKey: ["creator-storage-status"],
+    queryFn: () => getStorageStatusFn({}),
+    staleTime: 30_000,
+  });
+
+  async function submitStorageRequest() {
+    if (spaceReason.trim().length < 5) {
+      return toast.error("Please briefly describe what courses or videos you plan to upload.");
+    }
+    setSubmittingSpace(true);
+    try {
+      await requestSpaceFn({ data: { requestedMb, reason: spaceReason.trim() } });
+      toast.success("Storage upgrade request sent to Admin for review!");
+      setSpaceModalOpen(false);
+      setSpaceReason("");
+      qc.invalidateQueries({ queryKey: ["creator-storage-status"] });
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to submit storage request");
+    } finally {
+      setSubmittingSpace(false);
+    }
+  }
 
   const handleAutoComplete = async (courseId: string) => {
     setAutoCompleting(courseId);
@@ -402,6 +443,135 @@ export default function StudioPage() {
             </Button>
           </div>
         </div>
+
+        {/* Creator Storage Capacity & Scale Bar */}
+        {storageQuery.data && (
+          <div className="mt-5 rounded-2xl border bg-card/80 backdrop-blur-sm p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex-1 min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 font-semibold text-foreground">
+                  <HardDrive className="h-4 w-4 text-primary shrink-0" />
+                  <span>Creator Video Storage</span>
+                  <Badge variant="outline" className="text-[10px]">
+                    {storageQuery.data.r2Enabled
+                      ? "Cloudflare R2 · Up to 5 GB/file"
+                      : storageQuery.data.bucketLimitBytes > 60 * 1024 * 1024
+                        ? "Supabase Pro · Up to 2 GB/file"
+                        : "Free Tier · Auto-Compressed <44 MB/file"}
+                  </Badge>
+                </div>
+                <span className="font-mono text-muted-foreground">
+                  {formatBytesCompact(storageQuery.data.usedBytes)} / {storageQuery.data.quotaMb >= 1024 ? `${(storageQuery.data.quotaMb / 1024).toFixed(1)} GB` : `${storageQuery.data.quotaMb} MB`}
+                </span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all duration-500",
+                    storageQuery.data.usedBytes / (storageQuery.data.quotaMb * 1024 * 1024) > 0.85
+                      ? "bg-amber-500"
+                      : "bg-[#347A3D]",
+                  )}
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.max(
+                        2,
+                        Math.round(
+                          (storageQuery.data.usedBytes / (storageQuery.data.quotaMb * 1024 * 1024)) * 100,
+                        ),
+                      ),
+                    )}%`,
+                  }}
+                />
+              </div>
+              {storageQuery.data.pendingRequest && (
+                <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                  Pending request: upgrading to{" "}
+                  {(storageQuery.data.pendingRequest.requestedMb / 1024).toFixed(1)} GB — awaiting admin approval.
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 text-xs gap-1.5"
+                onClick={() => setSpaceModalOpen(true)}
+              >
+                <Zap className="h-3.5 w-3.5 text-primary" />
+                Need More Space?
+              </Button>
+            </div>
+          </div>
+        )}
+
+        <Dialog open={spaceModalOpen} onOpenChange={setSpaceModalOpen}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <HardDrive className="h-5 w-5 text-primary" /> Expand Creator Video Storage
+              </DialogTitle>
+              <DialogDescription>
+                Apply for more platform quota or use zero-cost Unlisted YouTube / Cloudflare R2 for unlimited 4K lessons.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs space-y-1">
+                <p className="font-semibold text-emerald-700 dark:text-emerald-300">
+                  Free Unlimited 4K Option (Instant · 0 Quota Used)
+                </p>
+                <p className="text-muted-foreground">
+                  Upload 1.45 GB+ videos as <strong>Unlisted on YouTube</strong> and paste the URL in Lesson Editor — students get smooth adaptive streaming (360p–4K) with zero platform storage limits.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs font-semibold">Requested Platform Quota</Label>
+                <div className="grid grid-cols-4 gap-2">
+                  {[
+                    { mb: 1024, label: "1 GB" },
+                    { mb: 2048, label: "2 GB" },
+                    { mb: 5120, label: "5 GB" },
+                    { mb: 10240, label: "10 GB" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.mb}
+                      type="button"
+                      onClick={() => setRequestedMb(opt.mb)}
+                      className={cn(
+                        "py-2 rounded-lg border text-xs font-semibold transition cursor-pointer",
+                        requestedMb === opt.mb
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-card hover:bg-muted",
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Course / Curriculum Reason</Label>
+                <Textarea
+                  rows={3}
+                  value={spaceReason}
+                  onChange={(e) => setSpaceReason(e.target.value)}
+                  placeholder="e.g. Publishing a 24-lesson Full-Stack Bootcamp with HD screen recordings (~1.8 GB total)."
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setSpaceModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={submitStorageRequest} disabled={submittingSpace}>
+                {submittingSpace && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                Submit Request to Admin
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         <div className="mt-6 rounded-2xl border bg-card shadow-card overflow-hidden">
           {coursesQuery.isLoading ? (
@@ -1781,6 +1951,8 @@ function LessonForm({
   const transcribeFn = useServerFn(getLessonTranscriptFull);
   const ensureBucketFn = useServerFn(ensureVideoBucketCapacity);
   const getR2UrlFn = useServerFn(getCloudflareR2PresignedUploadUrl);
+  const logUploadFn = useServerFn(logVideoUploadEvent);
+  const qc = useQueryClient();
   const [searchingVideo, setSearchingVideo] = useState(false);
   const [generatingNotes, setGeneratingNotes] = useState(false);
   const [generatingVideo, setGeneratingVideo] = useState(false);
@@ -1996,6 +2168,17 @@ function LessonForm({
 
       updateField("videoUrl", publicUrl);
       toast.success(`Video uploaded cleanly (${formatBytesCompact(fileToUpload.size)})`);
+      qc.invalidateQueries({ queryKey: ["creator-storage-status"] });
+      void logUploadFn({
+        data: {
+          fileName: f.name,
+          originalBytes: f.size,
+          uploadedBytes: fileToUpload.size,
+          backend: cap?.r2Enabled ? "r2" : "supabase",
+          status: "success",
+          message: `Uploaded cleanly (${formatBytesCompact(fileToUpload.size)})`,
+        },
+      }).catch(() => {});
 
       if (thumbDataUrl) {
         const { data: courseData } = await supabase
@@ -2018,7 +2201,28 @@ function LessonForm({
       if (err?.message === "Upload cancelled") {
         toast.info("Video upload cancelled");
       } else {
-        toast.error(err?.message ?? "Error uploading video");
+        const msg = err?.message ?? "Error uploading video";
+        toast.error(msg);
+        const errorCode = msg.includes("413") || msg.toLowerCase().includes("bucket") || msg.toLowerCase().includes("50 mb")
+          ? "413_BUCKET_LIMIT"
+          : msg.toLowerCase().includes("r2")
+            ? "R2_UPLOAD_ERROR"
+            : "UPLOAD_FAILED";
+        void logUploadFn({
+          data: {
+            fileName: f.name,
+            originalBytes: f.size,
+            uploadedBytes: 0,
+            backend: "supabase",
+            status: "failed",
+            errorCode,
+            message: msg,
+            howToFix:
+              errorCode === "413_BUCKET_LIMIT"
+                ? "Configure Cloudflare R2 (10 GB free) or upgrade Supabase Pro; for short clips (<20m) Auto HD targets <44 MB."
+                : "Verify network connection, CORS rules, and storage credentials in Admin System Health.",
+          },
+        }).catch(() => {});
       }
     } finally {
       setUploadingVideo(false);
@@ -2293,41 +2497,87 @@ function LessonForm({
                 )}
               </div>
             ) : uploadingVideo ? (
-              <div className="mt-2 rounded-xl border border-primary/25 bg-primary/5 p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-foreground flex items-center gap-1.5">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                    {uploadProgress?.stage === "compressing"
-                      ? "Compressing Video Locally"
-                      : uploadProgress?.stage === "uploading"
-                      ? "Resumable 6 MB Chunked Upload"
-                      : "Preparing Upload"}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-primary">
-                      {uploadProgress?.percent ?? 0}%
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => uploadAbortRef.current?.abort()}
-                      className="text-[11px] font-semibold text-rose-500 hover:underline cursor-pointer"
-                    >
-                      Cancel
-                    </button>
+              <AnimatePresence>
+                <motion.div
+                  initial={{ opacity: 0, y: 6, scale: 0.99 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  className="mt-2 rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/8 via-card to-emerald-500/5 p-4 space-y-3 shadow-sm"
+                >
+                  {/* 4-Step Animated Stage Pills */}
+                  <div className="grid grid-cols-4 gap-1.5 text-[10px]">
+                    {[
+                      { id: "inspecting", label: "1. Inspect" },
+                      { id: "compressing", label: "2. Optimize" },
+                      { id: "uploading", label: "3. Upload" },
+                      { id: "finalizing", label: "4. Publish" },
+                    ].map((st, idx) => {
+                      const stages = ["inspecting", "compressing", "uploading", "finalizing"];
+                      const currIdx = stages.indexOf(uploadProgress?.stage || "inspecting");
+                      const done = idx < currIdx;
+                      const active = idx === currIdx;
+                      return (
+                        <div
+                          key={st.id}
+                          className={cn(
+                            "rounded-lg px-2 py-1 text-center font-semibold border transition-all",
+                            done
+                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                              : active
+                                ? "bg-primary/15 text-primary border-primary/40 animate-pulse"
+                                : "bg-muted/40 text-muted-foreground border-transparent",
+                          )}
+                        >
+                          {st.label}
+                        </div>
+                      );
+                    })}
                   </div>
-                </div>
-                <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-                  <div
-                    className="h-full bg-primary transition-all duration-300 rounded-full"
-                    style={{ width: `${uploadProgress?.percent ?? 5}%` }}
-                  />
-                </div>
-                {uploadProgress?.detail && (
-                  <p className="text-[11px] text-muted-foreground font-mono">
-                    {uploadProgress.detail}
-                  </p>
-                )}
-              </div>
+
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-foreground flex items-center gap-1.5">
+                      <Gauge className="h-3.5 w-3.5 text-primary animate-pulse" />
+                      {uploadProgress?.stage === "compressing"
+                        ? "Optimizing HD Video Locally"
+                        : uploadProgress?.stage === "uploading"
+                          ? "High-Speed Chunked Upload"
+                          : uploadProgress?.stage === "finalizing"
+                            ? "Generating Preview & CDN Link"
+                            : "Inspecting Video Metadata"}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-primary">
+                        {uploadProgress?.percent ?? 0}%
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => uploadAbortRef.current?.abort()}
+                        className="text-[11px] font-semibold text-rose-500 hover:underline cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="relative h-2.5 w-full rounded-full bg-muted overflow-hidden">
+                    <motion.div
+                      className="h-full rounded-full bg-gradient-to-r from-[#347A3D] via-emerald-500 to-teal-400"
+                      initial={{ width: "4%" }}
+                      animate={{ width: `${Math.max(4, uploadProgress?.percent ?? 5)}%` }}
+                      transition={{ duration: 0.25, ease: "easeOut" }}
+                    />
+                  </div>
+
+                  {uploadProgress?.detail && (
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono">
+                      <span>{uploadProgress.detail}</span>
+                      {uploadProgress.originalBytes > 0 && (
+                        <span>{formatBytesCompact(uploadProgress.originalBytes)}</span>
+                      )}
+                    </div>
+                  )}
+                </motion.div>
+              </AnimatePresence>
             ) : lastUploadSavings ? (
               <p className="text-[11px] text-emerald-600 font-medium">{lastUploadSavings}</p>
             ) : null}

@@ -322,17 +322,71 @@ export const getSystemHealth = createServerFn({ method: "GET" })
       });
     }
 
-    // 7. Storage health (check media bucket)
+    // 7. Storage health & Video Scaling Readiness (Supabase buckets + Cloudflare R2 + Upload failures)
+    const r2Configured = Boolean(
+      process.env.R2_ACCOUNT_ID &&
+        process.env.R2_ACCESS_KEY_ID &&
+        process.env.R2_SECRET_ACCESS_KEY &&
+        process.env.R2_BUCKET &&
+        process.env.R2_PUBLIC_URL,
+    );
     try {
       const { data: buckets } = await supabaseAdmin.storage.listBuckets();
       const mediaBucket = buckets?.find((b: any) => b.name === "media");
+      const communityBucket = buckets?.find((b: any) => b.name === "community-uploads");
+      const communityLimit = communityBucket?.file_size_limit ? Number(communityBucket.file_size_limit) : 50 * 1024 * 1024;
       results.storage = {
         status: mediaBucket ? "healthy" : "degraded",
         state: mediaBucket ? "HEALTHY" : "DEGRADED",
         buckets: buckets?.length ?? 0,
+        r2Enabled: r2Configured,
+        note: r2Configured
+          ? "Cloudflare R2 connected (5 GB/file · 0 egress)"
+          : `Supabase Storage (${Math.round(communityLimit / (1024 * 1024))} MB bucket cap · Auto-Compress <44 MB)`,
         lastCheck: nowIso,
-        owner: "Storage",
+        owner: "Storage & Video",
       };
+
+      // Check upload diagnostics and pending creator storage upgrade requests
+      const [{ data: diagSetting }, { data: reqSetting }] = await Promise.all([
+        supabaseAdmin.from("site_settings").select("value").eq("key", "video_upload_diagnostics").maybeSingle(),
+        supabaseAdmin.from("site_settings").select("value").eq("key", "creator_storage_requests").maybeSingle(),
+      ]);
+
+      const diagList: any[] = diagSetting?.value ? JSON.parse(String(diagSetting.value)) : [];
+      const recentFailed = diagList.filter((d) => d.status === "failed");
+      if (recentFailed.length > 0) {
+        const latest = recentFailed[0];
+        issues.push({
+          id: "video-upload-failures",
+          severity: "HIGH",
+          category: "Video Storage",
+          title: `${recentFailed.length} recent Creator video upload failure(s)`,
+          whatIsWrong: `${latest.fileName}: ${latest.message}`,
+          whyItMatters: "Creators cannot publish raw >50 MB video files when Supabase Free Tier cap is hit.",
+          affectedUsers: `${new Set(recentFailed.map((f) => f.userEmail)).size} creator(s)`,
+          howToFix: latest.howToFix || "Configure free Cloudflare R2 (10 GB free, zero egress) or keep Auto HD <44 MB enabled.",
+          suggestedAction: "Inspect Video & Storage Scale Center below",
+          count: recentFailed.length,
+        });
+      }
+
+      const reqList: any[] = reqSetting?.value ? JSON.parse(String(reqSetting.value)) : [];
+      const pendingReqs = reqList.filter((r) => r.status === "pending");
+      if (pendingReqs.length > 0) {
+        issues.push({
+          id: "creator-storage-requests",
+          severity: "MEDIUM",
+          category: "Creator Quotas",
+          title: `${pendingReqs.length} creator storage upgrade request(s) awaiting review`,
+          whatIsWrong: `${pendingReqs[0].creatorName} requested ${Math.round(pendingReqs[0].requestedMb / 1024 * 10) / 10} GB.`,
+          whyItMatters: "Creators needing more storage wait for approval or external video guidance.",
+          affectedUsers: `${pendingReqs.length} creator(s)`,
+          howToFix: "Approve or decline requests in the Storage & Video Scale Center below.",
+          suggestedAction: "Review creator storage applications",
+          count: pendingReqs.length,
+        });
+      }
     } catch (e: any) {
       results.storage = { status: "error", state: "FAILING", error: e.message, lastCheck: nowIso };
     }
