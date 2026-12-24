@@ -65,7 +65,7 @@ export const DEFAULT_PRODUCT_UPDATES: ProductUpdate[] = [
     title: "Learnify Studio, Multi-Video Playlists & Realtime Explainer Engine",
     summary: "Introducing continuous multi-video curriculums, cute practice checkpoints, and instant video download.",
     mediaType: "video",
-    mediaUrl: "https://assets.mixkit.co/videos/preview/mixkit-code-on-a-computer-screen-40763-large.mp4",
+    mediaUrl: "/videos/remotion-demo.mp4",
     badge: "Major Release",
     bulletPoints: [
       "Continuous multi-video playlist engine for complete curriculums (HTML, Java, Python, React, AI)",

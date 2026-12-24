@@ -5,9 +5,34 @@ interface CustomVideoPlayerProps {
   src: string;
   poster?: string;
   autoPlay?: boolean;
+  onVideoError?: (message: string) => void;
 }
 
-export function CustomVideoPlayer({ src, poster, autoPlay = false }: CustomVideoPlayerProps) {
+function getYoutubeEmbedUrl(raw: string): string | null {
+  try {
+    const match = raw.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{6,})/);
+    if (!match) return null;
+    return `https://www.youtube.com/embed/${match[1]}?autoplay=1&rel=0&modestbranding=1`;
+  } catch {
+    return null;
+  }
+}
+
+export function CustomVideoPlayer({ src, poster, autoPlay = false, onVideoError }: CustomVideoPlayerProps) {
+  const youtubeEmbed = getYoutubeEmbedUrl(src || "");
+  if (youtubeEmbed) {
+    return (
+      <div className="relative w-full h-full bg-black overflow-hidden">
+        <iframe
+          src={youtubeEmbed}
+          title="Video Player"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+          className="w-full h-full border-0"
+        />
+      </div>
+    );
+  }
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
@@ -49,11 +74,12 @@ export function CustomVideoPlayer({ src, poster, autoPlay = false }: CustomVideo
     const onError = () => {
       setHasError(true);
       const err = video.error;
-      if (err?.code === MediaError.MEDIA_ERR_ABORTED) setErrorMsg("Video loading aborted");
-      else if (err?.code === MediaError.MEDIA_ERR_NETWORK)
-        setErrorMsg("Network error while loading video");
-      else if (err?.code === MediaError.MEDIA_ERR_DECODE) setErrorMsg("Video decoding error");
-      else setErrorMsg("This video format is not supported");
+      let msg = "This video format is not supported";
+      if (err?.code === MediaError.MEDIA_ERR_ABORTED) msg = "Video loading aborted";
+      else if (err?.code === MediaError.MEDIA_ERR_NETWORK) msg = "Network error while loading video";
+      else if (err?.code === MediaError.MEDIA_ERR_DECODE) msg = "Video decoding error";
+      setErrorMsg(msg);
+      onVideoError?.(msg);
     };
     const onCanPlay = () => {
       if (autoPlay && isMuted) {
@@ -174,7 +200,7 @@ export function CustomVideoPlayer({ src, poster, autoPlay = false }: CustomVideo
         ref={videoRef}
         src={src}
         poster={poster}
-        className="w-full h-full object-cover"
+        className="w-full h-full object-contain bg-black"
         playsInline
         preload="metadata"
         muted={isMuted}

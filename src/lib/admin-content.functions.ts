@@ -688,43 +688,6 @@ export const getPublicDemoVideos = createServerFn({ method: "GET" }).handler(asy
     }
   }
 
-  // Also check Supabase Storage 'media/demo-videos' for any directly uploaded demo clips
-  try {
-    const { data: storageFiles } = await supabaseAdmin.storage
-      .from("media")
-      .list("demo-videos", { limit: 100, sortBy: { column: "created_at", order: "desc" } });
-
-    for (const file of storageFiles || []) {
-      if (!file.name || file.name.startsWith(".")) continue;
-      if (!/\.(mp4|webm|mov|m4v)$/i.test(file.name)) continue;
-      const toolPrefix = file.name.split(/-\d+\./)[0];
-      const { data: pubData } = supabaseAdmin.storage
-        .from("media")
-        .getPublicUrl(`demo-videos/${file.name}`);
-      if (toolPrefix && pubData?.publicUrl && !actionVideos[toolPrefix]?.videoUrl) {
-        actionVideos[toolPrefix] = { videoUrl: pubData.publicUrl, autoplay: true };
-      }
-    }
-  } catch {
-    // storage bucket may not exist in all environments
-  }
-
-  const allDemos: PublicDemoVideoEntry[] = [];
-  const seenUrls = new Set<string>();
-  const pushUnique = (entry: PublicDemoVideoEntry) => {
-    const clean = entry.videoUrl?.trim();
-    if (!clean || seenUrls.has(clean)) return;
-    seenUrls.add(clean);
-    allDemos.push({ ...entry, videoUrl: clean });
-  };
-
-  pushUnique({
-    id: "platform-tour",
-    title: "Learnify AI Platform Walkthrough",
-    videoUrl: tourVideoUrl,
-    source: "tour",
-  });
-
   const TOOL_LABELS: Record<string, string> = {
     "ai-tutor": "AI Tutor Demo",
     resume: "Resume Builder Demo",
@@ -743,6 +706,48 @@ export const getPublicDemoVideos = createServerFn({ method: "GET" }).handler(asy
     agents: "AI Agents Demo",
     certificate: "Certificate Verification Demo",
   };
+
+  // Also check Supabase Storage 'media/demo-videos' for real tool demo clips (skip test-* or invalid uploads)
+  try {
+    const { data: storageFiles } = await supabaseAdmin.storage
+      .from("media")
+      .list("demo-videos", { limit: 100, sortBy: { column: "created_at", order: "desc" } });
+
+    for (const file of storageFiles || []) {
+      if (!file.name || file.name.startsWith(".")) continue;
+      if (/^test[-_]/i.test(file.name)) continue;
+      if (!/\.(mp4|webm|mov|m4v)$/i.test(file.name)) continue;
+      const sizeBytes = Number((file as any)?.metadata?.size ?? 0);
+      if (sizeBytes > 0 && sizeBytes < 10240) continue;
+      const toolPrefix = file.name.split(/-\d+\./)[0];
+      if (!toolPrefix || !TOOL_LABELS[toolPrefix]) continue;
+      const { data: pubData } = supabaseAdmin.storage
+        .from("media")
+        .getPublicUrl(`demo-videos/${file.name}`);
+      if (pubData?.publicUrl && !actionVideos[toolPrefix]?.videoUrl) {
+        actionVideos[toolPrefix] = { videoUrl: pubData.publicUrl, autoplay: true };
+      }
+    }
+  } catch {
+    // storage bucket may not exist in all environments
+  }
+
+  const allDemos: PublicDemoVideoEntry[] = [];
+  const seenUrls = new Set<string>();
+  const pushUnique = (entry: PublicDemoVideoEntry) => {
+    const clean = entry.videoUrl?.trim();
+    if (!clean || seenUrls.has(clean)) return;
+    if (/assets\.mixkit\.co/i.test(clean)) return;
+    seenUrls.add(clean);
+    allDemos.push({ ...entry, videoUrl: clean });
+  };
+
+  pushUnique({
+    id: "platform-tour",
+    title: "Learnify AI Platform Walkthrough",
+    videoUrl: tourVideoUrl,
+    source: "tour",
+  });
 
   for (const [toolId, cfg] of Object.entries(actionVideos)) {
     if (cfg?.videoUrl) {

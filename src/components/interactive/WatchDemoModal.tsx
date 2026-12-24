@@ -115,12 +115,14 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
   const [direction, setDirection] = useState(0);
   const [videoUrl, setVideoUrl] = useState(DEFAULT_VIDEO_URL);
   const [demoPlaylist, setDemoPlaylist] = useState<PublicDemoVideoEntry[]>([]);
+  const [failedUrls, setFailedUrls] = useState<Set<string>>(() => new Set());
   const fetchDemoVideos = useServerFn(getPublicDemoVideos);
 
   useEffect(() => {
     if (open) {
       setActiveStep(0);
       setDirection(0);
+      setFailedUrls(new Set());
       let active = true;
       (async () => {
         try {
@@ -141,6 +143,21 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
       };
     }
   }, [open, fetchDemoVideos]);
+
+  const playablePlaylist = demoPlaylist.filter((d) => !failedUrls.has(d.videoUrl));
+  const handleVideoPlaybackError = () => {
+    setFailedUrls((prev) => {
+      const next = new Set(prev);
+      next.add(videoUrl);
+      const nextPlayable = demoPlaylist.find((d) => !next.has(d.videoUrl));
+      if (nextPlayable) {
+        setVideoUrl(nextPlayable.videoUrl);
+      } else if (videoUrl !== DEFAULT_VIDEO_URL && !next.has(DEFAULT_VIDEO_URL)) {
+        setVideoUrl(DEFAULT_VIDEO_URL);
+      }
+      return next;
+    });
+  };
 
   const goNext = () => {
     if (activeStep < TOUR_STEPS.length - 1) {
@@ -197,32 +214,40 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
           </div>
 
           {/* Video */}
-          <div className="w-full bg-slate-950 relative shrink-0 h-[30vh] sm:h-[35vh] min-h-[180px] max-h-[320px]">
-            <CustomVideoPlayer src={videoUrl} autoPlay />
+          <div className="w-full bg-slate-950 relative shrink-0 aspect-video max-h-[36vh] sm:max-h-[360px]">
+            <CustomVideoPlayer src={videoUrl} autoPlay onVideoError={handleVideoPlaybackError} />
           </div>
 
-          {demoPlaylist.length > 1 && (
-            <div className="px-3 sm:px-4 py-2 border-b bg-muted/30 flex items-center gap-2 overflow-x-auto scrollbar-none shrink-0">
-              <span className="text-[11px] font-semibold text-muted-foreground shrink-0">
-                All Demos ({demoPlaylist.length}):
-              </span>
-              {demoPlaylist.map((item) => {
-                const isSelected = videoUrl === item.videoUrl;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setVideoUrl(item.videoUrl)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                      isSelected
-                        ? "bg-primary text-primary-foreground shadow-xs"
-                        : "bg-background border border-border text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {item.title}
-                  </button>
-                );
-              })}
+          {playablePlaylist.length > 1 && (
+            <div className="px-3 sm:px-4 py-2.5 border-b bg-muted/30 shrink-0 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-muted-foreground">
+                  All Demos ({playablePlaylist.length})
+                </span>
+                <span className="text-[10px] text-muted-foreground truncate max-w-[200px] sm:max-w-xs">
+                  {playablePlaylist.find((d) => d.videoUrl === videoUrl)?.title || "Walkthrough"}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap pb-0.5 scrollbar-none">
+                {playablePlaylist.map((item) => {
+                  const isSelected = videoUrl === item.videoUrl;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setVideoUrl(item.videoUrl)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap max-w-[220px] sm:max-w-[280px] truncate transition-colors cursor-pointer shrink-0 ${
+                        isSelected
+                          ? "bg-primary text-primary-foreground shadow-xs"
+                          : "bg-background border border-border text-muted-foreground hover:text-foreground"
+                      }`}
+                      title={item.title}
+                    >
+                      {item.title}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 

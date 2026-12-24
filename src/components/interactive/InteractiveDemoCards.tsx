@@ -1429,8 +1429,10 @@ export function InteractiveDemoCards({ className }: InteractiveDemoCardsProps) {
               </Link>
             )}
           </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {allDemos.map((vid) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {allDemos
+              .filter((vid) => !videoErrors[vid.id])
+              .map((vid) => (
               <button
                 key={vid.id}
                 type="button"
@@ -1449,7 +1451,8 @@ export function InteractiveDemoCards({ className }: InteractiveDemoCardsProps) {
                     muted
                     playsInline
                     preload="metadata"
-                    className="w-full h-full object-cover opacity-85 group-hover/vid:opacity-100 transition-opacity"
+                    onError={() => setVideoErrors((prev) => ({ ...prev, [vid.id]: true }))}
+                    className="w-full h-full object-contain bg-black opacity-85 group-hover/vid:opacity-100 transition-opacity"
                   />
                   <div className="absolute inset-0 flex items-center justify-center bg-black/25 group-hover/vid:bg-black/10 transition-colors">
                     <div className="w-11 h-11 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-lg group-hover/vid:scale-105 transition-transform">
