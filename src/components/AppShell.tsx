@@ -13,21 +13,28 @@ import {
   BarChart3,
   Users,
   Compass,
-  Trophy,
   Sparkles,
-  CreditCard,
   PieChart,
   FolderOpen,
   Briefcase,
-  X,
   ChevronRight,
   Cpu,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
-import { useState, lazy, Suspense } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { motion } from "framer-motion";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sidebar,
+  SidebarBody,
+  SidebarLink,
+  useSidebar,
+  type SidebarLinkItem,
+} from "@/components/ui/sidebar";
 import { UserAvatarMenu } from "@/components/UserAvatarMenu";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/components/Logo";
@@ -36,8 +43,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { useFeatureFlags } from "@/hooks/use-feature-flags";
 import { initAutomaticLocale } from "@/lib/locale-detection";
-import { useEffect } from "react";
-import type { ReactNode } from "react";
+
 const GlobalSupportAgent = lazy(() =>
   import("@/components/GlobalSupportAgent").then((m) => ({ default: m.GlobalSupportAgent })),
 );
@@ -111,11 +117,181 @@ const MOBILE_BOTTOM_NAV = [
   { to: "/settings", label: "More", icon: Menu },
 ];
 
+function SidebarLogoHeader({ onNavigate }: { onNavigate?: () => void }) {
+  const { open, pinned, setPinned, setOpen } = useSidebar();
+  const isExpanded = pinned || open;
+
+  const togglePin = () => {
+    setPinned((prev) => {
+      const next = !prev;
+      setOpen(next);
+      try {
+        window.localStorage.setItem("learnify_sidebar_pinned", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  return (
+    <div className="flex items-center justify-between gap-2 pb-3 mb-2 pr-12 md:pr-0 border-b border-border/70 shrink-0 min-h-[48px]">
+      <Link
+        to="/"
+        aria-label="Learnify AI"
+        onClick={onNavigate}
+        className="flex items-center min-w-0 overflow-hidden"
+      >
+        {isExpanded ? <Logo height="h-9" /> : <Logo markOnly height="h-8" />}
+      </Link>
+
+      {isExpanded && (
+        <button
+          type="button"
+          onClick={togglePin}
+          title={pinned ? "Collapse sidebar (Ctrl+B)" : "Pin sidebar open (Ctrl+B)"}
+          aria-label={pinned ? "Unpin sidebar" : "Pin sidebar open"}
+          className={cn(
+            "hidden md:inline-flex items-center justify-center h-8 w-8 rounded-lg border transition-colors shrink-0 cursor-pointer",
+            pinned
+              ? "bg-primary/10 border-primary/30 text-primary hover:bg-primary/15"
+              : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
+          )}
+        >
+          {pinned ? (
+            <PanelLeftClose className="h-4 w-4" />
+          ) : (
+            <PanelLeftOpen className="h-4 w-4" />
+          )}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function DesktopPinTrigger() {
+  const { pinned, setPinned, setOpen } = useSidebar();
+
+  const toggle = () => {
+    setPinned((prev) => {
+      const next = !prev;
+      setOpen(next);
+      try {
+        window.localStorage.setItem("learnify_sidebar_pinned", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      onClick={toggle}
+      className="h-9 w-9 text-muted-foreground hover:text-foreground"
+      aria-label={pinned ? "Collapse sidebar" : "Expand & pin sidebar"}
+      title={pinned ? "Collapse sidebar (Ctrl+B)" : "Keep sidebar open (Ctrl+B)"}
+    >
+      {pinned ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
+    </Button>
+  );
+}
+
+function MobileMenuTrigger() {
+  const { setOpen } = useSidebar();
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="h-10 w-10 -ml-1 text-foreground"
+      onClick={() => setOpen(true)}
+      aria-label="Open navigation menu"
+    >
+      <Menu className="h-5 w-5" />
+    </Button>
+  );
+}
+
+function SidebarNavSection({
+  title,
+  items,
+  path,
+  cartItemsCount,
+  certItemsCount,
+  onMobileNavigate,
+}: {
+  title?: string;
+  items: NavItem[];
+  path: string;
+  cartItemsCount: number;
+  certItemsCount: number;
+  onMobileNavigate: () => void;
+}) {
+  const { open, pinned } = useSidebar();
+  const isExpanded = pinned || open;
+
+  if (items.length === 0) return null;
+
+  return (
+    <div className="space-y-1">
+      {title && (
+        <motion.div
+          initial={false}
+          animate={{
+            opacity: isExpanded ? 1 : 0,
+            height: isExpanded ? "auto" : 0,
+          }}
+          transition={{ duration: 0.15 }}
+          className="px-2.5 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70 overflow-hidden whitespace-nowrap"
+        >
+          {title}
+        </motion.div>
+      )}
+      {!isExpanded && title && <div className="my-2 mx-2 border-t border-border/60" />}
+
+      {items.map((item) => {
+        const active = path === item.to || path.startsWith(item.to + "/");
+        const Icon = item.icon;
+        const isCart = item.to === "/cart";
+        const isCert = item.to === "/certificates";
+        const badgeText =
+          isCart && cartItemsCount > 0
+            ? String(cartItemsCount)
+            : isCert && certItemsCount > 0
+              ? String(certItemsCount)
+              : null;
+
+        const linkItem: SidebarLinkItem = {
+          label: item.label,
+          href: item.to,
+          icon: <Icon className={cn("h-4 w-4 shrink-0", active && "text-primary")} />,
+          badge: badgeText,
+          badgeTone: isCert ? "success" : "default",
+          isActive: active,
+        };
+
+        return (
+          <SidebarLink
+            key={item.to}
+            link={linkItem}
+            onClick={onMobileNavigate}
+            trailing={
+              active ? <ChevronRight className="h-3.5 w-3.5 text-primary/60 shrink-0" /> : null
+            }
+          />
+        );
+      })}
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, isAdmin, isCreator } = useAuth();
   const { data: flags } = useFeatureFlags();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const currentSub = useQuery({
     enabled: !!user,
@@ -173,78 +349,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const creatorNav = navItems.filter((n) => n.section === "creator");
   const adminNav = navItems.filter((n) => n.section === "admin");
 
-  const NavItem = ({ item, onClick }: { item: NavItem; onClick?: () => void }) => {
-    const active = path === item.to || path.startsWith(item.to + "/");
-    const Icon = item.icon;
-    const isCart = item.to === "/cart";
-    const isCert = item.to === "/certificates";
-    const cartItemsCount = isCart ? (cartCount.data ?? 0) : 0;
-    const certItemsCount = isCert ? (certCount.data ?? 0) : 0;
-    const badgeText =
-      isCart && cartItemsCount > 0
-        ? String(cartItemsCount)
-        : isCert && certItemsCount > 0
-          ? String(certItemsCount)
-          : null;
-
-    return (
-      <Link
-        key={item.to}
-        to={item.to}
-        onClick={onClick}
-        className={cn(
-          "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-all",
-          active
-            ? "bg-primary/10 text-primary font-medium"
-            : "text-muted-foreground hover:bg-accent hover:text-foreground",
-        )}
-      >
-        <Icon className="h-4 w-4 shrink-0" />
-        <span className="flex-1 truncate">{item.label}</span>
-        {badgeText && (
-          <span
-            className={cn(
-              "text-[10px] rounded-full px-1.5 py-0.5 min-w-[18px] text-center font-semibold font-mono",
-              isCert
-                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                : "bg-primary text-primary-foreground",
-            )}
-          >
-            {badgeText}
-          </span>
-        )}
-        {!badgeText && active && <ChevronRight className="h-3.5 w-3.5 text-primary/50" />}
-      </Link>
-    );
-  };
-
-  const NavSection = ({
-    title,
-    items,
-    onClick,
-  }: {
-    title?: string;
-    items: NavItem[];
-    onClick?: () => void;
-  }) => {
-    if (items.length === 0) return null;
-    return (
-      <div className="space-y-1">
-        {title && (
-          <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60">
-            {title}
-          </div>
-        )}
-        {items.map((item) => (
-          <NavItem key={item.to} item={item} onClick={onClick} />
-        ))}
-      </div>
-    );
-  };
-
   useEffect(() => {
     initAutomaticLocale();
   }, []);
+
+  const handleMobileNavigate = () => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setSidebarOpen(false);
+    }
+  };
 
   const HeaderUserControls = ({ compact = false }: { compact?: boolean }) => (
     <div className="flex items-center gap-2 shrink-0">
@@ -252,7 +365,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {(cartCount.data ?? 0) > 0 && (
         <Link
           to="/cart"
-          className="relative p-2 rounded-full hover:bg-accent transition-colors"
+          className="relative p-2 rounded-full hover:bg-accent transition-colors min-h-[40px] min-w-[40px] inline-flex items-center justify-center"
           aria-label="Shopping Cart"
         >
           <ShoppingCart className="h-4 w-4 text-muted-foreground" />
@@ -268,65 +381,74 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-[100dvh] bg-background flex">
-      {/* Desktop sidebar */}
-      <aside className="hidden md:flex w-60 shrink-0 flex-col border-r bg-card/40 backdrop-blur sticky top-0 h-[100dvh]">
-        <Link to="/" className="flex items-center px-5 h-16 border-b shrink-0" aria-label="Learnify AI">
-          <Logo height="h-10" />
-        </Link>
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-          <NavSection items={mainNav} />
-          <NavSection title="Creator" items={creatorNav} />
-          <NavSection title="Admin" items={adminNav} />
-        </nav>
-      </aside>
-
-      {/* Mobile drawer */}
-      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-72 p-0 max-h-dvh flex flex-col" aria-describedby={undefined}>
-          <SheetTitle className="sr-only">Navigation</SheetTitle>
-          <div className="flex items-center justify-between px-5 h-16 border-b shrink-0">
-            <Link to="/" aria-label="Learnify AI" onClick={() => setMobileOpen(false)}>
-              <Logo height="h-8" />
-            </Link>
+      <Sidebar open={sidebarOpen} setOpen={setSidebarOpen}>
+        {/* Animated Desktop Sidebar + Slide-Out Mobile Drawer */}
+        <SidebarBody className="justify-between gap-4" hideMobileBar>
+          <div className="flex flex-col flex-1 overflow-y-auto overflow-x-hidden pr-0.5">
+            <SidebarLogoHeader onNavigate={handleMobileNavigate} />
+            <nav className="flex flex-col gap-1 mt-1" aria-label="Main navigation">
+              <SidebarNavSection
+                items={mainNav}
+                path={path}
+                cartItemsCount={cartCount.data ?? 0}
+                certItemsCount={certCount.data ?? 0}
+                onMobileNavigate={handleMobileNavigate}
+              />
+              <SidebarNavSection
+                title="Creator"
+                items={creatorNav}
+                path={path}
+                cartItemsCount={cartCount.data ?? 0}
+                certItemsCount={certCount.data ?? 0}
+                onMobileNavigate={handleMobileNavigate}
+              />
+              <SidebarNavSection
+                title="Admin"
+                items={adminNav}
+                path={path}
+                cartItemsCount={cartCount.data ?? 0}
+                certItemsCount={certCount.data ?? 0}
+                onMobileNavigate={handleMobileNavigate}
+              />
+            </nav>
           </div>
-          <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-            <NavSection items={mainNav} onClick={() => setMobileOpen(false)} />
-            <NavSection title="Creator" items={creatorNav} onClick={() => setMobileOpen(false)} />
-            <NavSection title="Admin" items={adminNav} onClick={() => setMobileOpen(false)} />
-          </nav>
-          <div className="border-t p-3 flex items-center justify-between gap-2 shrink-0">
+
+          {/* Mobile Drawer Footer User Controls */}
+          <div className="md:hidden border-t border-border pt-3 flex items-center justify-between gap-2 shrink-0">
             <UserAvatarMenu showName />
             <ThemeToggle />
           </div>
-        </SheetContent>
-      </Sheet>
+        </SidebarBody>
 
-      {/* Mobile top bar */}
-      <div className="md:hidden fixed top-0 left-0 right-0 z-40 h-14 bg-card/90 backdrop-blur-lg border-b flex items-center px-3 gap-2">
-        <Button variant="ghost" size="icon" className="h-9 w-9 -ml-1 text-foreground" onClick={() => setMobileOpen(true)} aria-label="Open menu">
-          <Menu className="h-5 w-5" />
-        </Button>
-        <Link to="/" className="flex items-center" aria-label="Learnify AI">
-          <Logo height="h-7" />
-        </Link>
-        <div className="flex-1" />
-        <HeaderUserControls compact />
-      </div>
+        {/* Mobile top bar */}
+        <div className="md:hidden fixed top-0 left-0 right-0 z-40 h-14 bg-card/90 backdrop-blur-lg border-b border-border flex items-center px-3 gap-2">
+          <MobileMenuTrigger />
+          <Link to="/" className="flex items-center" aria-label="Learnify AI">
+            <Logo height="h-7" />
+          </Link>
+          <div className="flex-1" />
+          <HeaderUserControls compact />
+        </div>
 
-      {/* Right workspace column: Desktop Top-Right User/Notification/Theme Header + Main */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="hidden md:flex sticky top-0 z-30 h-16 items-center justify-end border-b bg-card/75 backdrop-blur-lg px-6 shrink-0">
-          <HeaderUserControls />
-        </header>
+        {/* Right workspace column: Desktop Top-Right User/Notification/Theme Header + Main */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          <header className="hidden md:flex sticky top-0 z-30 h-16 items-center justify-between border-b border-border bg-card/75 backdrop-blur-lg px-6 shrink-0">
+            <div className="flex items-center gap-2">
+              <DesktopPinTrigger />
+            </div>
+            <HeaderUserControls />
+          </header>
 
-        <main className="flex-1 min-w-0 pt-14 pb-20 md:pt-0 md:pb-0">{children}</main>
-      </div>
+          <main className="flex-1 min-w-0 pt-14 pb-20 md:pt-0 md:pb-0">{children}</main>
+        </div>
+      </Sidebar>
 
       {/* Mobile bottom nav */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-xl border-t border-border/80 safe-area-bottom shadow-lg">
         <div className="flex items-center justify-around h-15 px-1">
           {MOBILE_BOTTOM_NAV.map((item) => {
-            const active = path === item.to || (item.to !== "/dashboard" && path.startsWith(item.to));
+            const active =
+              path === item.to || (item.to !== "/dashboard" && path.startsWith(item.to));
             const Icon = item.icon;
             return (
               <Link
