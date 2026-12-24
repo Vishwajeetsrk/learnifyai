@@ -34,6 +34,8 @@ import { getSystemHealth, getQueueStatus, type SystemDiagnosticIssue } from "@/l
 import {
   getAdminStorageHealthOverview,
   reviewCreatorStorageRequest,
+  saveVideoPlatformPolicy,
+  testCloudflareR2Connection,
   type CreatorStorageRequest,
   type VideoUploadDiagnostic,
 } from "@/lib/creator-storage.functions";
@@ -89,8 +91,13 @@ export function SystemHealthView() {
   const queueFn = useServerFn(getQueueStatus);
   const storageOverviewFn = useServerFn(getAdminStorageHealthOverview);
   const reviewRequestFn = useServerFn(reviewCreatorStorageRequest);
+  const savePolicyFn = useServerFn(saveVideoPlatformPolicy);
+  const testR2Fn = useServerFn(testCloudflareR2Connection);
   const [severityFilter, setSeverityFilter] = useState<string>("ALL");
   const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [testingR2, setTestingR2] = useState(false);
+  const [r2TestResult, setR2TestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [savingPolicy, setSavingPolicy] = useState(false);
 
   const {
     data: health,
@@ -351,20 +358,129 @@ export function SystemHealthView() {
                 Monitor active storage caps, review creator quota requests, and inspect exact upload failure causes.
               </p>
             </div>
-            <Badge
-              variant="outline"
-              className={cn(
-                "text-[11px]",
-                storageOverview.r2Enabled
-                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
-                  : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30",
-              )}
-            >
-              {storageOverview.r2Enabled
-                ? "Cloudflare R2 Active · 5 GB/file · 0 Egress"
-                : "Supabase Storage Mode · Add R2 env vars for 10 GB Free + 5 GB/file"}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge
+                variant="outline"
+                className={cn(
+                  "text-[11px]",
+                  storageOverview.r2Enabled
+                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                    : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30",
+                )}
+              >
+                {storageOverview.r2Enabled
+                  ? "Cloudflare R2 Active · 5 GB/file · 0 Egress"
+                  : "Supabase Storage Mode · Add R2 env vars for 10 GB Free + 5 GB/file"}
+              </Badge>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 text-xs"
+                disabled={testingR2}
+                onClick={async () => {
+                  setTestingR2(true);
+                  try {
+                    const res = await testR2Fn({});
+                    setR2TestResult({ ok: res.ok, message: res.message });
+                    if (res.ok) toast.success(res.message);
+                    else toast.error(res.message);
+                  } catch (e: any) {
+                    toast.error(e?.message || "R2 check failed");
+                  } finally {
+                    setTestingR2(false);
+                  }
+                }}
+              >
+                {testingR2 ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <RefreshCw className="h-3.5 w-3.5 mr-1" />}
+                Test R2 Connection
+              </Button>
+            </div>
           </div>
+
+          {/* Cloudflare R2 Environment Checklist & Admin Video Policy */}
+          {storageOverview.r2EnvStatus && (
+            <div className="rounded-xl border bg-muted/20 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold">Cloudflare R2 Environment Variables (Vercel / Server .env)</span>
+                {r2TestResult && (
+                  <span className={cn("text-[11px] font-medium", r2TestResult.ok ? "text-emerald-600" : "text-red-500")}>
+                    {r2TestResult.message}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(storageOverview.r2EnvStatus).map(([k, present]) => (
+                  <Badge
+                    key={k}
+                    variant="outline"
+                    className={cn(
+                      "font-mono text-[10px]",
+                      present
+                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {present ? "✓" : "○"} {k}
+                  </Badge>
+                ))}
+              </div>
+              {storageOverview.policy && (
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t text-xs">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={storageOverview.policy.allowGoogleDriveLinks}
+                        disabled={savingPolicy}
+                        onChange={async (e) => {
+                          setSavingPolicy(true);
+                          try {
+                            await savePolicyFn({
+                              data: {
+                                ...storageOverview.policy!,
+                                allowGoogleDriveLinks: e.target.checked,
+                              },
+                            });
+                            toast.success("Video policy updated");
+                            qc.invalidateQueries({ queryKey: ["admin-storage-health"] });
+                          } finally {
+                            setSavingPolicy(false);
+                          }
+                        }}
+                      />
+                      <span>Allow Google Drive Videos (/preview)</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={storageOverview.policy.allowYoutubeLinks}
+                        disabled={savingPolicy}
+                        onChange={async (e) => {
+                          setSavingPolicy(true);
+                          try {
+                            await savePolicyFn({
+                              data: {
+                                ...storageOverview.policy!,
+                                allowYoutubeLinks: e.target.checked,
+                              },
+                            });
+                            toast.success("Video policy updated");
+                            qc.invalidateQueries({ queryKey: ["admin-storage-health"] });
+                          } finally {
+                            setSavingPolicy(false);
+                          }
+                        }}
+                      />
+                      <span>Allow Unlisted YouTube</span>
+                    </label>
+                  </div>
+                  <span className="text-[11px] text-muted-foreground">
+                    Google Drive links play with adaptive 360p/720p/1080p quality & speed controls automatically.
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {storageOverview.buckets.map((b) => (

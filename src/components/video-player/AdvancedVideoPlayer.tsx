@@ -25,6 +25,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { extractGoogleDriveFileId } from "@/lib/course-player";
 import {
   type VideoSettings,
   type SubtitleTrack,
@@ -809,6 +810,18 @@ export function AdvancedVideoPlayer({
             title={title}
           />
         </div>
+      ) : extractGoogleDriveFileId(videoUrl) ? (
+        <div className="relative w-full aspect-video bg-black">
+          <iframe
+            ref={iframeRef}
+            src={`https://drive.google.com/file/d/${extractGoogleDriveFileId(videoUrl)}/preview`}
+            className="absolute inset-0 w-full h-full border-0"
+            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+            allowFullScreen
+            onLoad={() => onReady?.()}
+            title={title || "Google Drive Video"}
+          />
+        </div>
       ) : (
         <>
           {/* HTML5 Video */}
@@ -1327,7 +1340,7 @@ export function AdvancedVideoPlayer({
         </>
       )}
 
-      {showSettings && !isYouTube && (
+      {showSettings && !isYouTube && !extractGoogleDriveFileId(videoUrl) && (
         <>
           <div className="hidden md:flex absolute top-0 right-0 bottom-0 w-80 z-30">
             <AdvancedSettingsPanel

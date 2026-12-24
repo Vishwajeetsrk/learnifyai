@@ -2402,7 +2402,7 @@ function LessonForm({
               <Input
                 value={draft.videoUrl}
                 onChange={(e) => updateField("videoUrl", e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=…"
+                placeholder="YouTube, Google Drive (/view link), or uploaded MP4 URL…"
                 aria-invalid={!!videoError}
                 className="flex-1 min-w-[180px]"
               />

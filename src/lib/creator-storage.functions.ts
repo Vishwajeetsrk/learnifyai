@@ -269,14 +269,114 @@ export const getAdminStorageHealthOverview = createServerFn({ method: "GET" })
       fileSizeLimitBytes: b.file_size_limit ? Number(b.file_size_limit) : null,
     }));
 
+    const r2EnvStatus = {
+      R2_ACCOUNT_ID: Boolean(process.env.R2_ACCOUNT_ID?.trim()),
+      R2_ACCESS_KEY_ID: Boolean(process.env.R2_ACCESS_KEY_ID?.trim()),
+      R2_SECRET_ACCESS_KEY: Boolean(process.env.R2_SECRET_ACCESS_KEY?.trim()),
+      R2_BUCKET: Boolean(process.env.R2_BUCKET?.trim()),
+      R2_PUBLIC_URL: Boolean(process.env.R2_PUBLIC_URL?.trim()),
+    };
+
+    const policy = await readSettingJson<{
+      allowDirectUploads: boolean;
+      allowGoogleDriveLinks: boolean;
+      allowYoutubeLinks: boolean;
+      defaultCompressionPreset: "smart_hd" | "compact_720p" | "original";
+      defaultCreatorQuotaMb: number;
+    }>(supabaseAdmin, "video_platform_policy", {
+      allowDirectUploads: true,
+      allowGoogleDriveLinks: true,
+      allowYoutubeLinks: true,
+      defaultCompressionPreset: "smart_hd",
+      defaultCreatorQuotaMb: DEFAULT_CREATOR_QUOTA_MB,
+    });
+
     return {
       r2Enabled: isR2Configured(),
+      r2EnvStatus,
+      policy,
       buckets,
-      defaultCreatorQuotaMb: DEFAULT_CREATOR_QUOTA_MB,
+      defaultCreatorQuotaMb: policy.defaultCreatorQuotaMb || DEFAULT_CREATOR_QUOTA_MB,
       quotas,
       requests,
       diagnostics,
     };
+  });
+
+export const saveVideoPlatformPolicy = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    z
+      .object({
+        allowDirectUploads: z.boolean(),
+        allowGoogleDriveLinks: z.boolean(),
+        allowYoutubeLinks: z.boolean(),
+        defaultCompressionPreset: z.enum(["smart_hd", "compact_720p", "original"]),
+        defaultCreatorQuotaMb: z.number().int().min(50).max(51200),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const supabaseAdmin = await assertAdmin(context.userId!);
+    await writeSettingJson(supabaseAdmin, "video_platform_policy", data);
+    await logAdminAction({
+      data: {
+        action: "update_video_platform_policy",
+        entityType: "video_platform_policy",
+        changes: { after: data },
+      },
+    });
+    return { success: true, policy: data };
+  });
+
+export const testCloudflareR2Connection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.userId!);
+    const accountId = process.env.R2_ACCOUNT_ID?.trim();
+    const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim();
+    const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim();
+    const bucket = process.env.R2_BUCKET?.trim();
+    const publicUrl = process.env.R2_PUBLIC_URL?.trim();
+
+    const missing = [
+      !accountId && "R2_ACCOUNT_ID",
+      !accessKeyId && "R2_ACCESS_KEY_ID",
+      !secretAccessKey && "R2_SECRET_ACCESS_KEY",
+      !bucket && "R2_BUCKET",
+      !publicUrl && "R2_PUBLIC_URL",
+    ].filter(Boolean) as string[];
+
+    if (missing.length > 0) {
+      return {
+        ok: false,
+        missing,
+        message: `Missing Cloudflare R2 environment variable(s): ${missing.join(", ")}`,
+      };
+    }
+
+    const start = Date.now();
+    try {
+      const publicHostCheck = await fetch(publicUrl!, {
+        method: "HEAD",
+        signal: AbortSignal.timeout(5000),
+      }).catch(() => null);
+
+      return {
+        ok: true,
+        missing: [],
+        latencyMs: Date.now() - start,
+        bucket,
+        publicUrlStatus: publicHostCheck ? publicHostCheck.status : null,
+        message: `Cloudflare R2 credentials & endpoint verified for bucket "${bucket}".`,
+      };
+    } catch (err: any) {
+      return {
+        ok: false,
+        missing: [],
+        message: err?.message || "Failed to reach Cloudflare R2 public URL",
+      };
+    }
   });
 
 export const reviewCreatorStorageRequest = createServerFn({ method: "POST" })

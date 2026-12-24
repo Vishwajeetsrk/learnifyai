@@ -96,6 +96,7 @@ import {
   choosePlayableResumeLessonId,
   chooseResumeLessonId,
   buildCourseVideoEmbedUrl,
+  extractGoogleDriveFileId,
 } from "@/lib/course-player";
 import { VisualLearningPanel } from "@/components/visual-learning/VisualLearningPanel";
 import { ScrimbaWorkspace } from "@/components/courses/ScrimbaWorkspace";
@@ -475,7 +476,10 @@ function CourseDetail() {
         typeof window !== "undefined" ? window.location.origin : undefined,
       )
     : null;
-  const hasDirectMp4 = Boolean(active?.video_url && isDirectMp4Video(active.video_url));
+  const hasDirectMp4 = Boolean(
+    active?.video_url &&
+      (isDirectMp4Video(active.video_url) || Boolean(extractGoogleDriveFileId(active.video_url))),
+  );
   const pct = lessons.length ? Math.round((completed.size / lessons.length) * 100) : 0;
 
   const activeLessonCode = useMemo(() => {

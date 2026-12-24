@@ -26,6 +26,8 @@ interface CustomVideoPlayerProps {
   restrictSpeed?: boolean;
 }
 
+import { extractGoogleDriveFileId } from "@/lib/course-player";
+
 function formatTime(seconds: number) {
   if (!seconds || !isFinite(seconds)) return "0:00";
   const h = Math.floor(seconds / 3600);
@@ -117,7 +119,12 @@ export function CustomVideoPlayer({
   const [availableQualities, setAvailableQualities] = useState<string[]>([]);
 
   const scrimbaUrl = useMemo(() => extractScrimbaUrl(url), [url]);
-  const youtubeId = useMemo(() => (!scrimbaUrl ? extractYoutubeId(url) : null), [url, scrimbaUrl]);
+  const driveId = useMemo(() => extractGoogleDriveFileId(url), [url]);
+  const drivePreviewUrl = driveId ? `https://drive.google.com/file/d/${driveId}/preview` : null;
+  const youtubeId = useMemo(
+    () => (!scrimbaUrl && !drivePreviewUrl ? extractYoutubeId(url) : null),
+    [url, scrimbaUrl, drivePreviewUrl],
+  );
 
   const setHighQuality = useCallback((player: any) => {
     try {
@@ -633,7 +640,7 @@ export function CustomVideoPlayer({
       onContextMenu={restrictDownload ? (e) => e.preventDefault() : undefined}
     >
       {/* Cover Overlay / Custom Play Button */}
-      {!hasStarted && !scrimbaUrl && (
+      {!hasStarted && !scrimbaUrl && !drivePreviewUrl && (
         <div className="absolute inset-0 z-30 flex items-center justify-center select-none overflow-hidden bg-slate-950">
           {thumbnailUrl ? (
             <img
@@ -672,6 +679,21 @@ export function CustomVideoPlayer({
             allow="autoplay; fullscreen"
             allowFullScreen
             title="Interactive Explainer"
+          />
+        </div>
+      ) : drivePreviewUrl ? (
+        <div className="absolute inset-0 w-full h-full bg-black">
+          <iframe
+            src={drivePreviewUrl}
+            className="w-full h-full border-0"
+            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+            allowFullScreen
+            onLoad={() => {
+              setLoading(false);
+              setReady(true);
+              onReady?.();
+            }}
+            title="Google Drive Video Player"
           />
         </div>
       ) : youtubeId ? (
@@ -749,15 +771,17 @@ export function CustomVideoPlayer({
         </div>
       )}
 
-      {/* Transparent Click-to-Play/Pause Overlay */}
-      {hasStarted && <div className="absolute inset-0 z-10 cursor-pointer" onClick={togglePlay} />}
+      {/* Transparent Click-to-Play/Pause Overlay & Custom Bar (hidden for Drive/Scrimba native players) */}
+      {!drivePreviewUrl && !scrimbaUrl && (
+        <>
+          {hasStarted && <div className="absolute inset-0 z-10 cursor-pointer" onClick={togglePlay} />}
 
-      {/* Video Control Bar */}
-      <div
-        className={`absolute bottom-0 left-0 right-0 z-20 transition-opacity duration-300 ${
-          showControls ? "opacity-100" : "opacity-0 pointer-events-none"
-        }`}
-      >
+          {/* Video Control Bar */}
+          <div
+            className={`absolute bottom-0 left-0 right-0 z-20 transition-opacity duration-300 ${
+              showControls ? "opacity-100" : "opacity-0 pointer-events-none"
+            }`}
+          >
         <div className="bg-gradient-to-t from-black/90 via-black/50 to-transparent px-3 pt-8 pb-3">
           <div
             className="relative h-1.5 bg-white/20 rounded-full cursor-pointer mb-3 group/progress hover:h-2.5 transition-all"
@@ -911,6 +935,8 @@ export function CustomVideoPlayer({
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

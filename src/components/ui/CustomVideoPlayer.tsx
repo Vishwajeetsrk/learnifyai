@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, AlertCircle } from "lucide-react";
+import { extractGoogleDriveFileId } from "@/lib/course-player";
 
 interface CustomVideoPlayerProps {
   src: string;
@@ -27,6 +28,20 @@ export function CustomVideoPlayer({ src, poster, autoPlay = false, onVideoError 
           src={youtubeEmbed}
           title="Video Player"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+          className="w-full h-full border-0"
+        />
+      </div>
+    );
+  }
+  const driveId = extractGoogleDriveFileId(src || "");
+  if (driveId) {
+    return (
+      <div className="relative w-full h-full bg-black overflow-hidden">
+        <iframe
+          src={`https://drive.google.com/file/d/${driveId}/preview`}
+          title="Google Drive Video Player"
+          allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
           allowFullScreen
           className="w-full h-full border-0"
         />

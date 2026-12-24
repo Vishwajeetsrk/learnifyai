@@ -96,8 +96,29 @@ export function extractYouTubeVideoId(input: string): string | null {
   return null;
 }
 
+export function extractGoogleDriveFileId(input: string): string | null {
+  const value = (input || "").trim();
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    const host = url.hostname.replace(/^www\./, "").toLowerCase();
+    if (host !== "drive.google.com" && host !== "docs.google.com") return null;
+
+    // /file/d/<ID>/view or /file/d/<ID>/preview
+    const pathMatch = url.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]{10,})/);
+    if (pathMatch) return pathMatch[1];
+
+    // /open?id=<ID> or /uc?id=<ID>
+    const queryId = url.searchParams.get("id");
+    if (queryId && /^[a-zA-Z0-9_-]{10,}$/.test(queryId)) return queryId;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export type CourseVideoEmbed =
-  | { ok: true; src: string; isYoutube: boolean }
+  | { ok: true; src: string; isYoutube: boolean; isGoogleDrive?: boolean }
   | { ok: false; message: string; reason: "missing-url" | "invalid-url" };
 
 export function buildCourseVideoEmbedUrl(
@@ -111,6 +132,16 @@ export function buildCourseVideoEmbedUrl(
       ok: false,
       reason: "missing-url",
       message: "This lesson does not have a video attached yet.",
+    };
+  }
+
+  const driveId = extractGoogleDriveFileId(raw);
+  if (driveId) {
+    return {
+      ok: true,
+      src: `https://drive.google.com/file/d/${driveId}/preview`,
+      isYoutube: false,
+      isGoogleDrive: true,
     };
   }
 
