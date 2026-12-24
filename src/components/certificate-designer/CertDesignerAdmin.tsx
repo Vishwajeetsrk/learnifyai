@@ -1058,17 +1058,16 @@ function KPICard({
   const pos = typeof delta === "string" && delta.startsWith("+");
   return (
     <div
+      className="min-w-0"
       style={{
-        flex: "1 1 180px",
         background: "white",
         border: `1px solid ${BD}`,
         borderRadius: 12,
-        padding: "16px 20px",
+        padding: "14px 16px",
         display: "flex",
         alignItems: "center",
-        gap: 12,
-        boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
-        minWidth: 160,
+        gap: 10,
+        boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
       }}
     >
       <div
@@ -1132,6 +1131,7 @@ function SectionCard({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          gap: 10,
           marginBottom: 16,
         }}
       >
@@ -1229,7 +1229,7 @@ function OverviewScreen({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
         <KPICard
           label="Certificates Issued"
           value={totalCerts.toLocaleString()}
@@ -1282,7 +1282,7 @@ function OverviewScreen({
           title="Recent Certificates"
           action={
             <a
-              style={{ fontSize: 13, color: P, cursor: "pointer", fontWeight: 500 }}
+              style={{ fontSize: 13, color: P, cursor: "pointer", fontWeight: 500, whiteSpace: "nowrap", flexShrink: 0 }}
               onClick={() => setTab("all-certs")}
             >
               View All →
@@ -1477,9 +1477,12 @@ function OverviewScreen({
                 style={{
                   border: `1px solid ${BD}`,
                   borderRadius: 6,
-                  padding: "3px 8px",
+                  padding: "4px 8px",
                   fontSize: 12,
                   color: TX2,
+                  minWidth: 112,
+                  flexShrink: 0,
+                  background: "white",
                 }}
               >
                 <option>This Month</option>
@@ -5722,7 +5725,7 @@ function VerificationScreen({ stats, certificates = [] }: { stats: any; certific
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
         <KPICard
           label="Total Verifications"
           value={totalVerifications.toLocaleString()}
@@ -9576,8 +9579,8 @@ export function CertDesignerAdmin({ initialTab = "overview" }: { initialTab?: st
 
   return (
     <div
+      className="rounded-xl overflow-hidden border border-border/60"
       style={{
-        minHeight: "100vh",
         background: BG,
         fontFamily: "Inter,system-ui,sans-serif",
         color: TX,
@@ -9643,11 +9646,8 @@ export function CertDesignerAdmin({ initialTab = "overview" }: { initialTab?: st
 
         {/* Tab Navigation */}
         <div
+          className="flex items-center gap-1 px-4 sm:px-6 overflow-x-auto no-scrollbar"
           style={{
-            display: "flex",
-            gap: 0,
-            padding: "0 24px",
-            overflowX: "auto",
             scrollbarWidth: "none",
           }}
         >
@@ -9656,18 +9656,19 @@ export function CertDesignerAdmin({ initialTab = "overview" }: { initialTab?: st
               key={t.id}
               onClick={() => setActiveTab(t.id)}
               style={{
-                display: "flex",
+                display: "inline-flex",
                 alignItems: "center",
                 gap: 6,
-                padding: "12px 16px",
+                padding: "10px 12px",
                 border: "none",
                 borderBottom: `2px solid ${activeTab === t.id ? P : "transparent"}`,
                 background: "transparent",
                 color: activeTab === t.id ? P : TX2,
                 fontSize: 13,
-                fontWeight: activeTab === t.id ? 600 : 400,
+                fontWeight: activeTab === t.id ? 600 : 500,
                 cursor: "pointer",
                 whiteSpace: "nowrap",
+                flexShrink: 0,
                 transition: "all 0.15s",
               }}
               onMouseEnter={(e) => {

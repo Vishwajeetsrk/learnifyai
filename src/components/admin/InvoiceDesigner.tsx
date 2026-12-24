@@ -273,11 +273,11 @@ export default function InvoiceDesigner() {
   const qrEnabled = settings.invoice_qr_enabled === "true";
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
       {/* Settings Form - Left Panel */}
-      <div className="lg:col-span-5 space-y-6">
+      <div className="xl:col-span-5 space-y-6 min-w-0">
         <Card className="border-border/60 shadow-md">
-          <CardContent className="p-6 space-y-5">
+          <CardContent className="p-4 sm:p-6 space-y-5">
             <div className="flex items-center justify-between pb-2 border-b">
               <div>
                 <h3 className="font-semibold text-lg flex items-center gap-2">
@@ -290,24 +290,24 @@ export default function InvoiceDesigner() {
             </div>
 
             <Tabs defaultValue="bill" className="w-full">
-              <TabsList className="grid grid-cols-4 mb-4 h-9">
-                <TabsTrigger value="bill" className="text-xs">
+              <TabsList className="grid grid-cols-2 sm:grid-cols-4 mb-4 h-auto p-1 gap-1 w-full">
+                <TabsTrigger value="bill" className="text-xs py-1.5 px-2 whitespace-nowrap">
                   Bill / Items
                 </TabsTrigger>
-                <TabsTrigger value="company" className="text-xs">
+                <TabsTrigger value="company" className="text-xs py-1.5 px-2 whitespace-nowrap">
                   Company
                 </TabsTrigger>
-                <TabsTrigger value="design" className="text-xs">
+                <TabsTrigger value="design" className="text-xs py-1.5 px-2 whitespace-nowrap">
                   Aesthetics
                 </TabsTrigger>
-                <TabsTrigger value="compliance" className="text-xs">
+                <TabsTrigger value="compliance" className="text-xs py-1.5 px-2 whitespace-nowrap">
                   Policies
                 </TabsTrigger>
               </TabsList>
 
               {/* Editable Bill & Line Items Tab (EasyInvoicePDF Workflow) */}
               <TabsContent value="bill" className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label>Invoice Number</Label>
                     <Input value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} />
@@ -342,7 +342,7 @@ export default function InvoiceDesigner() {
 
                 <div className="space-y-2 border-t pt-3">
                   <Label className="font-semibold text-xs">Bill To Customer Details</Label>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <Input
                       value={settings.invoice_sample_customer_name}
                       onChange={(e) => handleChange("invoice_sample_customer_name", e.target.value)}
@@ -440,7 +440,7 @@ export default function InvoiceDesigner() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 border-t pt-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 border-t pt-3">
                   <Input
                     value={settings.invoice_sample_gateway}
                     onChange={(e) => handleChange("invoice_sample_gateway", e.target.value)}
@@ -700,8 +700,8 @@ export default function InvoiceDesigner() {
               </TabsContent>
             </Tabs>
 
-            <div className="flex gap-2 pt-4 border-t">
-              <Button className="flex-1" onClick={handleSave} disabled={saving}>
+            <div className="flex flex-wrap gap-2 pt-4 border-t">
+              <Button className="flex-1 min-w-[140px] whitespace-nowrap" onClick={handleSave} disabled={saving}>
                 {saving ? (
                   <Loader2 className="h-4 w-4 animate-spin mr-2" />
                 ) : (
@@ -709,7 +709,7 @@ export default function InvoiceDesigner() {
                 )}
                 Save Settings
               </Button>
-              <Button variant="outline" onClick={triggerDownloadTest}>
+              <Button variant="outline" className="shrink-0 whitespace-nowrap" onClick={triggerDownloadTest}>
                 <Printer className="h-4 w-4 mr-2" /> Test PDF
               </Button>
             </div>
@@ -718,7 +718,7 @@ export default function InvoiceDesigner() {
       </div>
 
       {/* Live Preview Panel - Right Panel */}
-      <div className="lg:col-span-7">
+      <div className="xl:col-span-7 min-w-0">
         <div className="sticky top-6">
           <div className="flex justify-between items-center mb-3">
             <h4 className="font-semibold text-sm text-muted-foreground flex items-center gap-1.5">
@@ -901,19 +901,19 @@ export default function InvoiceDesigner() {
                     className="border-b text-[9px] font-bold text-muted-foreground uppercase tracking-wider"
                     style={{ borderBottomColor: primaryColor }}
                   >
-                    <th className="py-2">Description</th>
-                    <th className="py-2 text-center">Qty</th>
-                    <th className="py-2 text-right">Rate</th>
-                    <th className="py-2 text-right">Amount</th>
+                    <th className="py-2 pr-3">Description</th>
+                    <th className="py-2 px-2 text-center w-12">Qty</th>
+                    <th className="py-2 px-3 text-right w-24">Rate</th>
+                    <th className="py-2 pl-3 text-right w-28">Amount</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {lineItems.map((it, idx) => (
                     <tr key={idx}>
-                      <td className="py-2.5 font-medium">{it.description}</td>
-                      <td className="py-2.5 text-center text-muted-foreground">{it.quantity}</td>
-                      <td className="py-2.5 text-right">₹{Number(it.rate).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
-                      <td className="py-2.5 text-right font-semibold">₹{(Number(it.quantity) * Number(it.rate)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                      <td className="py-2.5 pr-3 font-medium">{it.description}</td>
+                      <td className="py-2.5 px-2 text-center text-muted-foreground tabular-nums">{it.quantity}</td>
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap tabular-nums">₹{Number(it.rate).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                      <td className="py-2.5 pl-3 text-right font-semibold whitespace-nowrap tabular-nums">₹{(Number(it.quantity) * Number(it.rate)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -291,16 +291,21 @@ export const claimDailyStreak = createServerFn({ method: "POST" })
       todayStr = data?.clientDate || now.toISOString().slice(0, 10);
     }
 
-    // 1. Check if user already claimed check-in for today in their timezone
-    const { data: todayUsage } = await supabaseAdmin
+    // 1. Fetch today's row (without overwriting other daily features_used) and verify check-in status
+    const { data: existingToday } = await supabaseAdmin
       .from("onboarding_daily_usage")
-      .select("usage_date, xp_earned")
+      .select("usage_date, xp_earned, actions_count, features_used")
       .eq("user_id", userId)
       .eq("usage_date", todayStr)
-      .contains("features_used", ["daily_streak_checkin"])
       .maybeSingle();
 
-    if (todayUsage) {
+    const alreadyInUsage = Boolean(
+      existingToday &&
+      Array.isArray(existingToday.features_used) &&
+      existingToday.features_used.includes("daily_streak_checkin"),
+    );
+
+    if (alreadyInUsage) {
       return {
         success: true,
         alreadyClaimed: true,
@@ -407,6 +412,9 @@ export const claimDailyStreak = createServerFn({ method: "POST" })
     } else if (currentStreak === 30) {
       milestoneBonus = 250;
       isMilestone = true;
+    } else if (currentStreak === 60) {
+      milestoneBonus = 500;
+      isMilestone = true;
     } else if (currentStreak === 100) {
       milestoneBonus = 1000;
       isMilestone = true;
@@ -414,6 +422,12 @@ export const claimDailyStreak = createServerFn({ method: "POST" })
 
     awardedXp += milestoneBonus;
     const newXp = (profile.xp ?? 0) + awardedXp;
+    const mergedFeatures = Array.from(
+      new Set([
+        ...(Array.isArray(existingToday?.features_used) ? existingToday.features_used : []),
+        "daily_streak_checkin",
+      ]),
+    );
 
     await Promise.all([
       supabaseAdmin
@@ -436,9 +450,9 @@ export const claimDailyStreak = createServerFn({ method: "POST" })
         {
           user_id: userId,
           usage_date: todayStr,
-          actions_count: 1,
-          features_used: ["daily_streak_checkin"],
-          xp_earned: awardedXp,
+          actions_count: (existingToday?.actions_count ?? 0) + 1,
+          features_used: mergedFeatures,
+          xp_earned: (existingToday?.xp_earned ?? 0) + awardedXp,
           notes: `Daily Check-In: Day ${currentStreak}`,
         },
         { onConflict: "user_id,usage_date" },
@@ -517,7 +531,15 @@ export const getDailyStreakStatus = createServerFn({ method: "GET" })
       todayStr = data?.clientDate || now.toISOString().slice(0, 10);
     }
 
-    const [profileRes, checkinRes] = await Promise.all([
+    // Compute Mon..Sun window around todayStr
+    const todayDate = new Date(`${todayStr}T00:00:00Z`);
+    const dayOfWeek = todayDate.getUTCDay(); // 0=Sun..6=Sat
+    const mondayOffset = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+    const weekStart = new Date(todayDate.getTime() - mondayOffset * 86400000)
+      .toISOString()
+      .slice(0, 10);
+
+    const [profileRes, weekUsageRes] = await Promise.all([
       supabaseAdmin
         .from("profiles")
         .select("xp, current_streak, highest_streak, last_active_at")
@@ -525,22 +547,46 @@ export const getDailyStreakStatus = createServerFn({ method: "GET" })
         .maybeSingle(),
       supabaseAdmin
         .from("onboarding_daily_usage")
-        .select("usage_date")
+        .select("usage_date, features_used")
         .eq("user_id", userId)
-        .eq("usage_date", todayStr)
-        .contains("features_used", ["daily_streak_checkin"])
-        .limit(1),
+        .gte("usage_date", weekStart)
+        .lte("usage_date", todayStr)
+        .contains("features_used", ["daily_streak_checkin"]),
     ]);
 
     const profile = profileRes.data;
-    const hasCheckedInToday = Boolean(checkinRes.data && checkinRes.data.length > 0);
+    const weekCheckIns = (weekUsageRes.data || []).map((r: any) => String(r.usage_date));
+    const hasCheckedInToday = weekCheckIns.includes(todayStr);
+
+    // Check if streak is still active or lapsed without freeze
+    let effectiveStreak = profile?.current_streak ?? 0;
+    if (!hasCheckedInToday && profile?.last_active_at) {
+      let lastStr = "";
+      try {
+        lastStr = new Intl.DateTimeFormat("en-CA", {
+          timeZone: userTimezone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date(profile.last_active_at));
+      } catch {
+        lastStr = new Date(profile.last_active_at).toISOString().slice(0, 10);
+      }
+      if (lastStr) {
+        const dayDiff = Math.round(
+          (Date.parse(`${todayStr}T00:00:00Z`) - Date.parse(`${lastStr}T00:00:00Z`)) / 86400000,
+        );
+        if (dayDiff > 2) effectiveStreak = 0;
+      }
+    }
 
     return {
       hasCheckedInToday,
-      currentStreak: profile?.current_streak ?? 1,
-      highestStreak: profile?.highest_streak ?? 1,
+      currentStreak: hasCheckedInToday ? Math.max(1, effectiveStreak) : effectiveStreak,
+      highestStreak: profile?.highest_streak ?? 0,
       xp: profile?.xp ?? 0,
       todayStr,
+      weekCheckIns,
     };
   });
 

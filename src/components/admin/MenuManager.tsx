@@ -160,8 +160,10 @@ export default function MenuManager() {
     setSaving(true);
     try {
       await saveMenusFn({ data: { menuKey, items } });
-      toast.success("Menu saved");
+      toast.success("Menu saved & synced live");
       qc.invalidateQueries({ queryKey: ["wcms-menu", menuKey] });
+      qc.invalidateQueries({ queryKey: ["wcms-public-menu", menuKey] });
+      qc.invalidateQueries({ queryKey: ["wcms-public-menu"] });
     } catch (e: any) {
       toast.error(e?.message || "Save failed");
     }
@@ -173,16 +175,16 @@ export default function MenuManager() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold font-display flex items-center gap-2">
             <MenuIcon className="h-5 w-5 text-primary" /> Menu / Navigation Manager
           </h2>
           <p className="text-sm text-muted-foreground">
-            Edit navigation menus, footer links, and sidebar items.
+            <strong>Main</strong> updates the public top header; <strong>Footer</strong> updates the footer columns. (AppSidebar/Mobile nav use role-gated routes in AppShell.)
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button onClick={() => setAddOpen(true)}>
             <Plus className="h-4 w-4 mr-2" /> Add Item
           </Button>
@@ -198,7 +200,7 @@ export default function MenuManager() {
       </div>
 
       {/* Menu Key Selector */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {MENU_KEYS.map((key) => (
           <Button
             key={key}

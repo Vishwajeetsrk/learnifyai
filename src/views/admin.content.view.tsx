@@ -456,9 +456,9 @@ export default function AdminContentPage() {
 
   return (
     <AppShell>
-      <div className="max-w-5xl mx-auto px-6 py-10 space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
+      <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        <div className="flex items-center justify-between min-w-0">
+          <div className="min-w-0 w-full">
             <Link
               to="/admin"
               className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 mb-2"
@@ -511,9 +511,9 @@ export default function AdminContentPage() {
         </div>
 
         <Tabs value={tab} onValueChange={handleTabChange} className="w-full">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
             {/* Left navigation sidebar */}
-            <div className="col-span-1 md:col-span-3 space-y-4 bg-card/65 backdrop-blur-md rounded-2xl border p-4 shadow-sm md:sticky md:top-24">
+            <div className="col-span-1 md:col-span-3 lg:col-span-2 space-y-4 bg-card/75 backdrop-blur-md rounded-2xl border p-3.5 shadow-sm md:sticky md:top-20">
               <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-2">
                 Content Menu
               </h2>
@@ -715,122 +715,166 @@ export default function AdminContentPage() {
               </div>
             </div>
 
-            {/* Right side container */}
-            <div className="col-span-1 md:col-span-9 bg-card border rounded-2xl p-6 shadow-sm min-h-[500px]">
-              <TabsContent value="events" forceMount className={cn("mt-0", tab !== "events" && "hidden")}>
-                <EventsManager />
-              </TabsContent>
-              <TabsContent value="jobs" forceMount className={cn("mt-0", tab !== "jobs" && "hidden")}>
-                <JobsManager />
-              </TabsContent>
-              <TabsContent value="design-projects" forceMount className={cn("mt-0", tab !== "design-projects" && "hidden")}>
-                <Suspense fallback={<LazyFallback />}>
-                  <DesignProjectsManager />
-                </Suspense>
-              </TabsContent>
-              <TabsContent value="pricing" forceMount className={cn("mt-0", tab !== "pricing" && "hidden")}>
-                <PricingManager />
-              </TabsContent>
-              <TabsContent value="site" forceMount className={cn("mt-0", tab !== "site" && "hidden")}>
-                <SiteSettingsManager />
-              </TabsContent>
-              <TabsContent value="demo-video" forceMount className={cn("mt-0", tab !== "demo-video" && "hidden")}>
-                <DemoVideoManager />
-              </TabsContent>
-              <TabsContent value="cert-templates" forceMount className={cn("mt-0 w-full overflow-x-hidden", tab !== "cert-templates" && "hidden")}>
-                <div className="-m-2 p-1">
+            {/* Right side container — render only the active tab for fast performance */}
+            <div className="col-span-1 md:col-span-9 lg:col-span-10 bg-card border rounded-2xl p-4 sm:p-6 shadow-sm min-h-[500px] min-w-0">
+              {tab === "events" && (
+                <TabsContent value="events" className="mt-0">
+                  <EventsManager />
+                </TabsContent>
+              )}
+              {tab === "jobs" && (
+                <TabsContent value="jobs" className="mt-0">
+                  <JobsManager />
+                </TabsContent>
+              )}
+              {tab === "design-projects" && (
+                <TabsContent value="design-projects" className="mt-0">
+                  <Suspense fallback={<LazyFallback />}>
+                    <DesignProjectsManager />
+                  </Suspense>
+                </TabsContent>
+              )}
+              {tab === "pricing" && (
+                <TabsContent value="pricing" className="mt-0">
+                  <PricingManager />
+                </TabsContent>
+              )}
+              {tab === "site" && (
+                <TabsContent value="site" className="mt-0">
+                  <SiteSettingsManager />
+                </TabsContent>
+              )}
+              {tab === "demo-video" && (
+                <TabsContent value="demo-video" className="mt-0">
+                  <DemoVideoManager />
+                </TabsContent>
+              )}
+              {tab === "cert-templates" && (
+                <TabsContent value="cert-templates" className="mt-0 w-full min-w-0">
                   <CertDesignerAdmin />
-                </div>
-              </TabsContent>
-              <TabsContent value="faqs" forceMount className={cn("mt-0", tab !== "faqs" && "hidden")}>
-                <FaqsManager />
-              </TabsContent>
-              <TabsContent value="pages" forceMount className={cn("mt-0", tab !== "pages" && "hidden")}>
-                <PagesManager />
-              </TabsContent>
-              <TabsContent value="roadmap" forceMount className={cn("mt-0", tab !== "roadmap" && "hidden")}>
-                <RoadmapManager />
-              </TabsContent>
-              <TabsContent value="coupons" forceMount className={cn("mt-0", tab !== "coupons" && "hidden")}>
-                <Suspense fallback={<LazyFallback />}>
-                  <CouponManager />
-                </Suspense>
-              </TabsContent>
-              <TabsContent value="invoice-designer" forceMount className={cn("mt-0", tab !== "invoice-designer" && "hidden")}>
-                <Suspense fallback={<LazyFallback />}>
-                  <InvoiceDesigner />
-                </Suspense>
-              </TabsContent>
-              <TabsContent value="community" forceMount className={cn("mt-0", tab !== "community" && "hidden")}>
-                <CohortsManager />
-              </TabsContent>
-              <TabsContent value="features" forceMount className={cn("mt-0", tab !== "features" && "hidden")}>
-                <FeaturesManager />
-              </TabsContent>
-              <TabsContent value="wcms-pages" forceMount className={cn("mt-0", tab !== "wcms-pages" && "hidden")}>
-                <div className="flex items-center justify-end mb-2">
-                  <div className="w-20 h-20">
-                    <img
-                      src="/illustrations/Web_Designing.svg"
-                      alt=""
-                      className="w-full h-full"
-                      loading="lazy"
-                    />
-                  </div>
-                </div>
-                <PageManager />
-              </TabsContent>
-              <TabsContent value="wcms-media" forceMount className={cn("mt-0", tab !== "wcms-media" && "hidden")}>
-                <MediaLibrary />
-              </TabsContent>
-              <TabsContent value="wcms-features" forceMount className={cn("mt-0", tab !== "wcms-features" && "hidden")}>
-                <FeaturesCatalog />
-              </TabsContent>
-              <TabsContent value="wcms-menus" forceMount className={cn("mt-0", tab !== "wcms-menus" && "hidden")}>
-                <MenuManager />
-              </TabsContent>
-              <TabsContent value="promo-banner" forceMount className={cn("mt-0", tab !== "promo-banner" && "hidden")}>
-                <PromoBannerManager />
-              </TabsContent>
-              <TabsContent value="wcms-sections" forceMount className={cn("mt-0", tab !== "wcms-sections" && "hidden")}>
-                <SectionsManager />
-              </TabsContent>
-              <TabsContent value="blog" forceMount className={cn("mt-0", tab !== "blog" && "hidden")}>
-                <Suspense fallback={<LazyFallback />}>
-                  <BlogManager />
-                </Suspense>
-              </TabsContent>
-              <TabsContent value="support-us" forceMount className={cn("mt-0", tab !== "support-us" && "hidden")}>
-                <SupportUsManager />
-              </TabsContent>
-              <TabsContent value="legal-center" forceMount className={cn("mt-0", tab !== "legal-center" && "hidden")}>
-                <LegalCenterManager />
-              </TabsContent>
-              <TabsContent value="coaches" forceMount className={cn("mt-0", tab !== "coaches" && "hidden")}>
-                <Suspense fallback={<LazyFallback />}>
-                  <CoachesManager />
-                </Suspense>
-              </TabsContent>
-              <TabsContent value="creators" forceMount className={cn("mt-0", tab !== "creators" && "hidden")}>
-                <Suspense fallback={<LazyFallback />}>
-                  <CreatorsManager />
-                </Suspense>
-              </TabsContent>
-              <TabsContent value="ai-infrastructure" forceMount className={cn("mt-0", tab !== "ai-infrastructure" && "hidden")}>
-                <Suspense fallback={<LazyFallback />}>
-                  <AiInfrastructureManager />
-                </Suspense>
-              </TabsContent>
-              <TabsContent value="updates" forceMount className={cn("mt-0", tab !== "updates" && "hidden")}>
-                <Suspense fallback={<LazyFallback />}>
-                  <UpdatesManager />
-                </Suspense>
-              </TabsContent>
-              <TabsContent value="reports" forceMount className={cn("mt-0", tab !== "reports" && "hidden")}>
-                <Suspense fallback={<LazyFallback />}>
-                  <UserReportsManager />
-                </Suspense>
-              </TabsContent>
+                </TabsContent>
+              )}
+              {tab === "faqs" && (
+                <TabsContent value="faqs" className="mt-0">
+                  <FaqsManager />
+                </TabsContent>
+              )}
+              {tab === "pages" && (
+                <TabsContent value="pages" className="mt-0">
+                  <PagesManager />
+                </TabsContent>
+              )}
+              {tab === "roadmap" && (
+                <TabsContent value="roadmap" className="mt-0">
+                  <RoadmapManager />
+                </TabsContent>
+              )}
+              {tab === "coupons" && (
+                <TabsContent value="coupons" className="mt-0">
+                  <Suspense fallback={<LazyFallback />}>
+                    <CouponManager />
+                  </Suspense>
+                </TabsContent>
+              )}
+              {tab === "invoice-designer" && (
+                <TabsContent value="invoice-designer" className="mt-0">
+                  <Suspense fallback={<LazyFallback />}>
+                    <InvoiceDesigner />
+                  </Suspense>
+                </TabsContent>
+              )}
+              {tab === "community" && (
+                <TabsContent value="community" className="mt-0">
+                  <CohortsManager />
+                </TabsContent>
+              )}
+              {tab === "features" && (
+                <TabsContent value="features" className="mt-0">
+                  <FeaturesManager />
+                </TabsContent>
+              )}
+              {tab === "wcms-pages" && (
+                <TabsContent value="wcms-pages" className="mt-0">
+                  <PageManager />
+                </TabsContent>
+              )}
+              {tab === "wcms-media" && (
+                <TabsContent value="wcms-media" className="mt-0">
+                  <MediaLibrary />
+                </TabsContent>
+              )}
+              {tab === "wcms-features" && (
+                <TabsContent value="wcms-features" className="mt-0">
+                  <FeaturesCatalog />
+                </TabsContent>
+              )}
+              {tab === "wcms-menus" && (
+                <TabsContent value="wcms-menus" className="mt-0">
+                  <MenuManager />
+                </TabsContent>
+              )}
+              {tab === "promo-banner" && (
+                <TabsContent value="promo-banner" className="mt-0">
+                  <PromoBannerManager />
+                </TabsContent>
+              )}
+              {tab === "wcms-sections" && (
+                <TabsContent value="wcms-sections" className="mt-0">
+                  <SectionsManager />
+                </TabsContent>
+              )}
+              {tab === "blog" && (
+                <TabsContent value="blog" className="mt-0">
+                  <Suspense fallback={<LazyFallback />}>
+                    <BlogManager />
+                  </Suspense>
+                </TabsContent>
+              )}
+              {tab === "support-us" && (
+                <TabsContent value="support-us" className="mt-0">
+                  <SupportUsManager />
+                </TabsContent>
+              )}
+              {tab === "legal-center" && (
+                <TabsContent value="legal-center" className="mt-0">
+                  <LegalCenterManager />
+                </TabsContent>
+              )}
+              {tab === "coaches" && (
+                <TabsContent value="coaches" className="mt-0">
+                  <Suspense fallback={<LazyFallback />}>
+                    <CoachesManager />
+                  </Suspense>
+                </TabsContent>
+              )}
+              {tab === "creators" && (
+                <TabsContent value="creators" className="mt-0">
+                  <Suspense fallback={<LazyFallback />}>
+                    <CreatorsManager />
+                  </Suspense>
+                </TabsContent>
+              )}
+              {tab === "ai-infrastructure" && (
+                <TabsContent value="ai-infrastructure" className="mt-0">
+                  <Suspense fallback={<LazyFallback />}>
+                    <AiInfrastructureManager />
+                  </Suspense>
+                </TabsContent>
+              )}
+              {tab === "updates" && (
+                <TabsContent value="updates" className="mt-0">
+                  <Suspense fallback={<LazyFallback />}>
+                    <UpdatesManager />
+                  </Suspense>
+                </TabsContent>
+              )}
+              {tab === "reports" && (
+                <TabsContent value="reports" className="mt-0">
+                  <Suspense fallback={<LazyFallback />}>
+                    <UserReportsManager />
+                  </Suspense>
+                </TabsContent>
+              )}
             </div>
           </div>
         </Tabs>
@@ -3000,13 +3044,31 @@ function SiteSettingsManager() {
     if (data) setValues(data);
   }, [data]);
 
+  const [showAdvancedKeys, setShowAdvancedKeys] = useState(false);
+
+  const isModuleManagedKey = (key: string) =>
+    key.startsWith("invoice_") ||
+    key.startsWith("cert_") ||
+    key.startsWith("support_us_") ||
+    key.startsWith("page_") ||
+    key.startsWith("legal_") ||
+    key.startsWith("pricing_") ||
+    key === "coaches_directory" ||
+    key === "creators_directory" ||
+    key === "coupons" ||
+    key === "roadmap_items" ||
+    key === "action_demo_videos";
+
   const settingMeta = (key: string) => SETTING_FIELDS.find((f) => f.key === key);
-  const settingKeys = [
+  const allVisibleKeys = [
     ...SETTING_FIELDS.map((f) => f.key),
     ...Object.keys(values)
-      .filter((key) => !SETTING_FIELDS.some((f) => f.key === key))
+      .filter((key) => !key.startsWith("coaching_roadmap_") && !SETTING_FIELDS.some((f) => f.key === key))
       .sort(),
   ];
+  const coreKeys = allVisibleKeys.filter((k) => !isModuleManagedKey(k) || SETTING_FIELDS.some((f) => f.key === k));
+  const moduleKeys = allVisibleKeys.filter((k) => isModuleManagedKey(k) && !SETTING_FIELDS.some((f) => f.key === k));
+  const settingKeys = showAdvancedKeys ? [...coreKeys, ...moduleKeys] : coreKeys;
 
   const save = async () => {
     setSaving(true);
@@ -3075,7 +3137,24 @@ function SiteSettingsManager() {
     );
 
   return (
-    <div className="space-y-5 max-w-2xl">
+    <div className="space-y-5 max-w-3xl">
+      <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+        <span>
+          <strong>Clean Settings View:</strong> Module-specific settings (Invoice Designer, Certificates, Legal Center, Coupons, Coaches, Creators, Support Us, Demo Videos) have their own dedicated visual editors in the sidebar to prevent duplicates.
+        </span>
+        {moduleKeys.length > 0 && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs shrink-0"
+            onClick={() => setShowAdvancedKeys((v) => !v)}
+          >
+            {showAdvancedKeys ? `Hide ${moduleKeys.length} Module Raw Keys` : `Show ${moduleKeys.length} Module Raw Keys`}
+          </Button>
+        )}
+      </div>
+
       <div className="rounded-xl border border-border/60 bg-card p-4 space-y-3">
         <div className="font-semibold">Add custom setting</div>
         <div className="grid sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
@@ -4845,6 +4924,7 @@ function SectionsManager() {
       });
       toast.success("Section saved");
       qc.invalidateQueries({ queryKey: ["admin-sections"] });
+      qc.invalidateQueries({ queryKey: ["wcms-public-section"] });
       setOpen(false);
     } catch (e: any) {
       toast.error(e?.message || "Save failed");
@@ -4864,9 +4944,9 @@ function SectionsManager() {
         content: {
           headline: "Simple, transparent pricing",
           subheadline:
-            "Start free, upgrade when you're ready. All plans include AI-powered learning tools.",
+            "Start free, upgrade when you're ready. All plans include AI-powered learning tools & GST tax invoices.",
           cta: "Get Started Free",
-          trust: "10,000+ learners trust Learnify AI",
+          trust: "Verified Career OS & Learning Hub",
         },
       },
       {
@@ -4878,33 +4958,28 @@ function SectionsManager() {
           items: [
             {
               q: "Can I switch plans anytime?",
-              a: "Yes, you can upgrade or downgrade at any time. Changes take effect immediately.",
+              a: "Yes, you can upgrade or downgrade at any time from Account Settings.",
               category: "Plans",
             },
             {
-              q: "Is there a free trial?",
-              a: "The Free plan is free forever with basic features. Premium plans have a 30-day money-back guarantee.",
+              q: "Is there a free plan?",
+              a: "Yes, our Free plan lets you explore starter courses, daily streak XP, and monthly AI credits without a card.",
               category: "Plans",
             },
             {
               q: "What payment methods do you accept?",
-              a: "We accept all major credit cards, debit cards, UPI, and Net Banking through our secure payment partner Cashfree.",
+              a: "We accept UPI (Google Pay, PhonePe, Paytm, BHIM), Debit & Credit Cards, and Net Banking through Razorpay.",
               category: "Billing",
             },
             {
-              q: "Can I get a refund?",
-              a: "Yes, we offer a 30-day money-back guarantee on all premium plans. Contact support for assistance.",
+              q: "How do cancellations and refunds work?",
+              a: "You can cancel auto-renewal anytime and retain access until the end of your current paid period. Eligible errors or 14-day review cases follow our Refund Policy.",
               category: "Billing",
             },
             {
               q: "What AI features are included?",
-              a: "AI Tutor, Resume Builder, Interview Coach, Certificate Generator, and Career Roadmap are included in Pro and above.",
+              a: "AI Tutor, Resume Builder, Interview Coach, Certificate Generator, and Career Roadmap are included in Pro and Career Pro tiers.",
               category: "Features",
-            },
-            {
-              q: "Do you offer team or enterprise plans?",
-              a: "Yes, we offer custom plans for teams and organizations. Contact our sales team for a quote.",
-              category: "Plans",
             },
             {
               q: "How do certificates work?",
@@ -4913,66 +4988,8 @@ function SectionsManager() {
             },
             {
               q: "Is my data secure?",
-              a: "Yes, we use SSL encryption, secure payment processing, and follow industry best practices for data protection.",
+              a: "Yes, we follow DPDP Act data protection practices with TLS encryption and RBI-compliant Razorpay checkout.",
               category: "Technical",
-            },
-            {
-              q: "Can I access courses offline?",
-              a: "Currently, courses are available online only. However, you can save materials for offline reading.",
-              category: "Technical",
-            },
-            {
-              q: "Is Learnify suitable for beginners?",
-              a: "Absolutely! Our courses range from beginner to advanced. AI tutor adapts to your skill level.",
-              category: "Students",
-            },
-          ],
-        },
-      },
-      {
-        key: "pricing-testimonials",
-        name: "Pricing Testimonials",
-        description: "Testimonials shown on the pricing page",
-        content: {
-          items: [
-            {
-              name: "Rishabh Sharma",
-              college: "Delhi University",
-              role: "CS Student",
-              rating: 5,
-              review:
-                "Learnify AI helped me create my resume and get interview ready. The AI tutor is amazing — it explained DSA concepts way better than my textbooks.",
-              achievement: "Landed Internship at Microsoft",
-              avatar: AVATAR_URLS.rishabh,
-            },
-            {
-              name: "Anjali Verma",
-              college: "IIT Bombay",
-              role: "Placement Prep",
-              rating: 5,
-              review:
-                "I went from zero coding confidence to cracking 3 company interviews. The mock interview feature is a game changer.",
-              achievement: "Got Placement at Google",
-              avatar: AVATAR_URLS.anjali,
-            },
-            {
-              name: "Priya Kapoor",
-              college: "SRM University",
-              role: "Final Year Student",
-              rating: 5,
-              review:
-                "I completed 3 certifications in one month and landed my first freelance project!",
-              achievement: "Freelance Success — Earned ₹50K/mo",
-              avatar: AVATAR_URLS.priya,
-            },
-            {
-              name: "Vikram Singh",
-              college: "NIT Trichy",
-              role: "Career Switcher",
-              rating: 5,
-              review: "Switched from mechanical engineering to software development in 6 months.",
-              achievement: "Successfully Career Switched",
-              avatar: AVATAR_URLS.vikram,
             },
           ],
         },
@@ -4985,11 +5002,11 @@ function SectionsManager() {
           enabled: true,
           headline: "Launch Offer",
           discount: "20% Off",
-          subtitle: "Limited Time",
-          cta: "Claim Now",
-          ctaLink: "/signup",
+          subtitle: "Use LEARN20 at checkout",
+          cta: "View Plans",
+          ctaLink: "/pricing",
           timerEndDate: "",
-          bgGradient: "from-blue-600 via-indigo-600 to-purple-700",
+          bgGradient: "from-emerald-700 via-emerald-600 to-teal-700",
           dismissible: true,
         },
       },
@@ -5007,6 +5024,7 @@ function SectionsManager() {
       }
       toast.success("Default sections seeded!");
       qc.invalidateQueries({ queryKey: ["admin-sections"] });
+      qc.invalidateQueries({ queryKey: ["wcms-public-section"] });
     } catch (e: any) {
       toast.error(e?.message || "Seed failed");
     } finally {
@@ -5163,6 +5181,7 @@ function SectionsManager() {
                   .then(() => {
                     toast.success("Section deleted");
                     qc.invalidateQueries({ queryKey: ["admin-sections"] });
+                    qc.invalidateQueries({ queryKey: ["wcms-public-section"] });
                   })
                   .catch((e: any) => toast.error(e?.message || "Delete failed"))
                   .finally(() => setDeletingId(null));
@@ -5220,11 +5239,18 @@ function PagesManager() {
   const save = async () => {
     setSaving(true);
     const now = new Date().toISOString();
-    const rows = PAGE_KEYS.map((p) => ({
-      key: p.key,
-      value: values[p.key] ?? "",
-      updated_at: now,
-    }));
+    const legalSlugByKey: Record<string, string> = {
+      page_terms: "legal_doc_content_terms",
+      page_refund: "legal_doc_content_cancellation-refund",
+      page_privacy: "legal_doc_content_privacy",
+    };
+    const rows = PAGE_KEYS.flatMap((p) => {
+      const val = values[p.key] ?? "";
+      return [
+        { key: p.key, value: val, updated_at: now },
+        { key: legalSlugByKey[p.key], value: val, updated_at: now },
+      ];
+    });
     try {
       await doUpsert({ data: { table: "site_settings", data: rows, onConflict: "key" } });
     } catch (e: any) {
@@ -5232,8 +5258,11 @@ function PagesManager() {
       return toast.error(e?.message || "Save failed");
     }
     setSaving(false);
-    toast.success("Page content saved");
+    toast.success("Legal page content synced and saved");
     qc.invalidateQueries({ queryKey: ["admin-page-content"] });
+    qc.invalidateQueries({ queryKey: ["admin-legal-center-settings"] });
+    qc.invalidateQueries({ queryKey: ["public-legal-settings"] });
+    qc.invalidateQueries({ queryKey: ["site-settings"] });
   };
 
   if (isLoading)
@@ -5246,7 +5275,7 @@ function PagesManager() {
   return (
     <div className="space-y-5 max-w-3xl">
       <p className="text-sm text-muted-foreground">
-        Edit the HTML content for each legal page. These are rendered on the public site.
+        Synced directly with <strong>Legal Center</strong> (recommended editor for all policies). Changes update both public legal routes and legacy compatibility keys.
       </p>
       {PAGE_KEYS.map((page) => (
         <div key={page.key} className="rounded-xl border border-border/60 bg-card p-4 space-y-2">

@@ -27,23 +27,26 @@ export interface CouponDustCheckoutProps {
   buttonLabel?: string
   onApply?: (code: string, saving: number) => void
   onPlaceOrder?: (total: number) => void
+  hidePlaceOrder?: boolean
+  hideShipping?: boolean
 }
 
 // #region model
 /** Fixed card geometry in px. The particle paths are computed from these, never from layout reads. */
 export const L = {
-  PAD: 20,
-  CW: 148,
+  PAD: 18,
+  CW: 142,
   CH: 52,
   GAP: 10,
-  COUPON_TOP: 64,
+  COUPON_TOP: 60,
   CHIP_W: 56,
   CHIP_H: 22,
   /** Distance from the card's bottom edge to the chip's centre line. */
   CHIP_FROM_BOTTOM: 37,
   /** How far the total lifts when the "You save" line opens. */
   LIFT: 9,
-  CARD_H: 438,
+  CARD_H: 416,
+  COMPACT_H: 214,
   /** Order-placed view: top padding and the badge's centre line (badge is 64 px). */
   CONFIRM_TOP: 91,
   CONFIRM_BADGE_Y: 123,
@@ -209,78 +212,87 @@ function badgePath() {
 const BADGE = badgePath()
 
 const CSS =
-  ".cdc-root{position:relative;display:grid;place-items:center;width:100%;padding:8px;box-sizing:border-box;background:transparent;overflow:hidden}" +
-  ".cdc-card{position:relative;width:min(100%,420px);height:" + L.CARD_H + "px;box-sizing:border-box;padding:22px " + L.PAD + "px 0;border-radius:24px;background:#09111f;color:#f4f4f6;overflow:hidden;font-size:15px;line-height:20px;-webkit-font-smoothing:antialiased;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 24px 50px -16px rgba(0,0,0,.45)}" +
-  ".cdc-head{display:flex;align-items:center;justify-content:space-between;height:22px}" +
-  ".cdc-h{margin:0;font-size:17px;line-height:22px;font-weight:600;letter-spacing:-.01em}" +
-  ".cdc-link{appearance:none;border:0;background:none;padding:0;font:inherit;font-size:14px;line-height:22px;color:#94a3b8;cursor:pointer;transition:color .25s}" +
-  ".cdc-link:hover{color:#f4f4f6}" +
-  ".cdc-link-on{color:#f4f4f6}" +
-  ".cdc-busy .cdc-dim{color:#55555b}" +
-  ".cdc-slot{position:relative;display:grid;margin-top:14px;height:64px}" +
+  ".cdc-root{position:relative;display:grid;place-items:center;width:100%;padding:0;box-sizing:border-box;background:transparent;overflow:hidden}" +
+  ".cdc-card{position:relative;width:100%;height:" + L.CARD_H + "px;box-sizing:border-box;padding:18px " + L.PAD + "px 0;border-radius:16px;background:var(--card,#ffffff);color:var(--foreground,#174422);border:1px solid var(--border,#DDE8DC);overflow:hidden;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased;box-shadow:0 8px 24px -12px rgba(23,68,34,.12)}" +
+  ".cdc-card.cdc-compact{height:" + L.COMPACT_H + "px}" +
+  ".dark .cdc-card{background:#0b1712;color:#f0fdf4;border-color:rgba(52,122,61,.35);box-shadow:0 14px 32px -16px rgba(0,0,0,.55)}" +
+  ".cdc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;height:22px}" +
+  ".cdc-h{margin:0;font-size:14px;line-height:20px;font-weight:700;letter-spacing:-.01em}" +
+  ".cdc-link{appearance:none;border:0;background:none;padding:0;font:inherit;font-size:11px;line-height:18px;color:var(--muted-foreground,#426448);cursor:pointer;transition:color .25s;white-space:nowrap}" +
+  ".cdc-link:hover{color:var(--foreground,#174422)}" +
+  ".cdc-link-on{color:#347A3D;font-weight:600}" +
+  ".dark .cdc-link-on{color:#4ade80}" +
+  ".cdc-busy .cdc-dim{opacity:.55}" +
+  ".cdc-slot{position:relative;display:grid;margin-top:12px;height:64px}" +
   ".cdc-slot>*{grid-area:1/1}" +
   ".cdc-row{display:flex;gap:" + L.GAP + "px;margin:0 -" + L.PAD + "px;padding:6px " + L.PAD + "px;height:64px;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-mask:linear-gradient(90deg,#0000,#000 " + L.PAD + "px,#000 calc(100% - " + (L.PAD + 8) + "px),#0000);mask:linear-gradient(90deg,#0000,#000 " + L.PAD + "px,#000 calc(100% - " + (L.PAD + 8) + "px),#0000);transition:opacity .16s ease .14s,filter .16s ease .14s,transform .16s ease .14s}" +
   ".cdc-row::-webkit-scrollbar{display:none}" +
   ".cdc-on .cdc-row{opacity:0;filter:blur(6px);transform:scale(.98);pointer-events:none;transition-delay:0s}" +
-  ".cdc-coupon{appearance:none;position:relative;flex:none;width:" + L.CW + "px;height:" + L.CH + "px;padding:0;border:0;border-radius:10px;color:#191426;font:inherit;cursor:pointer;text-align:left;" +
+  ".cdc-coupon{appearance:none;position:relative;flex:none;width:" + L.CW + "px;height:" + L.CH + "px;padding:0;border:0;border-radius:10px;color:#174422;font:inherit;cursor:pointer;text-align:left;" +
   "-webkit-mask:radial-gradient(circle 5px at 69% 0,#0000 96%,#000) top/100% 51% no-repeat,radial-gradient(circle 5px at 69% 100%,#0000 96%,#000) bottom/100% 51% no-repeat;" +
   "mask:radial-gradient(circle 5px at 69% 0,#0000 96%,#000) top/100% 51% no-repeat,radial-gradient(circle 5px at 69% 100%,#0000 96%,#000) bottom/100% 51% no-repeat}" +
   ".cdc-coupon:focus-visible{outline:none}" +
-  ".cdc-face{position:absolute;inset:0;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset 0 -1px 2px rgba(60,40,90,.12);transition:transform .16s ease,filter .2s}" +
-  ".cdc-coupon:hover .cdc-face{filter:brightness(1.06)}" +
+  ".cdc-face{position:absolute;inset:0;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset 0 -1px 2px rgba(23,68,34,.14);transition:transform .16s ease,filter .2s}" +
+  ".cdc-coupon:hover .cdc-face{filter:brightness(1.04)}" +
   ".cdc-coupon:active .cdc-face{transform:scale(.965)}" +
-  ".cdc-coupon:focus-visible .cdc-face{box-shadow:inset 0 0 0 2px #3b82f6}" +
-  ".cdc-seam{position:absolute;left:69%;top:8px;bottom:8px;border-left:1px dashed rgba(25,20,38,.22)}" +
-  ".cdc-tag{position:absolute;left:10px;top:7px;font-size:8px;line-height:10px;font-weight:600;letter-spacing:.02em;opacity:.7}" +
+  ".cdc-coupon:focus-visible .cdc-face{box-shadow:inset 0 0 0 2px #347A3D}" +
+  ".cdc-seam{position:absolute;left:69%;top:8px;bottom:8px;border-left:1px dashed rgba(23,68,34,.25)}" +
+  ".cdc-tag{position:absolute;left:10px;top:7px;font-size:8px;line-height:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;opacity:.75}" +
   ".cdc-line{position:absolute;left:0;right:0;top:19px;display:flex;align-items:baseline;height:22px;white-space:nowrap}" +
-  ".cdc-code{flex:1;min-width:0;margin-left:10px;font-size:15px;line-height:22px;font-weight:700;letter-spacing:-.01em}" +
-  ".cdc-pct{flex:none;width:31%;text-align:center;font-size:13px;line-height:22px;font-weight:700;letter-spacing:-.01em}" +
-  ".cdc-banner{display:flex;align-items:center;gap:12px;align-self:center;height:56px;padding:0 10px 0 12px;box-sizing:border-box;border-radius:16px;background:#111c33;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);opacity:0;transform:translateY(6px);filter:blur(4px);pointer-events:none;transition:opacity .2s ease,transform .2s ease,filter .2s ease}" +
+  ".cdc-code{flex:1;min-width:0;margin-left:10px;font-size:13px;line-height:22px;font-weight:800;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis}" +
+  ".cdc-pct{flex:none;width:31%;text-align:center;font-size:12px;line-height:22px;font-weight:800;letter-spacing:-.01em}" +
+  ".cdc-banner{display:flex;align-items:center;gap:10px;align-self:center;height:54px;padding:0 10px 0 12px;box-sizing:border-box;border-radius:14px;background:rgba(52,122,61,.1);border:1px solid rgba(52,122,61,.3);opacity:0;transform:translateY(6px);filter:blur(4px);pointer-events:none;transition:opacity .2s ease,transform .2s ease,filter .2s ease}" +
+  ".dark .cdc-banner{background:rgba(52,122,61,.2);border-color:rgba(74,222,128,.35)}" +
   ".cdc-on .cdc-banner{opacity:1;transform:translateY(0);filter:blur(0);pointer-events:auto;transition:opacity .3s ease .14s,transform .3s cubic-bezier(.2,.8,.2,1) .14s,filter .3s ease .14s}" +
-  ".cdc-badge{flex:none;color:#3ccf73}" +
+  ".cdc-badge{flex:none;color:#347A3D}" +
+  ".dark .cdc-badge{color:#4ade80}" +
   ".cdc-btxt{flex:1;min-width:0}" +
-  ".cdc-bt{display:block;font-size:15px;line-height:19px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-  ".cdc-bs{display:block;font-size:13px;line-height:17px;color:#4ade80;white-space:nowrap}" +
-  ".cdc-x{appearance:none;flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:999px;background:#1e293b;color:#cbd5e1;cursor:pointer;transition:background .2s,color .2s}" +
-  ".cdc-x:hover{background:#334155;color:#fff}" +
-  ".cdc-del{margin-top:14px}" +
-  ".cdc-addr{margin:10px 0 0;height:20px;font-size:14px;line-height:20px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-  ".cdc-addr b{font-weight:600;color:#f4f4f6;font-size:14px}" +
-  ".cdc-opts{margin-top:14px;border:1px solid rgba(255,255,255,.1);border-radius:16px;overflow:hidden}" +
-  ".cdc-opt{display:flex;align-items:center;gap:14px;height:62px;padding:0 16px;box-sizing:border-box;cursor:pointer;position:relative}" +
-  ".cdc-opt+.cdc-opt{border-top:1px solid rgba(255,255,255,.08);height:63px}" +
+  ".cdc-bt{display:block;font-size:14px;line-height:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+  ".cdc-bs{display:block;font-size:12px;line-height:16px;color:#245F30;white-space:nowrap}" +
+  ".dark .cdc-bs{color:#4ade80}" +
+  ".cdc-x{appearance:none;flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:999px;background:rgba(23,68,34,.08);color:inherit;cursor:pointer;transition:background .2s,color .2s}" +
+  ".cdc-x:hover{background:rgba(23,68,34,.18)}" +
+  ".dark .cdc-x{background:rgba(255,255,255,.1)}" +
+  ".dark .cdc-x:hover{background:rgba(255,255,255,.2)}" +
+  ".cdc-del{margin-top:12px}" +
+  ".cdc-addr{margin:8px 0 0;font-size:12px;line-height:18px;color:var(--muted-foreground,#426448);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+  ".cdc-addr b{font-weight:600;color:var(--foreground,#174422);font-size:12px}" +
+  ".cdc-opts{margin-top:10px;border:1px solid var(--border,#DDE8DC);border-radius:14px;overflow:hidden}" +
+  ".cdc-opt{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;box-sizing:border-box;cursor:pointer;position:relative}" +
+  ".cdc-opt+.cdc-opt{border-top:1px solid var(--border,#DDE8DC)}" +
   ".cdc-opt input{position:absolute;opacity:0;width:1px;height:1px;margin:0}" +
-  ".cdc-radio{flex:none;width:20px;height:20px;border-radius:999px;box-sizing:border-box;border:1.5px solid #64748b;display:grid;place-items:center;transition:border-color .2s}" +
-  ".cdc-radio::after{content:'';width:10px;height:10px;border-radius:999px;background:#3b82f6;transform:scale(0);transition:transform .2s cubic-bezier(.2,.8,.2,1)}" +
-  ".cdc-opt input:checked+.cdc-radio{border-color:#60a5fa}" +
+  ".cdc-radio{flex:none;width:18px;height:18px;border-radius:999px;box-sizing:border-box;border:1.5px solid #426448;display:grid;place-items:center;transition:border-color .2s}" +
+  ".cdc-radio::after{content:'';width:9px;height:9px;border-radius:999px;background:#347A3D;transform:scale(0);transition:transform .2s cubic-bezier(.2,.8,.2,1)}" +
+  ".cdc-opt input:checked+.cdc-radio{border-color:#347A3D}" +
   ".cdc-opt input:checked+.cdc-radio::after{transform:scale(1)}" +
-  ".cdc-opt input:focus-visible+.cdc-radio{box-shadow:0 0 0 3px rgba(59,130,246,.5)}" +
+  ".cdc-opt input:focus-visible+.cdc-radio{box-shadow:0 0 0 3px rgba(52,122,61,.35)}" +
   ".cdc-ol{flex:1;min-width:0}" +
-  ".cdc-on1{display:block;font-size:15px;line-height:20px;font-weight:500}" +
-  ".cdc-on2{display:block;font-size:13px;line-height:18px;color:#94a3b8}" +
-  ".cdc-op{font-size:15px;line-height:20px;font-weight:500;font-variant-numeric:tabular-nums}" +
-  ".cdc-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px -" + L.PAD + "px 0;padding:14px " + L.PAD + "px;height:91px;box-sizing:border-box;border-top:1px solid rgba(255,255,255,.08)}" +
+  ".cdc-on1{display:block;font-size:13px;line-height:18px;font-weight:600}" +
+  ".cdc-on2{display:block;font-size:11px;line-height:15px;color:var(--muted-foreground,#426448)}" +
+  ".cdc-op{font-size:13px;line-height:18px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}" +
+  ".cdc-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px -" + L.PAD + "px 0;padding:12px " + L.PAD + "px;height:86px;box-sizing:border-box;border-top:1px solid var(--border,#DDE8DC)}" +
   ".cdc-sum{display:grid;grid-template-rows:16px 28px 0fr;min-width:0;transition:grid-template-rows .3s cubic-bezier(.65,0,.35,1)}" +
   ".cdc-saved .cdc-sum{grid-template-rows:16px 28px 1fr}" +
-  ".cdc-tl{font-size:12px;line-height:16px;color:#94a3b8}" +
+  ".cdc-tl{font-size:11px;line-height:16px;color:var(--muted-foreground,#426448)}" +
   ".cdc-amtrow{display:flex;align-items:center;height:28px;white-space:nowrap}" +
   ".cdc-chipslot{display:block;flex:none;width:0;height:" + L.CHIP_H + "px;overflow:hidden;transition:width .32s cubic-bezier(.3,.7,.2,1)}" +
   ".cdc-open .cdc-chipslot{width:" + (L.CHIP_W + 8) + "px}" +
-  ".cdc-chip{position:relative;display:block;width:" + L.CHIP_W + "px;height:" + L.CHIP_H + "px;border-radius:4px;color:#191426;opacity:0;transition:opacity .2s;" +
+  ".cdc-chip{position:relative;display:block;width:" + L.CHIP_W + "px;height:" + L.CHIP_H + "px;border-radius:4px;color:#174422;opacity:0;transition:opacity .2s;" +
   "-webkit-mask:radial-gradient(circle 2px at 69% 0,#0000 96%,#000) top/100% 51% no-repeat,radial-gradient(circle 2px at 69% 100%,#0000 96%,#000) bottom/100% 51% no-repeat;" +
   "mask:radial-gradient(circle 2px at 69% 0,#0000 96%,#000) top/100% 51% no-repeat,radial-gradient(circle 2px at 69% 100%,#0000 96%,#000) bottom/100% 51% no-repeat}" +
   ".cdc-open .cdc-chip{opacity:1;transition:none}" +
   ".cdc-cline{position:absolute;left:0;right:0;top:7px;display:flex;align-items:baseline;height:8px;white-space:nowrap}" +
   ".cdc-cc{flex:1;min-width:0;margin-left:4px;font-size:6.5px;line-height:8px;font-weight:800}" +
   ".cdc-cp{flex:none;width:31%;text-align:center;font-size:6px;line-height:8px;font-weight:700}" +
-  ".cdc-amt{font-size:22px;line-height:28px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}" +
+  ".cdc-amt{font-size:21px;line-height:28px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums}" +
   ".cdc-ch{display:inline-block;white-space:pre}" +
   ".cdc-savewrap{overflow:hidden;min-height:0}" +
-  ".cdc-save{display:block;font-size:13px;line-height:18px;color:#4ade80;opacity:0;transition:opacity .25s ease}" +
+  ".cdc-save{display:block;font-size:12px;line-height:17px;color:#245F30;font-weight:600;opacity:0;transition:opacity .25s ease}" +
+  ".dark .cdc-save{color:#4ade80}" +
   ".cdc-saved .cdc-save{opacity:1;transition:opacity .35s ease .05s}" +
-  ".cdc-place{appearance:none;position:relative;flex:none;display:grid;grid-template:100%/100%;min-width:146px;padding:0 18px;height:48px;border:0;border-radius:999px;background:#2563eb;color:#ffffff;font:inherit;font-size:15px;font-weight:600;cursor:pointer;overflow:hidden;transition:width .34s cubic-bezier(.3,.7,.2,1),background .25s,transform .15s}" +
+  ".cdc-place{appearance:none;position:relative;flex:none;display:grid;grid-template:100%/100%;min-width:132px;padding:0 16px;height:44px;border:0;border-radius:999px;background:#347A3D;color:#ffffff;font:inherit;font-size:14px;font-weight:600;cursor:pointer;overflow:hidden;transition:width .34s cubic-bezier(.3,.7,.2,1),background .25s,transform .15s}" +
   ".cdc-place>*{grid-area:1/1;place-self:center;min-width:0}" +
-  ".cdc-place:hover{background:#1d4ed8}" +
+  ".cdc-place:hover{background:#245F30}" +
   ".cdc-place:active{transform:scale(.97)}" +
   ".cdc-place:disabled{cursor:default}" +
   ".cdc-busy .cdc-place{opacity:.55;transition:opacity .2s}" +
@@ -288,10 +300,10 @@ const CSS =
   ".cdc-spin,.cdc-tick{display:block;opacity:0;transition:opacity .2s}" +
   ".cdc-spin{animation:cdc-rot .8s linear infinite}" +
   ".cdc-tick path{stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .32s cubic-bezier(.3,.7,.2,1) .08s}" +
-  ".cdc-ord1 .cdc-place,.cdc-ord2 .cdc-place,.cdc-ord3 .cdc-place{width:48px;min-width:48px;padding:0;transform:none}" +
+  ".cdc-ord1 .cdc-place,.cdc-ord2 .cdc-place,.cdc-ord3 .cdc-place{width:44px;min-width:44px;padding:0;transform:none}" +
   ".cdc-ord1 .cdc-pl,.cdc-ord2 .cdc-pl,.cdc-ord3 .cdc-pl{opacity:0}" +
   ".cdc-ord1 .cdc-spin{opacity:1;transition-delay:.16s}" +
-  ".cdc-ord2 .cdc-place,.cdc-ord3 .cdc-place{background:#3ccf73}" +
+  ".cdc-ord2 .cdc-place,.cdc-ord3 .cdc-place{background:#347A3D}" +
   ".cdc-ord2 .cdc-tick,.cdc-ord3 .cdc-tick{opacity:1}" +
   ".cdc-ord2 .cdc-tick path,.cdc-ord3 .cdc-tick path{stroke-dashoffset:0}" +
   "@keyframes cdc-rot{to{transform:rotate(360deg)}}" +
@@ -307,16 +319,16 @@ const CSS =
   ".cdc-ord3 .cdc-done>:nth-child(4){transition-delay:.34s}" +
   ".cdc-ord3 .cdc-done>:nth-child(5){transition-delay:.4s}" +
   ".cdc-ord3 .cdc-done>:nth-child(6){transition-delay:.46s}" +
-  ".cdc-dbadge{display:block;flex:none;width:64px;height:64px;color:#3ccf73}" +
+  ".cdc-dbadge{display:block;flex:none;width:64px;height:64px;color:#347A3D}" +
   ".cdc-done>.cdc-dbadge{transform:scale(.5)}" +
   ".cdc-ord3 .cdc-done>.cdc-dbadge{transform:scale(1);transition:transform .55s cubic-bezier(.3,1.6,.5,1) .16s,opacity .2s ease .16s}" +
-  ".cdc-dt{margin:18px 0 0;height:28px;font-size:22px;line-height:28px;font-weight:700;letter-spacing:-.01em}" +
-  ".cdc-dl{display:block;max-width:100%;height:20px;font-size:14px;line-height:20px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+  ".cdc-dt{margin:18px 0 0;height:28px;font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.01em}" +
+  ".cdc-dl{display:block;max-width:100%;height:20px;font-size:13px;line-height:20px;color:var(--muted-foreground,#426448);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
   ".cdc-dl+.cdc-dl{margin-top:4px}" +
   ".cdc-dt+.cdc-dl{margin-top:8px}" +
-  ".cdc-dg{color:#4ade80}" +
-  ".cdc-back{appearance:none;flex:none;margin-top:26px;height:44px;padding:0 22px;border:0;border-radius:999px;background:#1e293b;color:#f4f4f6;font:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:background .2s}" +
-  ".cdc-back:hover{background:#334155}" +
+  ".cdc-dg{color:#347A3D;font-weight:600}" +
+  ".cdc-back{appearance:none;flex:none;margin-top:22px;height:44px;padding:0 22px;border:0;border-radius:999px;background:#347A3D;color:#ffffff;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .2s}" +
+  ".cdc-back:hover{background:#245F30}" +
   ".cdc-canvas{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;pointer-events:none;z-index:2}" +
   ".cdc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}" +
   "@media (prefers-reduced-motion:reduce){.cdc-row,.cdc-banner,.cdc-on .cdc-banner,.cdc-chipslot,.cdc-sum,.cdc-save,.cdc-saved .cdc-save,.cdc-face,.cdc-main,.cdc-done,.cdc-done>*,.cdc-place{transition:opacity .2s linear!important;transform:none!important;filter:none!important}.cdc-spin{animation:none}}"
@@ -396,6 +408,8 @@ export default function CouponDustCheckout({
   buttonLabel = "Pay with Razorpay",
   onApply,
   onPlaceOrder,
+  hidePlaceOrder = false,
+  hideShipping = false,
 }: CouponDustCheckoutProps) {
   const [phase, setPhase] = useState(0)
   const [active, setActive] = useState(-1)
@@ -750,8 +764,11 @@ export default function CouponDustCheckout({
   const applied = phase === 4 && cur
   const fullSave = cur ? saving(subtotal, cur.percent) : 0
 
+  const compact = hideShipping && hidePlaceOrder
+
   const cls =
     "cdc-card" +
+    (compact ? " cdc-compact" : "") +
     (busy ? " cdc-busy" : "") +
     (phase >= 2 && active >= 0 ? " cdc-open" : "") +
     (phase >= 3 && active >= 0 ? " cdc-saved" : "") +
@@ -764,7 +781,7 @@ export default function CouponDustCheckout({
       <div className={cls} ref={cardRef}>
         <div className="cdc-main" aria-hidden={order === 3 ? true : undefined}>
           <div className="cdc-head">
-            <h3 className="cdc-h">Coupons</h3>
+            <h3 className="cdc-h">Promo Tickets</h3>
             <span className="cdc-link cdc-dim">Tap to dissolve &amp; apply</span>
           </div>
           <div className="cdc-slot">
@@ -809,30 +826,34 @@ export default function CouponDustCheckout({
             </div>
           </div>
 
-          <div className="cdc-head cdc-del">
-            <h3 className="cdc-h">Digital Fulfillment</h3>
-            <span className="cdc-link cdc-link-on">Razorpay Secured</span>
-          </div>
-          <p className="cdc-addr">
-            <b>{itemLabel},</b> {address}
-          </p>
-          <div className="cdc-opts" role="radiogroup" aria-label="Access options">
-            {shipping.map(([label, eta, price], i) => (
-              <label className="cdc-opt" key={label}>
-                <input type="radio" name="cdc-ship" checked={ship === i} onChange={() => setShip(i)} />
-                <span className="cdc-radio" aria-hidden="true" />
-                <span className="cdc-ol">
-                  <span className="cdc-on1">{label}</span>
-                  <span className="cdc-on2">{eta}</span>
-                </span>
-                <span className="cdc-op">{price ? money(price, currency) : "Free"}</span>
-              </label>
-            ))}
-          </div>
+          {!hideShipping && (
+            <>
+              <div className="cdc-head cdc-del">
+                <h3 className="cdc-h">Digital Fulfillment</h3>
+                <span className="cdc-link cdc-link-on">Razorpay Secured</span>
+              </div>
+              <p className="cdc-addr">
+                <b>{itemLabel},</b> {address}
+              </p>
+              <div className="cdc-opts" role="radiogroup" aria-label="Access options">
+                {shipping.map(([label, eta, price], i) => (
+                  <label className="cdc-opt" key={label}>
+                    <input type="radio" name="cdc-ship" checked={ship === i} onChange={() => setShip(i)} />
+                    <span className="cdc-radio" aria-hidden="true" />
+                    <span className="cdc-ol">
+                      <span className="cdc-on1">{label}</span>
+                      <span className="cdc-on2">{eta}</span>
+                    </span>
+                    <span className="cdc-op">{price ? money(price, currency) : "Free"}</span>
+                  </label>
+                ))}
+              </div>
+            </>
+          )}
 
           <div className="cdc-foot">
             <div className="cdc-sum">
-              <span className="cdc-tl">Total</span>
+              <span className="cdc-tl">Payable Total</span>
               <span className="cdc-amtrow">
                 <span className="cdc-chipslot" aria-hidden="true">
                   <span className="cdc-chip" ref={chipRef} style={{ background: ticketBg(tintOf(chipC, Math.max(0, active))) }}>
@@ -850,22 +871,24 @@ export default function CouponDustCheckout({
                 </span>
               </span>
             </div>
-            <button
-              type="button"
-              className="cdc-place"
-              onClick={placeOrder}
-              disabled={busy || order === 3}
-              aria-label={order === 1 ? "Opening Razorpay" : order >= 2 ? "Ready" : buttonLabel}
-            >
-              <span className="cdc-pl">{buttonLabel}</span>
-              <svg className="cdc-spin" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-                <circle cx="11" cy="11" r="8.5" fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="2.4" />
-                <path d="M11 2.5a8.5 8.5 0 0 1 8.5 8.5" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" />
-              </svg>
-              <svg className="cdc-tick" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-                <path d="M5.5 11.5l3.8 3.7 7.2-8" fill="none" stroke="#0a0a0b" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
+            {!hidePlaceOrder && (
+              <button
+                type="button"
+                className="cdc-place"
+                onClick={placeOrder}
+                disabled={busy || order === 3}
+                aria-label={order === 1 ? "Opening Razorpay" : order >= 2 ? "Ready" : buttonLabel}
+              >
+                <span className="cdc-pl">{buttonLabel}</span>
+                <svg className="cdc-spin" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8.5" fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="2.4" />
+                  <path d="M11 2.5a8.5 8.5 0 0 1 8.5 8.5" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" />
+                </svg>
+                <svg className="cdc-tick" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+                  <path d="M5.5 11.5l3.8 3.7 7.2-8" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            )}
           </div>
         </div>
 

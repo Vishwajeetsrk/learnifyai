@@ -27,6 +27,7 @@ import {
   Columns,
   Sparkles,
   ChevronDown,
+  ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -258,13 +259,13 @@ export default function PageManager() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold font-display flex items-center gap-2">
-            <Globe className="h-5 w-5 text-primary" /> Page Manager
+            <Globe className="h-5 w-5 text-primary" /> Page Manager (WCMS)
           </h2>
           <p className="text-sm text-muted-foreground">
-            Create, edit, and manage all website pages with drag-drop blocks.
+            Build block-based custom landing pages live at <code className="font-mono text-xs bg-muted px-1 py-0.5 rounded">/p/&lt;slug&gt;</code>. Core platform routes (<code className="font-mono text-xs">/pricing</code>, <code className="font-mono text-xs">/courses</code>, <code className="font-mono text-xs">/features</code>) use interactive React views.
           </p>
         </div>
         <Button onClick={newPage}>
@@ -310,8 +311,8 @@ export default function PageManager() {
               <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
               <div className="min-w-0 flex-1">
                 <div className="font-medium truncate">{p.title}</div>
-                <div className="text-xs text-muted-foreground mt-0.5 flex gap-3">
-                  <span className="font-mono">/{p.slug}</span>
+                <div className="text-xs text-muted-foreground mt-0.5 flex flex-wrap gap-3">
+                  <span className="font-mono">/p/{p.slug}</span>
                   <span>{p.template}</span>
                 </div>
               </div>
@@ -326,16 +327,28 @@ export default function PageManager() {
                   </>
                 )}
               </Badge>
-              <div className="flex gap-1 shrink-0">
+              <div className="flex flex-wrap gap-1 shrink-0">
                 {p.published && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setPreviewPage(p)}
-                    title="Preview"
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                  </Button>
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setPreviewPage(p)}
+                      title="Preview blocks"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      asChild
+                      title={`Open /p/${p.slug}`}
+                    >
+                      <a href={`/p/${p.slug}`} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </Button>
+                  </>
                 )}
                 <Button size="sm" variant="outline" onClick={() => setEditingBlocksFor(p)}>
                   <Layout className="h-3.5 w-3.5" />

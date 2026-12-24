@@ -186,6 +186,7 @@ export default function FeaturesCatalog() {
       setOpen(false);
       setEditing(null);
       qc.invalidateQueries({ queryKey: ["wcms-features"] });
+      qc.invalidateQueries({ queryKey: ["wcms-public-features"] });
     } catch (e: any) {
       toast.error(e?.message || "Save failed");
     }
@@ -198,6 +199,7 @@ export default function FeaturesCatalog() {
       await upsertFeatureFn({ data: { ...feat, enabled } });
       toast.success(enabled ? "Feature enabled" : "Feature disabled");
       qc.invalidateQueries({ queryKey: ["wcms-features"] });
+      qc.invalidateQueries({ queryKey: ["wcms-public-features"] });
     } catch (e: any) {
       toast.error(e?.message || "Toggle failed");
     }
@@ -213,6 +215,7 @@ export default function FeaturesCatalog() {
     }
     setDeleteId(null);
     qc.invalidateQueries({ queryKey: ["wcms-features"] });
+    qc.invalidateQueries({ queryKey: ["wcms-public-features"] });
   };
 
   const moveFeature = async (idx: number, dir: -1 | 1) => {
@@ -224,17 +227,18 @@ export default function FeaturesCatalog() {
       await upsertFeatureFn({ data: { ...arr[i], sort_order: i } });
     }
     qc.invalidateQueries({ queryKey: ["wcms-features"] });
+    qc.invalidateQueries({ queryKey: ["wcms-public-features"] });
   };
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold font-display flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-primary" /> Features & Tools Catalog
+            <Sparkles className="h-5 w-5 text-primary" /> Features &amp; Tools Catalog
           </h2>
           <p className="text-sm text-muted-foreground">
-            Manage all platform features, tools, and capabilities with icons and colors.
+            Manage platform features, icons, and categories displayed live on <code className="font-mono text-xs">/features</code>.
           </p>
         </div>
         <Button onClick={newFeature}>

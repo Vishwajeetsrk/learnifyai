@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Flame,
@@ -81,59 +82,97 @@ export function DailyStreakCheckIn({
   const [hasCheckedIn, setHasCheckedIn] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [streakCount, setStreakCount] = useState<number>(currentStreak);
+  const [bestStreak, setBestStreak] = useState<number>(highestStreak);
   const [localXp, setLocalXp] = useState<number>(xp);
+  const [weekCheckIns, setWeekCheckIns] = useState<string[]>([]);
   const [flamePulsing, setFlamePulsing] = useState<boolean>(false);
 
+  const qc = useQueryClient();
   const claimStreakFn = useServerFn(claimDailyStreak);
   const getStatusFn = useServerFn(getDailyStreakStatus);
 
-  const todayKey = useMemo(() => {
-    return `learnify_checkin_${new Date().toISOString().slice(0, 10)}`;
-  }, []);
+  const userTimezone = useMemo(
+    () =>
+      typeof Intl !== "undefined"
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata"
+        : "Asia/Kolkata",
+    [],
+  );
 
-  // Determine current day of week index (0 = Monday, 6 = Sunday)
+  const todayStr = useMemo(() => {
+    try {
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: userTimezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
+    } catch {
+      return new Date().toISOString().slice(0, 10);
+    }
+  }, [userTimezone]);
+
+  const todayKey = useMemo(() => `learnify_checkin_${todayStr}`, [todayStr]);
+
+  // Compute Monday..Sunday YYYY-MM-DD dates in the user's local timezone
+  const weekDates = useMemo(() => {
+    const baseMs = Date.parse(`${todayStr}T00:00:00Z`);
+    const dow = new Date(baseMs).getUTCDay(); // 0=Sun..6=Sat
+    const mondayOffset = dow === 0 ? 6 : dow - 1;
+    return Array.from({ length: 7 }, (_, i) =>
+      new Date(baseMs + (i - mondayOffset) * 86400000).toISOString().slice(0, 10),
+    );
+  }, [todayStr]);
+
   const todayDayIndex = useMemo(() => {
-    const day = new Date().getDay();
-    return day === 0 ? 6 : day - 1; // Convert to Mon-Sun (0-6)
-  }, []);
+    const idx = weekDates.indexOf(todayStr);
+    return idx >= 0 ? idx : 0;
+  }, [weekDates, todayStr]);
 
   useEffect(() => {
     setStreakCount(currentStreak);
   }, [currentStreak]);
 
   useEffect(() => {
+    setBestStreak(highestStreak);
+  }, [highestStreak]);
+
+  useEffect(() => {
     setLocalXp(xp);
   }, [xp]);
 
   useEffect(() => {
-    const claimedToday = localStorage.getItem(todayKey) === "true";
-    if (claimedToday) {
+    if (localStorage.getItem(todayKey) === "true") {
       setHasCheckedIn(true);
     }
 
-    // Server-verified check-in status (syncs across devices and incognito tabs)
-    const tz =
-      typeof Intl !== "undefined"
-        ? Intl.DateTimeFormat().resolvedOptions().timeZone
-        : "UTC";
-
-    getStatusFn({ data: { timezone: tz } })
+    // Server-verified check-in status (source of truth across tabs/devices)
+    getStatusFn({ data: { timezone: userTimezone, clientDate: todayStr } })
       .then((status) => {
-        if (status?.hasCheckedInToday) {
-          setHasCheckedIn(true);
+        const checked = Boolean(status?.hasCheckedInToday);
+        setHasCheckedIn(checked);
+        if (checked) {
           localStorage.setItem(todayKey, "true");
+        } else {
+          localStorage.removeItem(todayKey);
         }
         if (typeof status?.currentStreak === "number") {
           setStreakCount(status.currentStreak);
         }
+        if (typeof status?.highestStreak === "number") {
+          setBestStreak(status.highestStreak);
+        }
         if (typeof status?.xp === "number") {
           setLocalXp(status.xp);
+        }
+        if (Array.isArray(status?.weekCheckIns)) {
+          setWeekCheckIns(status.weekCheckIns);
         }
       })
       .catch(() => {
         // Fallback gracefully to local state
       });
-  }, [getStatusFn, todayKey]);
+  }, [getStatusFn, todayKey, todayStr, userTimezone]);
 
   const handleClaim = useCallback(async () => {
     if (hasCheckedIn || isSubmitting) return;
@@ -143,26 +182,28 @@ export function DailyStreakCheckIn({
     playChime();
 
     try {
-      const tz =
-        typeof Intl !== "undefined"
-          ? Intl.DateTimeFormat().resolvedOptions().timeZone
-          : "UTC";
-
-      const res = await claimStreakFn({ data: { timezone: tz } });
+      const res = await claimStreakFn({ data: { timezone: userTimezone, clientDate: todayStr } });
 
       if (res && res.success) {
-        // Dynamic fire & confetti burst
         confetti({
           particleCount: 85,
           spread: 80,
           origin: { y: 0.65 },
-          colors: ["#F97316", "#EF4444", "#FBBF24", "#6366F1", "#10B981"],
+          colors: ["#347A3D", "#245F30", "#FF8A45", "#FBBF24", "#10B981"],
         });
 
         localStorage.setItem(todayKey, "true");
         setHasCheckedIn(true);
         setStreakCount(res.streak);
+        setBestStreak((prev) => Math.max(prev, res.highestStreak ?? res.streak));
         setLocalXp(res.xp);
+        setWeekCheckIns((prev) => (prev.includes(todayStr) ? prev : [...prev, todayStr]));
+
+        // Refresh global profile/leaderboard/streak queries immediately
+        qc.invalidateQueries({ queryKey: ["user-profile"] });
+        qc.invalidateQueries({ queryKey: ["profile"] });
+        qc.invalidateQueries({ queryKey: ["leaderboard"] });
+        qc.invalidateQueries({ queryKey: ["xp-log"] });
 
         if (res.alreadyClaimed) {
           toast.info("Streak already active for today! Come back tomorrow.");
@@ -186,16 +227,16 @@ export function DailyStreakCheckIn({
       setIsSubmitting(false);
       setTimeout(() => setFlamePulsing(false), 1200);
     }
-  }, [hasCheckedIn, isSubmitting, claimStreakFn, todayKey, onCheckInSuccess]);
+  }, [hasCheckedIn, isSubmitting, claimStreakFn, todayKey, todayStr, userTimezone, qc, onCheckInSuccess]);
 
-  // Next streak milestone calculation (e.g. 7 days, 14 days, 30 days)
-  const nextMilestone = useMemo(() => {
-    if (streakCount < 7) return 7;
-    if (streakCount < 14) return 14;
-    if (streakCount < 30) return 30;
-    if (streakCount < 60) return 60;
-    if (streakCount < 100) return 100;
-    return streakCount + 7;
+  // Next streak milestone calculation + exact bonus XP
+  const { nextMilestone, nextMilestoneBonus } = useMemo(() => {
+    if (streakCount < 7) return { nextMilestone: 7, nextMilestoneBonus: 50 };
+    if (streakCount < 14) return { nextMilestone: 14, nextMilestoneBonus: 100 };
+    if (streakCount < 30) return { nextMilestone: 30, nextMilestoneBonus: 250 };
+    if (streakCount < 60) return { nextMilestone: 60, nextMilestoneBonus: 500 };
+    if (streakCount < 100) return { nextMilestone: 100, nextMilestoneBonus: 1000 };
+    return { nextMilestone: streakCount + 7, nextMilestoneBonus: 100 };
   }, [streakCount]);
 
   const milestoneProgress = Math.min(100, Math.round((streakCount / nextMilestone) * 100));
@@ -343,21 +384,23 @@ export function DailyStreakCheckIn({
             {/* 7 Days of the Week Bubbles */}
             <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
               {DAYS_OF_WEEK.map((dayLabel, idx) => {
+                const dateForDay = weekDates[idx];
                 const isPast = idx < todayDayIndex;
                 const isToday = idx === todayDayIndex;
-                const isFuture = idx > todayDayIndex;
 
-                // Accurate check: A past day of this week was maintained only if within the active streak
-                const daysAgo = todayDayIndex - idx;
+                // Use real persisted dates from server when available, falling back cleanly for in-memory preview
                 const isMarkedDone =
+                  weekCheckIns.includes(dateForDay) ||
                   (isToday && hasCheckedIn) ||
-                  (isPast && daysAgo <= (hasCheckedIn ? streakCount - 1 : streakCount));
+                  (weekCheckIns.length === 0 &&
+                    isPast &&
+                    todayDayIndex - idx <= (hasCheckedIn ? streakCount - 1 : streakCount));
 
                 return (
                   <div
                     key={idx}
                     className="flex flex-col items-center gap-1"
-                    title={`${dayLabel} — ${isToday ? "Today" : isPast ? "Completed" : "Upcoming"}`}
+                    title={`${dayLabel} (${dateForDay}) — ${isToday ? (hasCheckedIn ? "Completed Today" : "Check In Today") : isMarkedDone ? "Completed" : isPast ? "Missed" : "Upcoming"}`}
                   >
                     <div
                       className={cn(
@@ -397,7 +440,7 @@ export function DailyStreakCheckIn({
           <div className="flex items-center justify-between text-xs">
             <span className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
               <TrendingUp className="h-3.5 w-3.5 text-amber-500" />
-              <span>Next Reward: {nextMilestone}-Day Milestone (+50 Bonus XP)</span>
+              <span>Next Reward: {nextMilestone}-Day Milestone (+{nextMilestoneBonus} Bonus XP)</span>
             </span>
             <span className="text-[11px] font-mono text-muted-foreground">
               {streakCount}/{nextMilestone} Days
@@ -438,11 +481,18 @@ export function DailyStreakCheckIn({
             )}
           </Button>
 
-          {highestStreak > 1 && (
-            <span className="text-xs text-muted-foreground flex items-center gap-1.5 font-medium">
-              <Trophy className="h-3.5 w-3.5 text-amber-500" />
-              <span>Best: {highestStreak} Days</span>
-            </span>
+          {(bestStreak > 1 || localXp > 0) && (
+            <div className="flex items-center gap-3 text-xs text-muted-foreground font-medium">
+              {localXp > 0 && (
+                <span className="font-mono text-foreground font-semibold">{localXp.toLocaleString()} XP</span>
+              )}
+              {bestStreak > 1 && (
+                <span className="flex items-center gap-1.5">
+                  <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                  <span>Best: {bestStreak} Days</span>
+                </span>
+              )}
+            </div>
           )}
         </div>
       </div>

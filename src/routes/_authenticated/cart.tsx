@@ -149,6 +149,12 @@ function CartPage() {
     }
     setPaying(true);
     try {
+      // Free or 100%-coupon order completes directly without creating a ₹0 Razorpay order
+      if (total <= 0) {
+        await handleCheckoutSuccess(false);
+        return;
+      }
+
       const order = await createOrder({ data: { amountInr: total, email: user?.email } });
 
       const loaded = await loadRazorpay();
@@ -165,7 +171,7 @@ function CartPage() {
           email: user?.email,
           contact: "+91",
         },
-        theme: { color: "#6366f1" },
+        theme: { color: "#347A3D" },
         handler: async function (response: any) {
           try {
             await verifyTopup({
@@ -254,7 +260,7 @@ function CartPage() {
             </Button>
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6">
+          <div className="mt-6 grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-6">
             <div className="space-y-3">
               {items.map((it: any) => (
                 <div key={it.id} className="rounded-xl border bg-card p-3 flex gap-3 shadow-card">
@@ -302,10 +308,15 @@ function CartPage() {
               ))}
             </div>
 
-            <div className="rounded-2xl border bg-card p-5 shadow-card h-fit sticky top-4 space-y-4">
-              <h3 className="font-display font-semibold">Order summary</h3>
+            <div className="rounded-2xl border bg-card p-5 shadow-card h-fit lg:sticky lg:top-20 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display font-semibold text-base">Order summary</h3>
+                <Badge variant="outline" className="text-[10px] border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                  Razorpay Secured
+                </Badge>
+              </div>
 
-              {/* Interactive Coupon Dust Ticket Strip & Checkout Preview */}
+              {/* Interactive Coupon Dust Ticket Strip & Rolling Total */}
               {Object.keys(coupons).length > 0 && (
                 <CouponDustCheckout
                   coupons={Object.entries(coupons)
@@ -317,9 +328,8 @@ function CartPage() {
                     }))}
                   subtotal={subtotal}
                   currency="₹"
-                  itemLabel={`${items.length} Course${items.length === 1 ? "" : "s"}`}
-                  address="Instant Learnify AI Portal Enrollment"
-                  buttonLabel={`Pay ${inr(total)}`}
+                  hideShipping
+                  hidePlaceOrder
                   onApply={(code) => {
                     if (!code) {
                       setAppliedCoupon(null);
@@ -330,36 +340,31 @@ function CartPage() {
                     setAppliedCoupon(code);
                     toast.success(`Coupon applied: ${coupons[code]?.label || code}`);
                   }}
-                  onPlaceOrder={() => {
-                    if (!legalAccepted) {
-                      toast.error("Accept the Terms & Refund Policy below before paying via Razorpay.");
-                      return;
-                    }
-                    void pay();
-                  }}
                 />
               )}
 
-              {/* Coupon */}
+              {/* Manual Promo Code Entry (synced with tickets above) */}
               <div className="space-y-2">
                 <label className="text-xs font-medium flex items-center gap-1.5">
-                  <Tag className="h-3.5 w-3.5 text-primary" /> Coupon / offer
+                  <Tag className="h-3.5 w-3.5 text-primary" /> Have another coupon code?
                 </label>
                 {appliedCoupon ? (
-                  <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
+                  <div className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
                     <div className="flex items-center gap-2 text-sm">
-                      <Check className="h-4 w-4 text-emerald-600" />
-                      <span className="font-semibold text-emerald-700">{appliedCoupon}</span>
-                      <span className="text-xs text-emerald-600">
+                      <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-300">{appliedCoupon}</span>
+                      <span className="text-xs text-emerald-600 dark:text-emerald-400">
                         · {coupons[appliedCoupon]?.label}
                       </span>
                     </div>
                     <button
+                      type="button"
                       onClick={() => {
                         setAppliedCoupon(null);
                         setCouponInput("");
                       }}
-                      className="text-emerald-700 hover:text-emerald-900"
+                      className="text-emerald-700 dark:text-emerald-300 hover:opacity-80 cursor-pointer"
+                      aria-label="Remove coupon"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -369,7 +374,7 @@ function CartPage() {
                     <Input
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                      placeholder="Try WELCOME10, LEARN20…"
+                      placeholder="Enter promo code…"
                       className="h-9 text-sm uppercase"
                       onKeyDown={(e) => e.key === "Enter" && applyCoupon()}
                     />
@@ -378,23 +383,6 @@ function CartPage() {
                     </Button>
                   </div>
                 )}
-                <div className="flex flex-wrap gap-1">
-                  {Object.entries(coupons)
-                    .slice(0, 3)
-                    .map(([code, c]) => (
-                      <button
-                        key={code}
-                        onClick={() => {
-                          setCouponInput(code);
-                          setAppliedCoupon(code);
-                          toast.success(`Coupon applied: ${c.label}`);
-                        }}
-                        className="text-[10px] px-2 py-0.5 rounded-full border border-dashed border-primary/40 text-primary hover:bg-primary/5"
-                      >
-                        {code} · {c.label}
-                      </button>
-                    ))}
-                </div>
               </div>
 
               {/* Payment method — Razorpay */}
@@ -433,7 +421,7 @@ function CartPage() {
                 onAccepted={() => setLegalAccepted(true)}
               />
               <Button
-                className="w-full"
+                className="w-full h-11 font-semibold bg-[#347A3D] hover:bg-[#245F30] text-white"
                 onClick={pay}
                 disabled={paying || items.length === 0 || !legalAccepted}
                 title={
@@ -447,7 +435,7 @@ function CartPage() {
                 ) : (
                   <CreditCard className="h-4 w-4" />
                 )}{" "}
-                Pay {inr(total)}
+                {total === 0 ? "Enroll Free Now" : `Pay ${inr(total)}`}
               </Button>
               {!legalAccepted && (
                 <p className="text-[10px] text-amber-600 dark:text-amber-500 font-medium text-center">
