@@ -164,7 +164,7 @@ export const DesktopSidebar = ({
   return (
     <motion.aside
       className={cn(
-        "hidden md:flex md:flex-col h-[100dvh] sticky top-0 z-30 shrink-0 border-r border-border bg-card/85 backdrop-blur-xl px-3 py-4 overflow-x-hidden select-none",
+        "hidden md:flex md:flex-col h-[100dvh] sticky top-0 z-30 shrink-0 border-r border-border bg-card/85 backdrop-blur-xl px-3 py-4 overflow-x-hidden no-scrollbar select-none",
         className,
       )}
       initial={false}
@@ -242,7 +242,7 @@ export const MobileSidebar = ({
                 ease: [0.22, 1, 0.36, 1],
               }}
               className={cn(
-                "relative h-full w-[min(85vw,310px)] bg-card text-foreground p-4 z-10 flex flex-col justify-between border-r border-border shadow-2xl overflow-y-auto",
+                "relative h-full w-[min(85vw,310px)] bg-card text-foreground p-4 z-10 flex flex-col justify-between border-r border-border shadow-2xl overflow-y-auto no-scrollbar",
                 className,
               )}
             >

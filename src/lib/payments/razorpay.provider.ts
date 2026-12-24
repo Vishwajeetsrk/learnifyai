@@ -40,6 +40,9 @@ export class RazorpayProvider implements PaymentProvider {
 
   async createOrder(params: CreateOrderParams): Promise<CreateOrderResult> {
     const amountInPaise = Math.round(params.amountInr * 100);
+    if (!Number.isFinite(amountInPaise) || amountInPaise < 100) {
+      throw new Error("Razorpay order requires a minimum amount of ₹1.00 (100 paise).");
+    }
 
     const res = await fetch("https://api.razorpay.com/v1/orders", {
       method: "POST",
@@ -90,6 +93,9 @@ export class RazorpayProvider implements PaymentProvider {
     const basePrice = isYearly ? (dbPlan?.yearly_price ?? (dbPlan?.price_inr * 10)) : (dbPlan?.price_inr ?? 0);
     let rzpPlanId = isYearly ? dbPlan?.razorpay_yearly_plan_id : dbPlan?.razorpay_plan_id;
     const amountInPaise = Math.round(params.amountInr * 100);
+    if (!Number.isFinite(amountInPaise) || amountInPaise < 100) {
+      throw new Error("Razorpay subscription plan requires a minimum amount of ₹1.00 (100 paise).");
+    }
 
     // If no Razorpay plan exists or discounted amount differs from base plan, create plan
     if (!rzpPlanId || (dbPlan && basePrice !== params.amountInr)) {

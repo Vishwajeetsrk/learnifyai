@@ -384,7 +384,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Sidebar open={sidebarOpen} setOpen={setSidebarOpen}>
         {/* Animated Desktop Sidebar + Slide-Out Mobile Drawer */}
         <SidebarBody className="justify-between gap-4" hideMobileBar>
-          <div className="flex flex-col flex-1 overflow-y-auto overflow-x-hidden pr-0.5">
+          <div className="flex flex-col flex-1 overflow-y-auto overflow-x-hidden no-scrollbar">
             <SidebarLogoHeader onNavigate={handleMobileNavigate} />
             <nav className="flex flex-col gap-1 mt-1" aria-label="Main navigation">
               <SidebarNavSection

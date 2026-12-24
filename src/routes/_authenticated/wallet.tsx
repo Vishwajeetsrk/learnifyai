@@ -186,7 +186,7 @@ function WalletPage() {
           email: user?.email,
           contact: "+91",
         },
-        theme: { color: "#6366f1" },
+        theme: { color: "#347A3D" },
         handler: async function (response: any) {
           try {
             await verifyTopup({

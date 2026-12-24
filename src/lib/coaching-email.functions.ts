@@ -354,6 +354,9 @@ export const createCoachingRazorpayOrder = createServerFn({ method: "POST" })
     } catch {}
 
     const amountInPaise = Math.round(authoritativeAmountInr * 100);
+    if (!Number.isFinite(amountInPaise) || amountInPaise < 100) {
+      throw new Error("Razorpay checkout requires a minimum amount of ₹1.00. Free sessions can be confirmed directly.");
+    }
     const receipt = `coach_${context.userId.slice(0, 6)}_${Date.now().toString(36)}`;
 
     const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");

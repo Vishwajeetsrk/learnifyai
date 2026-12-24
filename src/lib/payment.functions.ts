@@ -207,6 +207,11 @@ export const createRazorpayWalletOrder = createServerFn({ method: "POST" })
     if (!keyId || !keySecret) throw new Error("Razorpay credentials missing");
 
     const amountInPaise = Math.round(amountInr * 100);
+    if (!Number.isFinite(amountInPaise) || amountInPaise < 100) {
+      throw new Error(
+        "Order amount must be at least ₹1.00 for Razorpay checkout. For free or 100%-discounted items, complete enrollment directly without a payment order.",
+      );
+    }
     const receipt = `rcpt_${context.userId.slice(0, 8)}_${Date.now()}`;
 
     const res = await fetch("https://api.razorpay.com/v1/orders", {
