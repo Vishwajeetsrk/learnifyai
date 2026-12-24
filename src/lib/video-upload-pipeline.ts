@@ -12,6 +12,21 @@
 import { supabase } from "@/integrations/supabase/client";
 
 export const MAX_CREATOR_VIDEO_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
+export const FREE_TIER_SAFE_BYTES = 44 * 1024 * 1024; // 44 MB (safely below Supabase Free 50 MB hard cap)
+export const FREE_TIER_TARGET_BYTES = 41 * 1024 * 1024; // 41 MB encode budget leaving container headroom
+
+export class StorageBucketLimitError extends Error {
+  readonly fileSize: number;
+  readonly bucket: string;
+  constructor(bucket: string, fileSize: number) {
+    super(
+      `File (${formatBytesCompact(fileSize)}) exceeds the '${bucket}' bucket size limit.`,
+    );
+    this.name = "StorageBucketLimitError";
+    this.bucket = bucket;
+    this.fileSize = fileSize;
+  }
+}
 
 export type CompressionPreset = "smart_hd" | "compact_720p" | "original";
 
@@ -106,7 +121,8 @@ function selectSupportedMimeType(): string | null {
 
 /**
  * Compresses video cleanly in-browser preserving sharp readability and audio sync.
- * Returns the compressed File if genuinely smaller, otherwise returns original cleanly.
+ * Dynamically adapts bitrate & resolution when a `targetMaxBytes` budget (e.g. 41 MB Free Tier limit)
+ * is needed, while skipping unnecessary re-encodes for files already under `FREE_TIER_SAFE_BYTES`.
  */
 export async function compressVideoSmart(
   file: File,
@@ -114,9 +130,27 @@ export async function compressVideoSmart(
   meta: VideoMetadataInfo,
   onProgress: (snap: UploadProgressSnapshot) => void,
   signal?: AbortSignal,
+  options?: { targetMaxBytes?: number; forceCompress?: boolean },
 ): Promise<{ file: File; compressed: boolean; reason?: string }> {
-  if (preset === "original") {
+  const targetMaxBytes = options?.targetMaxBytes;
+  const forceCompress = Boolean(options?.forceCompress);
+
+  if (preset === "original" && !forceCompress) {
     return { file, compressed: false, reason: "Original quality selected" };
+  }
+
+  // Fast path: files already under 44 MB don't need slow re-encoding unless user explicitly picks Compact 720p
+  if (
+    !forceCompress &&
+    !targetMaxBytes &&
+    preset === "smart_hd" &&
+    file.size <= FREE_TIER_SAFE_BYTES
+  ) {
+    return {
+      file,
+      compressed: false,
+      reason: `Already compact (${formatBytesCompact(file.size)}) — uploading directly at full quality`,
+    };
   }
 
   const mimeType = selectSupportedMimeType();
@@ -124,18 +158,35 @@ export async function compressVideoSmart(
     return { file, compressed: false, reason: "Browser encoder unavailable — uploading chunked directly" };
   }
 
-  // Real-time MediaRecorder transcoding takes ~video duration; for very long files (> 8 mins),
-  // default smart mode uploads directly via fast resumable chunks unless user explicitly picks Compact.
-  if (preset === "smart_hd" && meta.durationSec > 480) {
+  // Without a size target, skip real-time browser transcode on very long recordings (> 12 min)
+  if (preset === "smart_hd" && !targetMaxBytes && !forceCompress && meta.durationSec > 720) {
     return {
       file,
       compressed: false,
-      reason: "Long recording (>8 min) — using fast 6 MB resumable chunk upload directly",
+      reason: "Long recording (>12 min) — using fast resumable chunk upload directly",
     };
   }
 
-  const maxWidth = preset === "compact_720p" ? 1280 : 1920;
-  const targetVideoBps = preset === "compact_720p" ? 1_400_000 : 2_600_000;
+  const effectiveDurationSec = meta.durationSec > 0 ? meta.durationSec : 180;
+  const defaultVideoBps = preset === "compact_720p" ? 1_200_000 : 2_200_000;
+  let targetAudioBps = 96_000;
+  let targetVideoBps = defaultVideoBps;
+
+  if (targetMaxBytes && targetMaxBytes > 0) {
+    const budgetBits = targetMaxBytes * 8 * 0.88; // 12% margin for VBR spikes + MP4/WebM headers
+    const totalBps = Math.floor(budgetBits / effectiveDurationSec);
+    targetAudioBps = effectiveDurationSec > 600 ? 64_000 : 96_000;
+    targetVideoBps = Math.max(280_000, Math.min(2_600_000, totalBps - targetAudioBps));
+  }
+
+  // Resolution + FPS matched to bitrate for razor-sharp text legibility
+  const maxWidth =
+    targetVideoBps < 550_000
+      ? 854
+      : targetVideoBps < 1_500_000 || preset === "compact_720p"
+        ? 1280
+        : 1920;
+  const targetFps = effectiveDurationSec > 600 || targetVideoBps < 800_000 ? 24 : 30;
 
   // Compute scaled output dimensions maintaining aspect ratio (even numbers for codecs)
   const scale = meta.width > maxWidth ? maxWidth / meta.width : 1;
@@ -206,7 +257,7 @@ export async function compressVideoSmart(
 
     video.onloadedmetadata = async () => {
       try {
-        const canvasStream = canvas.captureStream(30);
+        const canvasStream = canvas.captureStream(targetFps);
         const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()];
 
         try {
@@ -226,7 +277,7 @@ export async function compressVideoSmart(
         recorder = new MediaRecorder(combinedStream, {
           mimeType,
           videoBitsPerSecond: targetVideoBps,
-          audioBitsPerSecond: 128_000,
+          audioBitsPerSecond: targetAudioBps,
         });
 
         const chunks: BlobPart[] = [];
@@ -246,7 +297,7 @@ export async function compressVideoSmart(
           const blob = new Blob(chunks, { type: outMime });
           cleanup();
 
-          if (signal?.aborted || blob.size === 0 || blob.size >= file.size * 0.94) {
+          if (signal?.aborted || blob.size === 0 || (!forceCompress && blob.size >= file.size * 0.94)) {
             resolve({
               file,
               compressed: false,
@@ -374,14 +425,20 @@ export async function uploadVideoResumable(params: {
         upsert: true,
         contentType: file.type || "video/mp4",
       });
-      if (stdErr) throw new Error(stdErr.message);
+      if (stdErr) {
+        if (stdErr.message?.toLowerCase().includes("maximum allowed size") || (stdErr as any).statusCode === "413") {
+          throw new StorageBucketLimitError(bucket, file.size);
+        }
+        throw new Error(stdErr.message);
+      }
       const { data } = supabase.storage.from(bucket).getPublicUrl(objectPath);
       return data.publicUrl;
     }
+    if (errText?.toLowerCase().includes("maximum allowed size") || createRes.status === 413) {
+      throw new StorageBucketLimitError(bucket, file.size);
+    }
     throw new Error(
-      errText?.includes("maximum allowed size") || createRes.status === 413
-        ? `File (${formatBytesCompact(file.size)}) exceeds the storage bucket limit. Try selecting 'Compact 720p' compression or increase the '${bucket}' bucket size limit in Supabase Dashboard.`
-        : `Resumable upload initialization failed (${createRes.status}): ${errText || createRes.statusText}`,
+      `Resumable upload initialization failed (${createRes.status}): ${errText || createRes.statusText}`,
     );
   }
 
@@ -394,8 +451,8 @@ export async function uploadVideoResumable(params: {
     ? locationHeader
     : `${supabaseUrl.replace(/\/$/, "")}${locationHeader.startsWith("/") ? "" : "/"}${locationHeader}`;
 
-  // 2. Upload 6 MB Chunks with Retry + Speed/ETA tracking
-  const CHUNK_SIZE = 6 * 1024 * 1024;
+  // 2. Upload 8 MB Chunks with Retry + Speed/ETA tracking
+  const CHUNK_SIZE = 8 * 1024 * 1024;
   const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
   let offset = 0;
   const startedAt = Date.now();
@@ -469,4 +526,75 @@ export async function uploadVideoResumable(params: {
 
   const { data } = supabase.storage.from(bucket).getPublicUrl(objectPath);
   return data.publicUrl;
+}
+
+/**
+ * Direct high-speed XMLHttpRequest PUT upload for Cloudflare R2 presigned URLs
+ * with live MB/s throughput, percentage, and abort cancellation.
+ */
+export function uploadFileToPresignedUrl(params: {
+  uploadUrl: string;
+  file: File;
+  onProgress: (snap: UploadProgressSnapshot) => void;
+  signal?: AbortSignal;
+}): Promise<void> {
+  const { uploadUrl, file, onProgress, signal } = params;
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const startedAt = Date.now();
+
+    const onAbort = () => {
+      xhr.abort();
+      reject(new Error("Upload cancelled"));
+    };
+
+    if (signal?.aborted) {
+      reject(new Error("Upload cancelled"));
+      return;
+    }
+    signal?.addEventListener("abort", onAbort, { once: true });
+
+    xhr.upload.onprogress = (ev) => {
+      if (!ev.lengthComputable) return;
+      const elapsedSec = Math.max(0.2, (Date.now() - startedAt) / 1000);
+      const speed = ev.loaded / elapsedSec;
+      const remaining = Math.max(0, ev.total - ev.loaded);
+      const eta = speed > 0 ? Math.round(remaining / speed) : 0;
+      const pct = Math.min(100, Math.round((ev.loaded / ev.total) * 100));
+      onProgress({
+        stage: "uploading",
+        percent: pct,
+        detail: `Direct R2 · ${formatBytesCompact(speed)}/s · ETA ${eta}s`,
+        originalBytes: file.size,
+        currentBytes: ev.loaded,
+        speedBytesPerSec: speed,
+        etaSeconds: eta,
+      });
+    };
+
+    xhr.onload = () => {
+      signal?.removeEventListener("abort", onAbort);
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress({
+          stage: "finalizing",
+          percent: 100,
+          detail: "Upload complete — generating thumbnail...",
+          originalBytes: file.size,
+          currentBytes: file.size,
+        });
+        resolve();
+      } else {
+        reject(new Error(`Direct R2 upload failed (${xhr.status})`));
+      }
+    };
+
+    xhr.onerror = () => {
+      signal?.removeEventListener("abort", onAbort);
+      reject(new Error("Direct R2 network error"));
+    };
+
+    xhr.open("PUT", uploadUrl, true);
+    xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
+    xhr.send(file);
+  });
 }

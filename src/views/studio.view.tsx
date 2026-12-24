@@ -59,14 +59,22 @@ import {
 } from "@/lib/thumbnail.functions";
 import { EnrichmentProgressDialog } from "@/components/EnrichmentProgressDialog";
 import {
+  FREE_TIER_SAFE_BYTES,
+  FREE_TIER_TARGET_BYTES,
   MAX_CREATOR_VIDEO_BYTES,
+  StorageBucketLimitError,
   compressVideoSmart,
   formatBytesCompact,
   inspectVideoMetadata,
+  uploadFileToPresignedUrl,
   uploadVideoResumable,
   type CompressionPreset,
   type UploadProgressSnapshot,
 } from "@/lib/video-upload-pipeline";
+import {
+  ensureVideoBucketCapacity,
+  getCloudflareR2PresignedUploadUrl,
+} from "@/lib/admin-content.functions";
 import { ThumbnailEditor } from "@/components/ThumbnailEditor";
 import { RichLessonEditor } from "@/components/courses/RichLessonEditor";
 import {
@@ -1771,6 +1779,8 @@ function LessonForm({
   const generateNotesFn = useServerFn(generateLessonNotes);
   const generateExplainerFn = useServerFn(generateLessonExplainerSlides);
   const transcribeFn = useServerFn(getLessonTranscriptFull);
+  const ensureBucketFn = useServerFn(ensureVideoBucketCapacity);
+  const getR2UrlFn = useServerFn(getCloudflareR2PresignedUploadUrl);
   const [searchingVideo, setSearchingVideo] = useState(false);
   const [generatingNotes, setGeneratingNotes] = useState(false);
   const [generatingVideo, setGeneratingVideo] = useState(false);
@@ -1840,28 +1850,136 @@ function LessonForm({
     });
 
     try {
-      const meta = await inspectVideoMetadata(f);
-      let fileToUpload = f;
+      const [meta, cap] = await Promise.all([
+        inspectVideoMetadata(f),
+        ensureBucketFn({ data: { bucket: "community-uploads" } }).catch(() => ({
+          r2Enabled: false,
+          bucketUpdated: false,
+          bucketLimitBytes: null,
+          safeFreeTierMaxBytes: FREE_TIER_SAFE_BYTES,
+        })),
+      ]);
 
-      if (f.size > 25 * 1024 * 1024 && compressionPreset !== "original") {
-        toast.info(
-          `Optimizing ${formatBytesCompact(f.size)} video in browser (${compressionPreset === "compact_720p" ? "720p Compact" : "1080p Smart HD"}) before resumable chunked upload...`,
-        );
-        const compRes = await compressVideoSmart(
-          f,
-          compressionPreset,
-          meta,
-          (snap) => setUploadProgress(snap),
-          controller.signal,
-        );
-        fileToUpload = compRes.file;
-        if (compRes.compressed) {
-          const savedPct = Math.round(((f.size - fileToUpload.size) / f.size) * 100);
-          const summary = `Compressed ${formatBytesCompact(f.size)} -> ${formatBytesCompact(fileToUpload.size)} (${savedPct}% smaller)`;
-          setLastUploadSavings(summary);
-          toast.success(summary);
-        } else if (compRes.reason) {
-          toast.info(compRes.reason);
+      let fileToUpload = f;
+      const extOriginal = f.name.split(".").pop() || "mp4";
+      let objectPath = `lesson_videos/${courseId}/${Date.now()}.${extOriginal}`;
+      let publicUrl = "";
+
+      // Fast path 1: Direct high-speed upload to Cloudflare R2 (zero 50 MB cap, 10 GB/mo free)
+      if (cap?.r2Enabled) {
+        if (compressionPreset === "compact_720p" && f.size > FREE_TIER_SAFE_BYTES) {
+          const compRes = await compressVideoSmart(
+            f,
+            "compact_720p",
+            meta,
+            (snap) => setUploadProgress(snap),
+            controller.signal,
+          );
+          fileToUpload = compRes.file;
+          if (compRes.compressed) {
+            const savedPct = Math.round(((f.size - fileToUpload.size) / f.size) * 100);
+            setLastUploadSavings(
+              `Compressed ${formatBytesCompact(f.size)} -> ${formatBytesCompact(fileToUpload.size)} (${savedPct}% smaller)`,
+            );
+          }
+        }
+        const extR2 = fileToUpload.name.split(".").pop() || "mp4";
+        objectPath = `lesson_videos/${courseId}/${Date.now()}.${extR2}`;
+        const r2 = await getR2UrlFn({
+          data: { objectPath, contentType: fileToUpload.type || "video/mp4" },
+        });
+        await uploadFileToPresignedUrl({
+          uploadUrl: r2.uploadUrl,
+          file: fileToUpload,
+          onProgress: (snap) => setUploadProgress(snap),
+          signal: controller.signal,
+        });
+        publicUrl = r2.publicUrl;
+      } else {
+        // Fast path 2: Supabase Storage (auto-compresses files > 44 MB cleanly to < 44 MB Free-Tier safe limit)
+        if (f.size > FREE_TIER_SAFE_BYTES && compressionPreset !== "original") {
+          toast.info(
+            `Optimizing ${formatBytesCompact(f.size)} video cleanly under 44 MB for fast upload...`,
+          );
+          const compRes = await compressVideoSmart(
+            f,
+            compressionPreset,
+            meta,
+            (snap) => setUploadProgress(snap),
+            controller.signal,
+            { targetMaxBytes: FREE_TIER_TARGET_BYTES, forceCompress: f.size > FREE_TIER_SAFE_BYTES },
+          );
+          fileToUpload = compRes.file;
+          if (compRes.compressed) {
+            const savedPct = Math.round(((f.size - fileToUpload.size) / f.size) * 100);
+            const summary = `Compressed ${formatBytesCompact(f.size)} -> ${formatBytesCompact(fileToUpload.size)} (${savedPct}% smaller)`;
+            setLastUploadSavings(summary);
+            toast.success(summary);
+          } else if (compRes.reason) {
+            toast.info(compRes.reason);
+          }
+        } else if (f.size <= FREE_TIER_SAFE_BYTES && compressionPreset === "compact_720p") {
+          const compRes = await compressVideoSmart(
+            f,
+            "compact_720p",
+            meta,
+            (snap) => setUploadProgress(snap),
+            controller.signal,
+          );
+          fileToUpload = compRes.file;
+        }
+
+        if (controller.signal.aborted) {
+          throw new Error("Upload cancelled");
+        }
+
+        const ext = fileToUpload.name.split(".").pop() || "mp4";
+        objectPath = `lesson_videos/${courseId}/${Date.now()}.${ext}`;
+
+        try {
+          publicUrl = await uploadVideoResumable({
+            bucket: "community-uploads",
+            objectPath,
+            file: fileToUpload,
+            onProgress: (snap) => setUploadProgress(snap),
+            signal: controller.signal,
+          });
+        } catch (upErr: any) {
+          // Automatic recovery on 413 / Supabase Free Tier 50 MB limit (even if 'Original' was selected)
+          if (upErr instanceof StorageBucketLimitError || upErr?.name === "StorageBucketLimitError") {
+            toast.info(
+              `${formatBytesCompact(fileToUpload.size)} hit Supabase's 50 MB per-file cap — auto-optimizing to crisp < 42 MB HD & retrying...`,
+            );
+            const retryComp = await compressVideoSmart(
+              f,
+              "compact_720p",
+              meta,
+              (snap) => setUploadProgress(snap),
+              controller.signal,
+              { targetMaxBytes: FREE_TIER_TARGET_BYTES, forceCompress: true },
+            );
+            fileToUpload = retryComp.file;
+            if (fileToUpload.size > FREE_TIER_SAFE_BYTES + 4 * 1024 * 1024) {
+              throw new Error(
+                `Compressed size (${formatBytesCompact(fileToUpload.size)}) still exceeds Supabase Free Tier's 50 MB cap for long videos. Paste an Unlisted YouTube URL or configure free Cloudflare R2 (10 GB free).`,
+              );
+            }
+            const extRetry = fileToUpload.name.split(".").pop() || "mp4";
+            objectPath = `lesson_videos/${courseId}/${Date.now()}.${extRetry}`;
+            publicUrl = await uploadVideoResumable({
+              bucket: "community-uploads",
+              objectPath,
+              file: fileToUpload,
+              onProgress: (snap) => setUploadProgress(snap),
+              signal: controller.signal,
+            });
+            const savedPct = Math.round(((f.size - fileToUpload.size) / f.size) * 100);
+            setLastUploadSavings(
+              `Auto-optimized ${formatBytesCompact(f.size)} -> ${formatBytesCompact(fileToUpload.size)} (${savedPct}% smaller)`,
+            );
+          } else {
+            throw upErr;
+          }
         }
       }
 
@@ -1875,16 +1993,6 @@ function LessonForm({
       } catch (err) {
         console.warn("Could not generate thumbnail", err);
       }
-
-      const ext = fileToUpload.name.split(".").pop() || "mp4";
-      const path = `lesson_videos/${courseId}/${Date.now()}.${ext}`;
-      const publicUrl = await uploadVideoResumable({
-        bucket: "community-uploads",
-        objectPath: path,
-        file: fileToUpload,
-        onProgress: (snap) => setUploadProgress(snap),
-        signal: controller.signal,
-      });
 
       updateField("videoUrl", publicUrl);
       toast.success(`Video uploaded cleanly (${formatBytesCompact(fileToUpload.size)})`);
@@ -2064,9 +2172,9 @@ function LessonForm({
               <div className="flex items-center gap-1 rounded-lg border bg-muted/40 p-0.5 text-[11px]">
                 {(
                   [
-                    { id: "smart_hd", label: "Auto Compress 1080p" },
+                    { id: "smart_hd", label: "Auto HD (<44 MB)" },
                     { id: "compact_720p", label: "Compact 720p" },
-                    { id: "original", label: "Original (Chunked)" },
+                    { id: "original", label: "Original (Pro / R2)" },
                   ] as const
                 ).map((mode) => (
                   <button

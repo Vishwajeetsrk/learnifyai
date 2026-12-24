@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import crypto from "node:crypto";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logAdminAction } from "./admin-audit.functions";
@@ -801,5 +802,158 @@ export const getPublicFaqs = createServerFn({ method: "GET" }).handler(async () 
   }
   return (data ?? []) as PublicFaqItem[];
 });
+
+/* ------------------------------------------------------------------ */
+/*  FREE HIGH-SPEED VIDEO UPLOAD CAPACITY + OPTIONAL CLOUDFLARE R2    */
+/* ------------------------------------------------------------------ */
+
+function isR2Configured(): boolean {
+  return Boolean(
+    process.env.R2_ACCOUNT_ID &&
+      process.env.R2_ACCESS_KEY_ID &&
+      process.env.R2_SECRET_ACCESS_KEY &&
+      process.env.R2_BUCKET &&
+      process.env.R2_PUBLIC_URL,
+  );
+}
+
+export const ensureVideoBucketCapacity = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    z
+      .object({
+        bucket: z.enum(["community-uploads", "media", "public_assets"]).default("community-uploads"),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const userId = context.userId!;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Verify user is at least creator/coach/admin before mutating bucket metadata
+    const { data: roleRows } = await (supabaseAdmin as any)
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId);
+    const roles = (roleRows || []).map((r: any) => String(r.role));
+    const isStaffOrCreator = roles.some((r: string) =>
+      ["creator", "coach", "admin", "super_admin"].includes(r),
+    );
+
+    let bucketUpdated = false;
+    let bucketLimitBytes: number | null = null;
+
+    if (isStaffOrCreator) {
+      try {
+        const { error } = await supabaseAdmin.storage.updateBucket(data.bucket, {
+          public: true,
+          fileSizeLimit: 2147483648, // 2 GB (effective up to plan limit; lifts Pro default 50MB caps)
+        });
+        if (!error) {
+          bucketUpdated = true;
+          bucketLimitBytes = 2147483648;
+        }
+      } catch {
+        // Free plan projects still enforce 50 MB gateway cap; client handles <44 MB adaptive target automatically
+      }
+    }
+
+    return {
+      r2Enabled: isR2Configured(),
+      bucketUpdated,
+      bucketLimitBytes,
+      safeFreeTierMaxBytes: 44 * 1024 * 1024,
+    };
+  });
+
+function hmacSha256(key: crypto.BinaryLike | crypto.KeyObject, data: string): Buffer {
+  return crypto.createHmac("sha256", key).update(data, "utf8").digest();
+}
+
+function sha256Hex(data: string): string {
+  return crypto.createHash("sha256").update(data, "utf8").digest("hex");
+}
+
+export const getCloudflareR2PresignedUploadUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    z
+      .object({
+        objectPath: z.string().min(3).max(240),
+        contentType: z.string().min(3).max(120).default("video/mp4"),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const userId = context.userId!;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: roleRows } = await (supabaseAdmin as any)
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId);
+    const roles = (roleRows || []).map((r: any) => String(r.role));
+    if (!roles.some((r: string) => ["creator", "coach", "admin", "super_admin"].includes(r))) {
+      throw new Error("Creator or Admin role required for direct R2 video upload.");
+    }
+
+    const accountId = process.env.R2_ACCOUNT_ID;
+    const accessKeyId = process.env.R2_ACCESS_KEY_ID;
+    const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
+    const bucket = process.env.R2_BUCKET;
+    const publicBase = process.env.R2_PUBLIC_URL;
+    if (!accountId || !accessKeyId || !secretAccessKey || !bucket || !publicBase) {
+      throw new Error("Cloudflare R2 is not configured.");
+    }
+
+    const cleanPath = data.objectPath.replace(/^\/+/, "");
+    const host = `${accountId}.r2.cloudflarestorage.com`;
+    const canonicalUri = `/${bucket}/${cleanPath.split("/").map(encodeURIComponent).join("/")}`;
+    const now = new Date();
+    const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
+    const dateStamp = amzDate.slice(0, 8);
+    const region = "auto";
+    const service = "s3";
+    const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+    const expires = "3600";
+
+    const queryParams = new URLSearchParams({
+      "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+      "X-Amz-Credential": `${accessKeyId}/${credentialScope}`,
+      "X-Amz-Date": amzDate,
+      "X-Amz-Expires": expires,
+      "X-Amz-SignedHeaders": "host",
+    });
+    const canonicalQuery = Array.from(queryParams.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+      .join("&");
+
+    const canonicalRequest = [
+      "PUT",
+      canonicalUri,
+      canonicalQuery,
+      `host:${host}\n`,
+      "host",
+      "UNSIGNED-PAYLOAD",
+    ].join("\n");
+
+    const stringToSign = [
+      "AWS4-HMAC-SHA256",
+      amzDate,
+      credentialScope,
+      sha256Hex(canonicalRequest),
+    ].join("\n");
+
+    const kDate = hmacSha256(`AWS4${secretAccessKey}`, dateStamp);
+    const kRegion = hmacSha256(kDate, region);
+    const kService = hmacSha256(kRegion, service);
+    const kSigning = hmacSha256(kService, "aws4_request");
+    const signature = crypto.createHmac("sha256", kSigning).update(stringToSign, "utf8").digest("hex");
+
+    const uploadUrl = `https://${host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
+    const publicUrl = `${publicBase.replace(/\/$/, "")}/${cleanPath}`;
+
+    return { uploadUrl, publicUrl };
+  });
 
 
