@@ -51,7 +51,7 @@ export function InteractiveFlashcardCard({ flashcards }: InteractiveFlashcardCar
   };
 
   return (
-    <div className="my-4 rounded-2xl border border-[#DDE8DC] dark:border-border/80 bg-gradient-to-b from-[#FFFCF8] dark:from-card to-card/60 p-4 sm:p-5 shadow-sm space-y-3.5">
+    <div className="my-4 rounded-2xl border border-[#DBEAFE] dark:border-border/80 bg-gradient-to-b from-[#F8FAFC] dark:from-card to-card/60 p-4 sm:p-5 shadow-sm space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FF8A45]/15 text-[#FF8A45] border border-[#FF8A45]/25">
@@ -65,7 +65,7 @@ export function InteractiveFlashcardCard({ flashcards }: InteractiveFlashcardCar
           <span className="font-mono font-semibold text-foreground">
             {currentIndex + 1} / {flashcards.length}
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-[#347A3D]/12 text-[#245F30] dark:text-emerald-300 font-bold text-[11px]">
+          <span className="px-2 py-0.5 rounded-full bg-[#1D4ED8]/12 text-[#1E40AF] dark:text-emerald-300 font-bold text-[11px]">
             {mastered.size} Mastered ({masteryPct}%)
           </span>
         </div>
@@ -74,7 +74,7 @@ export function InteractiveFlashcardCard({ flashcards }: InteractiveFlashcardCar
       {/* Mastery progress bar */}
       <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
         <motion.div
-          className="h-full rounded-full bg-gradient-to-r from-[#347A3D] to-[#FF8A45]"
+          className="h-full rounded-full bg-gradient-to-r from-[#1D4ED8] to-[#FF8A45]"
           animate={{ width: `${Math.max(4, masteryPct)}%` }}
           transition={{ duration: 0.35, ease: "easeOut" }}
         />
@@ -90,8 +90,8 @@ export function InteractiveFlashcardCard({ flashcards }: InteractiveFlashcardCar
           className={cn(
             "relative min-h-[185px] sm:min-h-[205px] w-full rounded-2xl border-2 p-5 sm:p-6 flex flex-col justify-between cursor-pointer text-left transition-colors duration-300 shadow-sm",
             isFlipped
-              ? "border-[#347A3D]/55 bg-gradient-to-br from-[#347A3D]/10 via-card to-emerald-500/5"
-              : "border-[#DDE8DC] dark:border-border bg-card hover:border-[#347A3D]/45",
+              ? "border-[#1D4ED8]/55 bg-gradient-to-br from-[#1D4ED8]/10 via-card to-emerald-500/5"
+              : "border-[#DBEAFE] dark:border-border bg-card hover:border-[#1D4ED8]/45",
           )}
         >
           <div className="flex items-center justify-between text-xs text-muted-foreground mb-2 w-full">
@@ -99,14 +99,14 @@ export function InteractiveFlashcardCard({ flashcards }: InteractiveFlashcardCar
               className={cn(
                 "font-bold uppercase tracking-wider px-2 py-0.5 rounded-md text-[10px]",
                 isFlipped
-                  ? "bg-[#347A3D] text-white"
+                  ? "bg-[#1D4ED8] text-white"
                   : "bg-[#FF8A45]/15 text-orange-700 dark:text-orange-300",
               )}
             >
               {isFlipped ? "Answer / Explanation" : "Prompt / Term"}
             </span>
             <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-              <Rotate3d className="h-3.5 w-3.5 text-[#347A3D]" />
+              <Rotate3d className="h-3.5 w-3.5 text-[#1D4ED8]" />
               Tap to Flip
             </span>
           </div>
@@ -133,7 +133,7 @@ export function InteractiveFlashcardCard({ flashcards }: InteractiveFlashcardCar
                 Hint: {current.hint}
               </p>
             ) : allMastered ? (
-              <p className="text-xs font-semibold text-[#347A3D] dark:text-emerald-300 flex items-center gap-1">
+              <p className="text-xs font-semibold text-[#1D4ED8] dark:text-emerald-300 flex items-center gap-1">
                 <Award className="h-3.5 w-3.5" /> Deck Completed!
               </p>
             ) : null}
@@ -187,8 +187,8 @@ export function InteractiveFlashcardCard({ flashcards }: InteractiveFlashcardCar
             className={cn(
               "h-9 text-xs font-semibold rounded-xl text-white cursor-pointer",
               mastered.has(currentIndex)
-                ? "bg-[#245F30] hover:bg-[#174422]"
-                : "bg-[#347A3D] hover:bg-[#245F30]",
+                ? "bg-[#1E40AF] hover:bg-[#0A1128]"
+                : "bg-[#1D4ED8] hover:bg-[#1E40AF]",
             )}
           >
             <Check className="h-3.5 w-3.5 mr-1" />

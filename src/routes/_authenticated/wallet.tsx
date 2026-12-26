@@ -186,7 +186,7 @@ function WalletPage() {
           email: user?.email,
           contact: "+91",
         },
-        theme: { color: "#347A3D" },
+        theme: { color: "#1D4ED8" },
         handler: async function (response: any) {
           try {
             await verifyTopup({
@@ -757,7 +757,7 @@ function CreatorWithdrawSection({ balance }: { balance: number }) {
               </div>
             </div>
             <DialogFooter>
-              <Button onClick={submit} disabled={submitting} className="bg-[#347A3D] hover:bg-[#245F30] text-white">
+              <Button onClick={submit} disabled={submitting} className="bg-[#1D4ED8] hover:bg-[#1E40AF] text-white">
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Submit Withdrawal Request
               </Button>
             </DialogFooter>

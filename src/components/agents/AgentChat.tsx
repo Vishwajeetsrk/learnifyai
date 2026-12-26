@@ -305,14 +305,14 @@ export function AgentChat({
               {suggestions.map((s, i) => (
                 <button
                   key={i}
-                  className="inline-flex items-center gap-1.5 text-xs py-1.5 px-3 rounded-full border border-border/80 bg-card hover:border-[#347A3D]/40 hover:bg-emerald-500/5 text-foreground transition text-left cursor-pointer shadow-2xs"
+                  className="inline-flex items-center gap-1.5 text-xs py-1.5 px-3 rounded-full border border-border/80 bg-card hover:border-[#1D4ED8]/40 hover:bg-emerald-500/5 text-foreground transition text-left cursor-pointer shadow-2xs"
                   onClick={() => {
                     setInput(s.prompt);
                     handleSend(s.prompt);
                   }}
                   disabled={loading}
                 >
-                  <Sparkles className="h-3 w-3 text-[#347A3D] dark:text-emerald-400 shrink-0" />
+                  <Sparkles className="h-3 w-3 text-[#1D4ED8] dark:text-emerald-400 shrink-0" />
                   <span>{s.label}</span>
                 </button>
               ))}

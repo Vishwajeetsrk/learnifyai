@@ -7,6 +7,7 @@ import { AIAssistantPanel } from "@/components/playground/AIAssistantPanel";
 import { APITesterPanel } from "@/components/playground/APITesterPanel";
 import { executeCode } from "@/lib/playground/execution";
 import {
+  createProject,
   deleteProject,
   getProject,
   getProjectFiles,
@@ -170,6 +171,7 @@ function PlaygroundEditor() {
   };
 
   const execFn = useServerFn(executeCode);
+  const createProjFn = useServerFn(createProject);
   const deleteFn = useServerFn(deleteProject);
   const getProjectFn = useServerFn(getProject);
   const getProjectFilesFn = useServerFn(getProjectFiles);
@@ -386,7 +388,8 @@ function PlaygroundEditor() {
 
       qc.invalidateQueries({ queryKey: ["playground-challenges"] });
       qc.invalidateQueries({ queryKey: ["playground-submissions"] });
-      qc.invalidateQueries({ queryKey: ["leaderboard"] });
+      qc.invalidateQueries({ queryKey: ["playground-submissions-summary"] });
+      qc.invalidateQueries({ queryKey: ["playground-leaderboard"] });
 
       if (passed) {
         setChallengeSolvedNow(true);
@@ -448,6 +451,31 @@ function PlaygroundEditor() {
     setIsNewFileModalOpen(false);
     setNewFileName("");
     toast.success(`Created file ${trimmed}`);
+  };
+
+  const handleSaveChallengeAsProject = async () => {
+    if (!user || !challengeData) return toast.error("Sign in to save as project");
+    setSaving(true);
+    try {
+      const proj = await createProjFn({
+        data: {
+          title: `${challengeData.title} — Solution`,
+          template: "blank",
+          language,
+        },
+      });
+      const flat: Record<string, string> = {};
+      for (const f of files) {
+        flat[(f.path === "/" ? "" : f.path) + "/" + f.name] = f.content || "";
+      }
+      await bulkSyncFn({ data: { projectId: (proj as any).id, files: flat } });
+      qc.invalidateQueries({ queryKey: ["playground-projects"] });
+      toast.success("Saved solution to your Playground Projects!");
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to save project");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDeleteFile = (id: string) => {
@@ -616,9 +644,20 @@ function PlaygroundEditor() {
               <Button
                 type="button"
                 size="sm"
+                variant="outline"
+                onClick={handleSaveChallengeAsProject}
+                disabled={saving}
+                className="h-7 px-2 text-xs gap-1 cursor-pointer"
+                title="Save solution into Playground Projects"
+              >
+                Save Project
+              </Button>
+              <Button
+                type="button"
+                size="sm"
                 onClick={handleSubmitChallenge}
                 disabled={submittingChallenge}
-                className="h-7 px-3 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
+                className="h-7 px-3 text-xs gap-1.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold cursor-pointer"
               >
                 {submittingChallenge ? (
                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -810,6 +849,17 @@ function PlaygroundEditor() {
                     onAddFile={handleAddFile}
                     onDeleteFile={handleDeleteFile}
                     onUpdateFile={handleUpdateFile}
+                    onDuplicateFile={(file) => {
+                      const dup = {
+                        ...file,
+                        id: Math.random().toString(),
+                        name: `copy_${file.name}`,
+                      };
+                      setFiles((prev) => [...prev, dup]);
+                      setActiveFileId(dup.id);
+                      toast.success(`Duplicated ${file.name}`);
+                    }}
+                    onReorderFiles={(next) => setFiles(next)}
                     language={language}
                     setLanguage={setLanguage}
                     run={runStandard}

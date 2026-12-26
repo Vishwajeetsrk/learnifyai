@@ -1815,7 +1815,7 @@ export function ResumeBuilderPage({ embedded = false }: { embedded?: boolean }) 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/30 rounded-xl border border-emerald-200 dark:border-emerald-800/50">
-              <FileText className="h-5 w-5 text-[#347A3D] dark:text-emerald-400" />
+              <FileText className="h-5 w-5 text-[#1D4ED8] dark:text-emerald-400" />
             </div>
             <div>
               <h2 className="text-xl font-bold">Resume Builder Studio</h2>
@@ -1859,7 +1859,7 @@ export function ResumeBuilderPage({ embedded = false }: { embedded?: boolean }) 
               <button
                 type="button"
                 onClick={saveNewDraft}
-                className="px-2.5 py-1 rounded-lg bg-[#347A3D] text-white text-xs font-bold hover:bg-[#245F30] transition cursor-pointer flex items-center gap-1"
+                className="px-2.5 py-1 rounded-lg bg-[#1D4ED8] text-white text-xs font-bold hover:bg-[#1E40AF] transition cursor-pointer flex items-center gap-1"
               >
                 <Plus className="h-3 w-3" /> Save
               </button>
@@ -1893,7 +1893,7 @@ export function ResumeBuilderPage({ embedded = false }: { embedded?: boolean }) 
               onClick={resetToAtsTemplate}
               className="px-3 py-1.5 rounded-xl border bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800/50 hover:bg-emerald-100 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
             >
-              <Sparkles className="h-3.5 w-3.5 text-[#347A3D]" /> ATS Sample
+              <Sparkles className="h-3.5 w-3.5 text-[#1D4ED8]" /> ATS Sample
             </button>
           </div>
         </div>
@@ -1918,7 +1918,7 @@ export function ResumeBuilderPage({ embedded = false }: { embedded?: boolean }) 
                   className={cn(
                     "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0",
                     activeTab === tab.id && mobilePane === "editor"
-                      ? "bg-[#347A3D] text-white shadow-xs"
+                      ? "bg-[#1D4ED8] text-white shadow-xs"
                       : "bg-muted/40 text-muted-foreground hover:bg-muted",
                   )}
                 >
@@ -1934,7 +1934,7 @@ export function ResumeBuilderPage({ embedded = false }: { embedded?: boolean }) 
               className={cn(
                 "xl:hidden flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0 border border-emerald-500/40",
                 mobilePane === "preview"
-                  ? "bg-[#347A3D] text-white shadow-xs"
+                  ? "bg-[#1D4ED8] text-white shadow-xs"
                   : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
               )}
             >
@@ -1947,7 +1947,7 @@ export function ResumeBuilderPage({ embedded = false }: { embedded?: boolean }) 
             <span className="text-xs text-muted-foreground font-bold hidden md:inline">Export:</span>
             <button
               onClick={handleDownloadPdfDirect}
-              className="px-3 py-1.5 rounded-full bg-[#347A3D] hover:bg-[#245F30] text-white text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-xs"
+              className="px-3 py-1.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-xs"
             >
               <Download className="h-3 w-3" /> PDF
             </button>

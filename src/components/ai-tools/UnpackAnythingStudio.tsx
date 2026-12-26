@@ -394,19 +394,19 @@ export function UnpackAnythingStudio() {
   return (
     <div className="space-y-8">
       {/* ─── Hero Creation Card (Learnify Signature Green & Orange Palette) ─── */}
-      <div className="relative overflow-hidden rounded-3xl border border-[#347A3D]/25 bg-gradient-to-b from-[#347A3D]/10 via-card to-card p-5 sm:p-8 md:p-10 shadow-2xl">
-        <div className="absolute top-0 right-0 -mt-8 -mr-8 w-96 h-96 bg-[#347A3D]/12 rounded-full blur-3xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-3xl border border-[#1D4ED8]/25 bg-gradient-to-b from-[#1D4ED8]/10 via-card to-card p-5 sm:p-8 md:p-10 shadow-2xl">
+        <div className="absolute top-0 right-0 -mt-8 -mr-8 w-96 h-96 bg-[#1D4ED8]/12 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-0 -mb-8 -ml-8 w-96 h-96 bg-[#FF8A45]/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 space-y-6">
           {/* Badge, Official Learnify AI Logo & Title */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-[#347A3D]/15 border border-[#347A3D]/35 text-[#245F30] dark:text-[#84D892] text-xs font-semibold tracking-wide uppercase">
+              <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-[#1D4ED8]/15 border border-[#1D4ED8]/35 text-[#1E40AF] dark:text-[#84D892] text-xs font-semibold tracking-wide uppercase">
                 <Sparkles className="h-3.5 w-3.5 text-[#FF8A45]" />
                 <span>AI Explainer Engine · Learnify AI Split</span>
               </div>
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 border border-[#DDE8DC] dark:border-border shadow-xs">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 border border-[#DBEAFE] dark:border-border shadow-xs">
                 <Logo height="h-6" />
               </div>
             </div>
@@ -453,7 +453,7 @@ export function UnpackAnythingStudio() {
                       key={`${f.name}-${i}`}
                       initial={{ opacity: 0, scale: 0.96 }}
                       animate={{ opacity: 1, scale: 1 }}
-                      className="flex items-center justify-between gap-2.5 p-2 rounded-xl bg-muted/60 border border-border hover:border-[#347A3D]/40 transition-colors"
+                      className="flex items-center justify-between gap-2.5 p-2 rounded-xl bg-muted/60 border border-border hover:border-[#1D4ED8]/40 transition-colors"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         {f.type === "image" && f.previewUrl ? (
@@ -471,7 +471,7 @@ export function UnpackAnythingStudio() {
                                 : f.type === "word"
                                   ? "bg-sky-500/12 text-sky-500 border-sky-500/25"
                                   : f.type === "video"
-                                    ? "bg-[#347A3D]/12 text-[#347A3D] border-[#347A3D]/25"
+                                    ? "bg-[#1D4ED8]/12 text-[#1D4ED8] border-[#1D4ED8]/25"
                                     : "bg-amber-500/12 text-amber-500 border-amber-500/25",
                             )}
                           >
@@ -494,7 +494,7 @@ export function UnpackAnythingStudio() {
                           type="button"
                           onClick={() => setPreviewUpload(f)}
                           title="Preview attachment"
-                          className="p-1.5 rounded-lg hover:bg-background text-muted-foreground hover:text-[#347A3D] cursor-pointer"
+                          className="p-1.5 rounded-lg hover:bg-background text-muted-foreground hover:text-[#1D4ED8] cursor-pointer"
                         >
                           <Eye className="h-3.5 w-3.5" />
                         </button>
@@ -529,9 +529,9 @@ export function UnpackAnythingStudio() {
                     variant="outline"
                     size="sm"
                     onClick={() => fileInputRef.current?.click()}
-                    className="h-9 text-xs gap-1.5 border-[#347A3D]/35 hover:bg-[#347A3D]/10 font-semibold cursor-pointer"
+                    className="h-9 text-xs gap-1.5 border-[#1D4ED8]/35 hover:bg-[#1D4ED8]/10 font-semibold cursor-pointer"
                   >
-                    <Upload className="h-3.5 w-3.5 text-[#347A3D]" />
+                    <Upload className="h-3.5 w-3.5 text-[#1D4ED8]" />
                     <span>Upload [PDF, Word, Video, Image]</span>
                   </Button>
 
@@ -550,7 +550,7 @@ export function UnpackAnythingStudio() {
                     }}
                     className={cn(
                       "h-9 text-xs gap-1.5 transition-all cursor-pointer",
-                      isPlaylistMode && "bg-[#347A3D] hover:bg-[#245F30] text-white font-bold"
+                      isPlaylistMode && "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold"
                     )}
                     title="Create full playlist with all topics"
                   >
@@ -570,7 +570,7 @@ export function UnpackAnythingStudio() {
                     className={cn(
                       "px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer",
                       sizeFormat === "desktop"
-                        ? "bg-[#347A3D] text-white shadow-sm font-bold"
+                        ? "bg-[#1D4ED8] text-white shadow-sm font-bold"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -594,7 +594,7 @@ export function UnpackAnythingStudio() {
                     className={cn(
                       "px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer",
                       sizeFormat === "custom"
-                        ? "bg-[#245F30] text-white shadow-sm font-bold"
+                        ? "bg-[#1E40AF] text-white shadow-sm font-bold"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -625,7 +625,7 @@ export function UnpackAnythingStudio() {
                   className={cn(
                     "px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer",
                     humorStyle === v.id
-                      ? "bg-[#347A3D] text-white border-[#347A3D] shadow-xs"
+                      ? "bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-xs"
                       : "bg-background/80 text-muted-foreground hover:text-foreground border-border/70",
                   )}
                 >
@@ -647,8 +647,8 @@ export function UnpackAnythingStudio() {
             </div>
             <div className="text-[11px] text-muted-foreground font-mono flex flex-wrap gap-1.5 items-center">
               <span>Skills:</span>
-              <Badge variant="outline" className="text-[10px] border-[#347A3D]/30 text-[#347A3D] dark:text-[#84D892]">motion-video-director</Badge>
-              <Badge variant="outline" className="text-[10px] border-[#347A3D]/30 text-[#347A3D] dark:text-[#84D892]">remotion-captions</Badge>
+              <Badge variant="outline" className="text-[10px] border-[#1D4ED8]/30 text-[#1D4ED8] dark:text-[#84D892]">motion-video-director</Badge>
+              <Badge variant="outline" className="text-[10px] border-[#1D4ED8]/30 text-[#1D4ED8] dark:text-[#84D892]">remotion-captions</Badge>
               <Badge variant="outline" className="text-[10px] border-[#FF8A45]/40 text-[#FF8A45]">gsap-timeline</Badge>
             </div>
           </div>
@@ -701,7 +701,7 @@ export function UnpackAnythingStudio() {
               size="lg"
               onClick={handleGenerate}
               disabled={isGenerating}
-              className="bg-gradient-to-r from-[#174422] via-[#347A3D] to-[#245F30] hover:from-[#245F30] hover:to-[#347A3D] text-white font-bold text-sm shadow-xl px-8 h-12 transition-all hover:scale-[1.02] cursor-pointer"
+              className="bg-gradient-to-r from-[#0A1128] via-[#1D4ED8] to-[#1E40AF] hover:from-[#1E40AF] hover:to-[#1D4ED8] text-white font-bold text-sm shadow-xl px-8 h-12 transition-all hover:scale-[1.02] cursor-pointer"
             >
               {isGenerating ? (
                 <>
@@ -724,11 +724,11 @@ export function UnpackAnythingStudio() {
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2 px-1">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#347A3D] animate-pulse" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#1D4ED8] animate-pulse" />
               <h3 className="text-xl font-bold font-display tracking-tight text-foreground">
                 {activeExplainer.title}
               </h3>
-              <Badge variant="outline" className="border-[#347A3D]/35 text-[#245F30] dark:text-emerald-300 bg-[#347A3D]/10 text-xs">
+              <Badge variant="outline" className="border-[#1D4ED8]/35 text-[#1E40AF] dark:text-emerald-300 bg-[#1D4ED8]/10 text-xs">
                 Persona: {activeExplainer.persona.toUpperCase()}
               </Badge>
               <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-0.5 text-[11px]">
@@ -737,7 +737,7 @@ export function UnpackAnythingStudio() {
                   onClick={() => setSizeFormat("desktop")}
                   className={cn(
                     "px-2 py-0.5 rounded font-semibold cursor-pointer",
-                    sizeFormat === "desktop" ? "bg-[#347A3D] text-white" : "text-muted-foreground",
+                    sizeFormat === "desktop" ? "bg-[#1D4ED8] text-white" : "text-muted-foreground",
                   )}
                 >
                   YouTube 16:9
@@ -759,7 +759,7 @@ export function UnpackAnythingStudio() {
                   onClick={() => setSizeFormat("custom")}
                   className={cn(
                     "px-2 py-0.5 rounded font-semibold cursor-pointer",
-                    sizeFormat === "custom" ? "bg-[#245F30] text-white" : "text-muted-foreground",
+                    sizeFormat === "custom" ? "bg-[#1E40AF] text-white" : "text-muted-foreground",
                   )}
                 >
                   Split View
@@ -784,16 +784,16 @@ export function UnpackAnythingStudio() {
 
           {/* ─── Multi-Video Topic Playlist Selector Bar ─── */}
           {activePlaylist && activePlaylist.items.length > 1 && (
-            <div className="p-4 rounded-2xl border border-[#347A3D]/30 bg-[#347A3D]/6 backdrop-blur-md space-y-3 shadow-sm">
+            <div className="p-4 rounded-2xl border border-[#1D4ED8]/30 bg-[#1D4ED8]/6 backdrop-blur-md space-y-3 shadow-sm">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
-                  <ListPlus className="h-4 w-4 text-[#347A3D]" />
+                  <ListPlus className="h-4 w-4 text-[#1D4ED8]" />
                   <span className="font-display font-bold text-sm text-foreground">
                     {activePlaylist.topicTitle} &middot;{" "}
-                    <span className="text-[#347A3D] dark:text-emerald-300 font-semibold">{activePlaylist.totalVideos} Video Lessons</span>
+                    <span className="text-[#1D4ED8] dark:text-emerald-300 font-semibold">{activePlaylist.totalVideos} Video Lessons</span>
                   </span>
                 </div>
-                <Badge variant="outline" className="text-[10px] font-mono border-[#347A3D]/30 text-[#245F30] dark:text-emerald-300">
+                <Badge variant="outline" className="text-[10px] font-mono border-[#1D4ED8]/30 text-[#1E40AF] dark:text-emerald-300">
                   Continuous Curriculum
                 </Badge>
               </div>
@@ -810,15 +810,15 @@ export function UnpackAnythingStudio() {
                       className={cn(
                         "p-3 rounded-xl border text-left transition-all cursor-pointer space-y-1.5 flex flex-col justify-between group",
                         isSelected
-                          ? "bg-[#347A3D]/15 border-[#347A3D] shadow-sm ring-1 ring-[#347A3D]/40"
-                          : "bg-card/80 border-border/70 hover:border-[#347A3D]/40 hover:bg-card"
+                          ? "bg-[#1D4ED8]/15 border-[#1D4ED8] shadow-sm ring-1 ring-[#1D4ED8]/40"
+                          : "bg-card/80 border-border/70 hover:border-[#1D4ED8]/40 hover:bg-card"
                       )}
                     >
                       <div className="flex items-center justify-between">
                         <span
                           className={cn(
                             "text-[10px] font-bold font-mono px-1.5 py-0.5 rounded",
-                            isSelected ? "bg-[#347A3D] text-white" : "bg-muted text-muted-foreground group-hover:text-foreground"
+                            isSelected ? "bg-[#1D4ED8] text-white" : "bg-muted text-muted-foreground group-hover:text-foreground"
                           )}
                         >
                           Lesson {idx + 1}
@@ -870,7 +870,7 @@ export function UnpackAnythingStudio() {
       <div className="space-y-4 pt-2">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#347A3D] dark:text-[#84D892] uppercase tracking-wider font-mono">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1D4ED8] dark:text-[#84D892] uppercase tracking-wider font-mono">
               <Zap className="h-3.5 w-3.5 text-[#FF8A45]" />
               <span>Live Explainer &amp; Learnify AI Engine Demo</span>
             </div>
@@ -918,7 +918,7 @@ export function UnpackAnythingStudio() {
                   />
                 ) : (
                   <div className="p-8 text-center space-y-2">
-                    <FileText className="h-10 w-10 text-[#347A3D] mx-auto" />
+                    <FileText className="h-10 w-10 text-[#1D4ED8] mx-auto" />
                     <p className="text-sm font-semibold text-foreground">{previewUpload.name}</p>
                     <p className="text-xs text-muted-foreground">
                       Ready to extract structure &amp; insights when you click &ldquo;Generate Learnify AI Explainer&rdquo;.

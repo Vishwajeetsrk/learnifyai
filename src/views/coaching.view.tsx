@@ -83,6 +83,7 @@ import {
   getPrimaryCoachProfile,
   saveOwnCoachProfile,
 } from "@/lib/coach-creator.functions";
+import { CreatorDigitalProductsPanel } from "@/components/store/CreatorDigitalProductsPanel";
 
 const loadRazorpay = () =>
   new Promise<boolean>((resolve) => {
@@ -1462,6 +1463,7 @@ export default function CoachingDashboard() {
           <div className="space-y-6">
             <RealCohorts user={user} isCreator={isCreator} coachName={coachProfile.name} />
             <RealOutcomes user={user} />
+            {canEditCoach && <CreatorDigitalProductsPanel roleLabel="Coach" />}
           </div>
         )}
       </div>

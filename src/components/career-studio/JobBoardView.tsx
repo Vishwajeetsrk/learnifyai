@@ -365,7 +365,7 @@ export function JobBoardView({ userSkills = "" }: { userSkills?: string }) {
                   href={job.applyUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="h-11 sm:h-9 px-4 rounded-xl bg-[#347A3D] hover:bg-[#245F30] text-white font-semibold inline-flex items-center justify-center gap-2 shadow-xs transition cursor-pointer"
+                  className="h-11 sm:h-9 px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold inline-flex items-center justify-center gap-2 shadow-xs transition cursor-pointer"
                 >
                   Apply on {job.source}
                   <ExternalLink className="h-3.5 w-3.5" />

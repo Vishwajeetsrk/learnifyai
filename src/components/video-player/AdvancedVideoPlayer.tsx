@@ -1050,7 +1050,7 @@ export function AdvancedVideoPlayer({
             />
             {/* Progress */}
             <div
-              className="absolute top-0 left-0 h-full bg-[#347A3D] rounded-full transition-[width] duration-100"
+              className="absolute top-0 left-0 h-full bg-[#1D4ED8] rounded-full transition-[width] duration-100"
               style={{ width: `${(currentTime / (duration || 1)) * 100}%` }}
             />
             {/* Hover indicator */}

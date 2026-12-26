@@ -205,7 +205,7 @@ export function RichLessonEditor({
         <div className="flex items-center gap-1.5 flex-wrap">
           {/* Voice Sound Test + Language Translation */}
           <div className="flex items-center gap-1 rounded-lg border bg-background/90 px-1.5 py-0.5">
-            <Languages className="h-3.5 w-3.5 text-[#347A3D] shrink-0" />
+            <Languages className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0" />
             <select
               value={targetLang}
               onChange={(e) => setTargetLang(e.target.value)}
@@ -224,7 +224,7 @@ export function RichLessonEditor({
               variant="ghost"
               disabled={translating || !value.trim()}
               onClick={handleTranslate}
-              className="h-6 px-2 text-[10px] font-semibold text-[#347A3D] hover:bg-[#347A3D]/10"
+              className="h-6 px-2 text-[10px] font-semibold text-[#1D4ED8] hover:bg-[#1D4ED8]/10"
               title="Translate lesson notes using AI"
             >
               {translating ? <Loader2 className="h-3 w-3 animate-spin" /> : "Translate"}

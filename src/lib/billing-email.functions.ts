@@ -104,7 +104,7 @@ export async function sendInvoiceCreatedEmail(
     <p style="font-size: 15px; color: #374151; line-height: 1.6;">
       Hi ${profile.full_name || "there"}, a new invoice has been generated for your account.
     </p>
-    <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 16px; margin: 16px 0;">
+    <div style="background: #EFF6FF; border: 1px solid #bbf7d0; border-radius: 8px; padding: 16px; margin: 16px 0;">
       <p style="margin: 0; font-size: 14px; color: #166534;">
         <strong>Invoice:</strong> ${invoiceNumber}<br>
         <strong>Amount:</strong> ${"\u20B9"}${amount.toLocaleString("en-IN")}<br>

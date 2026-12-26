@@ -453,7 +453,7 @@ function CoursesPage() {
           <Button
             asChild
             size="sm"
-            className="gap-2 shrink-0 font-semibold rounded-full px-5 cursor-pointer bg-[#347A3D] hover:bg-[#245F30] text-white shadow-md transition-transform hover:scale-[1.02]"
+            className="gap-2 shrink-0 font-semibold rounded-full px-5 cursor-pointer bg-[#1D4ED8] hover:bg-[#1E40AF] text-white shadow-md transition-transform hover:scale-[1.02]"
           >
             <Link to="/system-design" className="inline-flex items-center gap-2">
               <span>Explore Blueprints</span>
@@ -463,7 +463,7 @@ function CoursesPage() {
         </div>
 
         {/* Simplified & Clean Filter Toolbar */}
-        <div className="space-y-3.5 bg-card/80 border border-[#DDE8DC] dark:border-border/80 rounded-2xl p-4 shadow-xs">
+        <div className="space-y-3.5 bg-card/80 border border-[#DBEAFE] dark:border-border/80 rounded-2xl p-4 shadow-xs">
           {/* Top Curated Category Tabs */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-smooth">
             {CANONICAL_CAREER_PATHS.slice(0, 8).map((p) => {
@@ -477,8 +477,8 @@ function CoursesPage() {
                   className={cn(
                     "px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer",
                     active
-                      ? "bg-[#347A3D] text-white shadow-xs"
-                      : "bg-muted/70 text-muted-foreground hover:bg-[#347A3D]/10 hover:text-foreground",
+                      ? "bg-[#1D4ED8] text-white shadow-xs"
+                      : "bg-muted/70 text-muted-foreground hover:bg-[#1D4ED8]/10 hover:text-foreground",
                   )}
                   aria-pressed={active}
                 >
@@ -515,7 +515,7 @@ function CoursesPage() {
                     className={cn(
                       "px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer",
                       price === p.id
-                        ? "bg-[#347A3D] text-white shadow-xs"
+                        ? "bg-[#1D4ED8] text-white shadow-xs"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -680,7 +680,7 @@ function CoursesPage() {
                 key={c.id}
                 to="/courses/$slug"
                 params={{ slug: c.slug }}
-                className="group rounded-2xl border border-[#DDE8DC] dark:border-border/80 bg-card overflow-hidden shadow-sm hover:shadow-xl hover:border-[#347A3D]/45 transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between"
+                className="group rounded-2xl border border-[#DBEAFE] dark:border-border/80 bg-card overflow-hidden shadow-sm hover:shadow-xl hover:border-[#1D4ED8]/45 transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between"
               >
                 <div>
                   {/* Canonical Brand Asset Visual Container */}
@@ -690,7 +690,7 @@ function CoursesPage() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <Badge
                         variant="secondary"
-                        className="text-[10px] font-bold bg-[#347A3D]/12 text-[#245F30] dark:text-emerald-300 border border-[#347A3D]/25"
+                        className="text-[10px] font-bold bg-[#1D4ED8]/12 text-[#1E40AF] dark:text-emerald-300 border border-[#1D4ED8]/25"
                       >
                         {c.category}
                       </Badge>
@@ -700,7 +700,7 @@ function CoursesPage() {
                       </span>
                     </div>
                     <div className="min-h-[68px]">
-                      <h3 className="font-display font-bold text-sm text-foreground leading-snug line-clamp-2 group-hover:text-[#347A3D] transition-colors">
+                      <h3 className="font-display font-bold text-sm text-foreground leading-snug line-clamp-2 group-hover:text-[#1D4ED8] transition-colors">
                         {c.title}
                       </h3>
                       <p className="mt-1 text-xs text-muted-foreground line-clamp-2 font-medium leading-relaxed">
@@ -723,7 +723,7 @@ function CoursesPage() {
                       return (
                         <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
                           <span className="inline-flex items-center gap-1 text-foreground/80 font-medium whitespace-nowrap">
-                            <Clock className="h-3.5 w-3.5 text-[#347A3D] shrink-0" />
+                            <Clock className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0" />
                             <span>{durInfo.totalDuration}</span>
                           </span>
                           <span className="text-border">·</span>
@@ -738,7 +738,7 @@ function CoursesPage() {
                       className={cn(
                         "font-extrabold text-sm shrink-0",
                         Number(c.price_inr) === 0
-                          ? "text-[#347A3D] dark:text-emerald-400"
+                          ? "text-[#1D4ED8] dark:text-emerald-400"
                           : "text-foreground",
                       )}
                     >
@@ -765,7 +765,7 @@ function CoursesPage() {
                         variant={enrolled ? "secondary" : "default"}
                         className={cn(
                           "w-full font-bold cursor-pointer rounded-xl shadow-xs min-h-[38px]",
-                          !enrolled && "bg-[#347A3D] hover:bg-[#245F30] text-white",
+                          !enrolled && "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white",
                         )}
                         disabled={busy}
                         onClick={(e) => handleCardAction(e, c)}

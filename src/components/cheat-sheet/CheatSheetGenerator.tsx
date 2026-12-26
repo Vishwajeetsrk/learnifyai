@@ -697,7 +697,7 @@ function buildPrintHtml(data: CheatSheetData): string {
     .gotchas { margin-bottom: 20px; }
     .gotcha-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
     .bad { background: #fef2f2; padding: 12px 14px; }
-    .good { background: #f0fdf4; padding: 12px 14px; border-left: 1px solid #e5e7eb; }
+    .good { background: #EFF6FF; padding: 12px 14px; border-left: 1px solid #e5e7eb; }
     .label { display: block; font-size: 9px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 4px; }
     .bad-label { color: #ef4444; }
     .good-label { color: #22c55e; }

@@ -374,7 +374,7 @@ function BillingOSPage() {
         logo_url: cleanSetting(bs?.company_logo_url || bs?.invoice_logo_url, "/logo.png"),
         address: cleanSetting(bs?.support_address || bs?.address, "Bangalore, Karnataka, India"),
         contact: cleanSetting(bs?.support_email, "support.learnifyai@gmail.com"),
-        primary_color: cleanSetting(bs?.brand_color, "#347A3D"),
+        primary_color: cleanSetting(bs?.brand_color, "#1D4ED8"),
         show_logo: showLogo,
         show_company_name: showName,
       });
@@ -1056,12 +1056,12 @@ function BillingOSPage() {
             {/* Editable Content Manage Invoice Dialog */}
             <Dialog open={!!editingInvoice} onOpenChange={(open) => !open && setEditingInvoice(null)}>
               <DialogContent className="max-w-md p-0 overflow-hidden bg-card border border-border shadow-2xl rounded-2xl">
-                <DialogHeader className="px-6 py-4 bg-gradient-to-r from-[#174422] via-[#245F30] to-[#347A3D] text-white">
+                <DialogHeader className="px-6 py-4 bg-gradient-to-r from-[#0A1128] via-[#1E40AF] to-[#1D4ED8] text-white">
                   <DialogTitle className="text-base font-bold flex items-center gap-2 text-white">
                     <Pencil className="h-4 w-4 text-[#FF8A45]" />
                     Edit Invoice Content (Admin Only)
                   </DialogTitle>
-                  <DialogDescription className="text-xs text-[#DDE8DC]/90">
+                  <DialogDescription className="text-xs text-[#DBEAFE]/90">
                     Update invoice ledger fields, status, amount, and line descriptions.
                   </DialogDescription>
                 </DialogHeader>
@@ -1221,7 +1221,7 @@ function BillingOSPage() {
                   const address = cleanSetting(bs?.support_address || bs?.address, "Bangalore, Karnataka, 560102, India");
                   const supportEmail = cleanSetting(bs?.support_email, "support.learnifyai@gmail.com");
                   const logoUrl = cleanSetting(bs?.company_logo_url || bs?.invoice_logo_url, "/logo.png");
-                  const brandAccent = cleanSetting(bs?.brand_color, "#347A3D");
+                  const brandAccent = cleanSetting(bs?.brand_color, "#1D4ED8");
 
                   return (
                     <div className="w-full space-y-2">
@@ -1423,7 +1423,7 @@ function BillingOSPage() {
                           </div>
                           <div
                             className="flex justify-between font-bold text-xs p-2 rounded-lg mt-1 text-white shadow-xs"
-                            style={{ backgroundColor: "#347A3D" }}
+                            style={{ backgroundColor: "#1D4ED8" }}
                           >
                             <span>TOTAL PAID:</span>
                             <span>INR {total.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
@@ -1543,7 +1543,7 @@ function BillingOSPage() {
                   <Button
                     type="button"
                     size="sm"
-                    className="flex-1 gap-1.5 bg-[#347A3D] hover:bg-[#245F30] text-white"
+                    className="flex-1 gap-1.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
                     onClick={() => previewInvoice && handleDownloadInvoice(previewInvoice)}
                   >
                     <Download className="h-4 w-4" />
@@ -1886,18 +1886,18 @@ function BillingOSPage() {
               </Select>
               <Dialog open={processRefundOpen} onOpenChange={setProcessRefundOpen}>
                 <DialogTrigger asChild>
-                  <Button size="sm" className="bg-[#347A3D] hover:bg-[#245F30] text-white">
+                  <Button size="sm" className="bg-[#1D4ED8] hover:bg-[#1E40AF] text-white">
                     <Plus className="h-4 w-4 mr-1" />
                     Process Refund
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-lg p-0 overflow-hidden rounded-2xl">
-                  <DialogHeader className="px-6 py-4 bg-gradient-to-r from-[#174422] via-[#245F30] to-[#347A3D] text-white">
+                  <DialogHeader className="px-6 py-4 bg-gradient-to-r from-[#0A1128] via-[#1E40AF] to-[#1D4ED8] text-white">
                     <DialogTitle className="text-base font-bold text-white flex items-center gap-2">
                       <RefreshCw className="h-4 w-4 text-[#FF8A45]" />
                       Process Refund &amp; Credit Note
                     </DialogTitle>
-                    <DialogDescription className="text-xs text-[#DDE8DC]/90">
+                    <DialogDescription className="text-xs text-[#DBEAFE]/90">
                       Issue a refund for a paid user invoice and optionally notify them via email.
                     </DialogDescription>
                   </DialogHeader>
@@ -2290,7 +2290,7 @@ function BillingOSPage() {
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button size="sm" variant="outline" className="h-9 text-xs gap-1.5 font-bold">
-                          <Download className="h-4 w-4 text-[#347A3D]" /> Export Report <ChevronDown className="h-3.5 w-3.5" />
+                          <Download className="h-4 w-4 text-[#1D4ED8]" /> Export Report <ChevronDown className="h-3.5 w-3.5" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-48">
@@ -2311,7 +2311,7 @@ function BillingOSPage() {
                             toast.success("Analytics CSV exported!");
                           }}
                         >
-                          <FileText className="h-4 w-4 mr-2 text-[#347A3D]" /> Download CSV
+                          <FileText className="h-4 w-4 mr-2 text-[#1D4ED8]" /> Download CSV
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => {
@@ -2378,11 +2378,11 @@ function BillingOSPage() {
 
               {/* Real Metrics Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
-                <div className="p-4 rounded-xl border bg-gradient-to-br from-[#347A3D]/12 to-emerald-500/5 space-y-1">
+                <div className="p-4 rounded-xl border bg-gradient-to-br from-[#1D4ED8]/12 to-emerald-500/5 space-y-1">
                   <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
                     Total Revenue
                   </span>
-                  <div className="text-lg font-extrabold text-[#347A3D] dark:text-emerald-400">
+                  <div className="text-lg font-extrabold text-[#1D4ED8] dark:text-emerald-400">
                     {inr(overviewData?.total_revenue || 0)}
                   </div>
                   <span className="text-[10px] text-emerald-600 font-semibold">
@@ -2414,7 +2414,7 @@ function BillingOSPage() {
                   <div className="text-lg font-extrabold text-foreground">
                     {inr(overviewData?.arr || 0)}
                   </div>
-                  <span className="text-[10px] text-[#347A3D] font-semibold">Annual Rec.</span>
+                  <span className="text-[10px] text-[#1D4ED8] font-semibold">Annual Rec.</span>
                 </div>
                 <div className="p-4 rounded-xl border bg-card space-y-1">
                   <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
@@ -2504,8 +2504,8 @@ function BillingOSPage() {
                       <Label>Brand Color</Label>
                       <Input
                         id="setting-brand_color"
-                        defaultValue={cleanSetting(billingSettings.data?.brand_color, "#347A3D")}
-                        placeholder="#347A3D"
+                        defaultValue={cleanSetting(billingSettings.data?.brand_color, "#1D4ED8")}
+                        placeholder="#1D4ED8"
                       />
                     </div>
                     <div className="flex items-center gap-3 pt-1">

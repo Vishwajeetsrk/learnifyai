@@ -343,14 +343,22 @@ function StorePage() {
               </button>
             </div>
 
-            {isAdmin && (
+            <div className="flex items-center gap-2 flex-wrap">
               <Link
-                to="/admin/store"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline bg-primary/10 px-3 py-1.5 rounded-lg border border-primary/20"
+                to="/creator"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-[#38BDF8] hover:underline bg-[#1D4ED8]/10 px-3 py-1.5 rounded-lg border border-[#1D4ED8]/25"
               >
-                <Wrench className="h-3.5 w-3.5" /> Manage Store in Admin
+                <Sparkles className="h-3.5 w-3.5 text-[#FF8A45]" /> Creators: Sell Kits &amp; Earn 80%
               </Link>
-            )}
+              {isAdmin && (
+                <Link
+                  to="/admin/store"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-[#38BDF8] hover:underline bg-[#1D4ED8]/10 px-3 py-1.5 rounded-lg border border-[#1D4ED8]/25"
+                >
+                  <Wrench className="h-3.5 w-3.5" /> Manage Store in Admin
+                </Link>
+              )}
+            </div>
           </div>
         </div>
 
@@ -508,6 +516,12 @@ function StorePage() {
                             {item.description && (
                               <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed">
                                 {item.description}
+                              </p>
+                            )}
+
+                            {meta.ownerName && (
+                              <p className="text-[11px] font-medium text-[#1D4ED8] dark:text-[#38BDF8]">
+                                By {meta.ownerName} {meta.ownerRole ? `· ${meta.ownerRole}` : ""}
                               </p>
                             )}
 

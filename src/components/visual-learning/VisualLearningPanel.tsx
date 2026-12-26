@@ -51,10 +51,10 @@ export function VisualLearningPanel({
   ];
 
   return (
-    <div className="space-y-4 rounded-2xl border border-[#DDE8DC] dark:border-border/60 bg-card/80 p-3.5 sm:p-5 shadow-sm">
+    <div className="space-y-4 rounded-2xl border border-[#DBEAFE] dark:border-border/60 bg-card/80 p-3.5 sm:p-5 shadow-sm">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/50 pb-3.5">
         <div className="flex items-start sm:items-center gap-2.5">
-          <div className="h-8 w-8 rounded-lg bg-[#347A3D]/12 text-[#347A3D] grid place-items-center border border-[#347A3D]/25 shrink-0">
+          <div className="h-8 w-8 rounded-lg bg-[#1D4ED8]/12 text-[#1D4ED8] grid place-items-center border border-[#1D4ED8]/25 shrink-0">
             <Brain className="h-4 w-4" />
           </div>
           <div className="min-w-0">
@@ -80,7 +80,7 @@ export function VisualLearningPanel({
               className={cn(
                 "flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer min-h-[38px]",
                 active
-                  ? "bg-[#347A3D] text-white shadow-sm"
+                  ? "bg-[#1D4ED8] text-white shadow-sm"
                   : "text-muted-foreground hover:text-foreground hover:bg-background/60 font-medium",
               )}
             >

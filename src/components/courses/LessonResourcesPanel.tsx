@@ -79,8 +79,8 @@ function getKindMeta(kind: LessonResourceKind) {
       return {
         label: "CHEATSHEET",
         icon: Sparkles,
-        badgeClass: "bg-[#347A3D]/15 text-[#245F30] dark:text-emerald-300 border-[#347A3D]/30",
-        iconBoxClass: "bg-[#347A3D]/12 text-[#347A3D] border-[#347A3D]/25",
+        badgeClass: "bg-[#1D4ED8]/15 text-[#1E40AF] dark:text-emerald-300 border-[#1D4ED8]/30",
+        iconBoxClass: "bg-[#1D4ED8]/12 text-[#1D4ED8] border-[#1D4ED8]/25",
       };
     default:
       return {
@@ -131,10 +131,10 @@ export function LessonResourcesPanel({
   if (!resources || resources.length === 0) return null;
 
   return (
-    <div className="rounded-2xl border border-[#DDE8DC] dark:border-border/70 bg-[#FFFCF8] dark:bg-muted/20 p-4 space-y-3">
+    <div className="rounded-2xl border border-[#DBEAFE] dark:border-border/70 bg-[#F8FAFC] dark:bg-muted/20 p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <div className="h-7 w-7 rounded-lg bg-[#347A3D]/12 text-[#347A3D] grid place-items-center border border-[#347A3D]/25">
+          <div className="h-7 w-7 rounded-lg bg-[#1D4ED8]/12 text-[#1D4ED8] grid place-items-center border border-[#1D4ED8]/25">
             <Paperclip className="h-3.5 w-3.5" />
           </div>
           <div>
@@ -148,7 +148,7 @@ export function LessonResourcesPanel({
         </div>
         <Badge
           variant="outline"
-          className="text-[10px] font-bold border-[#347A3D]/30 text-[#245F30] dark:text-emerald-300 bg-[#347A3D]/8"
+          className="text-[10px] font-bold border-[#1D4ED8]/30 text-[#1E40AF] dark:text-emerald-300 bg-[#1D4ED8]/8"
         >
           {resources.length} {resources.length === 1 ? "Attachment" : "Attachments"}
         </Badge>
@@ -163,7 +163,7 @@ export function LessonResourcesPanel({
           return (
             <div
               key={res.id}
-              className="group rounded-xl border border-[#DDE8DC] dark:border-border/60 bg-card p-3 flex items-center justify-between gap-3 hover:border-[#347A3D]/50 transition-all shadow-2xs"
+              className="group rounded-xl border border-[#DBEAFE] dark:border-border/60 bg-card p-3 flex items-center justify-between gap-3 hover:border-[#1D4ED8]/50 transition-all shadow-2xs"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div
@@ -205,7 +205,7 @@ export function LessonResourcesPanel({
                     setViewerEngine("office");
                     setPreviewItem(res);
                   }}
-                  className="min-h-[38px] px-2.5 text-xs font-semibold border-[#347A3D]/35 text-[#245F30] dark:text-emerald-300 hover:bg-[#347A3D]/10 gap-1 cursor-pointer"
+                  className="min-h-[38px] px-2.5 text-xs font-semibold border-[#1D4ED8]/35 text-[#1E40AF] dark:text-emerald-300 hover:bg-[#1D4ED8]/10 gap-1 cursor-pointer"
                 >
                   <Eye className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Preview</span>
@@ -257,7 +257,7 @@ export function LessonResourcesPanel({
                             className={cn(
                               "px-2 py-1 rounded-md font-medium cursor-pointer",
                               viewerEngine === "office"
-                                ? "bg-[#347A3D] text-white"
+                                ? "bg-[#1D4ED8] text-white"
                                 : "text-muted-foreground",
                             )}
                           >
@@ -269,7 +269,7 @@ export function LessonResourcesPanel({
                             className={cn(
                               "px-2 py-1 rounded-md font-medium cursor-pointer",
                               viewerEngine === "google"
-                                ? "bg-[#347A3D] text-white"
+                                ? "bg-[#1D4ED8] text-white"
                                 : "text-muted-foreground",
                             )}
                           >
@@ -281,7 +281,7 @@ export function LessonResourcesPanel({
                         href={previewItem.fileUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#347A3D] text-white text-xs font-semibold hover:bg-[#245F30]"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1D4ED8] text-white text-xs font-semibold hover:bg-[#1E40AF]"
                       >
                         <ExternalLink className="h-3.5 w-3.5" /> Open / Download
                       </a>

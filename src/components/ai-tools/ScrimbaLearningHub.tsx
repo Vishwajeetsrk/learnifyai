@@ -72,7 +72,7 @@ export function ScrimbaLearningHub({
                 className={cn(
                   "px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer",
                   isSelected
-                    ? "bg-[#347A3D] text-white border-[#347A3D] shadow-sm"
+                    ? "bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-sm"
                     : "bg-muted/40 hover:bg-muted border-border/60 text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -111,7 +111,7 @@ export function ScrimbaLearningHub({
             className={cn(
               "px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer",
               hubMode === "scrimba_split"
-                ? "bg-[#347A3D] text-white shadow-sm"
+                ? "bg-[#1D4ED8] text-white shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -147,7 +147,7 @@ export function ScrimbaLearningHub({
         >
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline" className="border-[#347A3D]/40 text-[#347A3D] bg-[#347A3D]/10 text-xs font-mono">
+              <Badge variant="outline" className="border-[#1D4ED8]/40 text-[#1D4ED8] bg-[#1D4ED8]/10 text-xs font-mono">
                 Explainer Theater Mode
               </Badge>
               <span className="text-xs text-muted-foreground">
@@ -158,7 +158,7 @@ export function ScrimbaLearningHub({
             <Button
               size="sm"
               onClick={() => setHubMode("scrimba_split")}
-              className="bg-[#347A3D] hover:bg-[#245F30] text-white font-bold text-xs gap-1.5 shadow-sm cursor-pointer"
+              className="bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-xs gap-1.5 shadow-sm cursor-pointer"
             >
               <Zap className="h-3.5 w-3.5" />
               <span>Switch to Watch &amp; Code</span>

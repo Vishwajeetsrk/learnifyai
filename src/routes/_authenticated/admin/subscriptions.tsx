@@ -376,7 +376,7 @@ function AdminSubscriptionsPage() {
                     }}
                     className="w-full px-3 py-2 text-xs font-medium text-left hover:bg-muted flex items-center gap-2 cursor-pointer"
                   >
-                    <FileText className="h-3.5 w-3.5 text-[#347A3D]" /> Export CSV
+                    <FileText className="h-3.5 w-3.5 text-[#1D4ED8]" /> Export CSV
                   </button>
                   <button
                     onClick={() => {

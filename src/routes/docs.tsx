@@ -254,13 +254,19 @@ const SEARCH_INDEX: SearchDocEntry[] = [
     tab: "creators",
     tabLabel: "Creator Guide",
     title: "Creator Application, Rules, 80/20 Split & Isolated Google Drive Sync",
-    summary: "70% Free / 80% Verified payout split, strict account isolation, auto Learnify AI Courses Drive folders.",
+    summary: "70% Free / 80% Verified payout split on courses & Digital Store kits, strict account isolation, auto Learnify AI Courses Drive folders.",
+  },
+  {
+    tab: "creators",
+    tabLabel: "Creator Guide",
+    title: "Digital Products & XP Marketplace (How You Earn 80%)",
+    summary: "Sell downloadable ZIP kits, Notion trackers, Figma UI systems & eBooks in /store with automated 80% Wallet payouts.",
   },
   {
     tab: "coaches",
     tabLabel: "Coach Guide",
-    title: "1-on-1 Coaching, Meet/Zoom Scheduling, Roadmaps & Isolation",
-    summary: "Custom hourly rates, 80% payout split, confidential student bookings & roadmaps.",
+    title: "1-on-1 Coaching, Meet/Zoom Scheduling, Digital Store Kits & Isolation",
+    summary: "Custom hourly rates, 80% payout split on sessions & Store interview kits, confidential student bookings & roadmaps.",
   },
 ];
 
@@ -657,6 +663,17 @@ function DocsPage() {
                   title="Creator Studio & Auto-Complete"
                   description="Manage lessons, validate Drive/YouTube/R2 playback, auto-generate 8 MCQs + assignments, and organize live cohorts."
                 />
+                <FeatureCard
+                  icon={<Wallet className="h-5 w-5" />}
+                  title="Sell Digital Products & Earn 80% Royalty"
+                  badge="Digital Store"
+                  description="Publish downloadable code boilerplates, Figma UI systems, Notion templates, or interview PDFs right from Creator Hub (/creator)."
+                  points={[
+                    "Price in INR Wallet cash and/or learner XP points",
+                    "80% of every Wallet sale credits automatically to your Wallet",
+                    "Strict seller isolation — only you can edit or withdraw your items",
+                  ]}
+                />
               </div>
 
               <div className="flex justify-center">
@@ -732,6 +749,16 @@ function DocsPage() {
                   icon={<Lock className="h-5 w-5" />}
                   title="Strict Booking & Account Isolation"
                   description="Bookings, client roadmaps, and coaching payouts are filtered strictly by user ID — coaches never access each other's schedules or payouts."
+                />
+                <FeatureCard
+                  icon={<Wallet className="h-5 w-5" />}
+                  title="Publish Mentorship Toolkits in Digital Store"
+                  badge="80% Payout"
+                  description="Under Coaching -> Outcomes & Cohorts, verified Coaches can publish system design guides, mock interview checklists, and code kits."
+                  points={[
+                    "Earn 80% automatically on every Wallet purchase",
+                    "Weekly Razorpay bank or UPI payout transfers",
+                  ]}
                 />
               </div>
 

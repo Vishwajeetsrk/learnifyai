@@ -370,7 +370,7 @@ function CreatorEarningsPage() {
             <h2 className="font-display font-semibold">Recent creator earnings &amp; Bills</h2>
             <div className="flex items-center gap-2">
               <Button type="button" size="sm" variant="outline" onClick={downloadEarningsCsv} className="h-7 text-xs gap-1.5">
-                <FileSpreadsheet className="h-3.5 w-3.5 text-[#347A3D]" /> Export CSV
+                <FileSpreadsheet className="h-3.5 w-3.5 text-[#1D4ED8]" /> Export CSV
               </Button>
               <Badge variant="secondary" className="text-[10px]">
                 {creatorCredits.length} sales

@@ -468,7 +468,7 @@ function ProjectCard({
       {/* Card Content Footer */}
       <div className="flex flex-col flex-1 p-4 gap-3 bg-card">
         <div className="space-y-1">
-          <h3 className="font-display font-semibold text-sm leading-snug text-foreground group-hover:text-[#347A3D] transition-colors line-clamp-1">
+          <h3 className="font-display font-semibold text-sm leading-snug text-foreground group-hover:text-[#1D4ED8] transition-colors line-clamp-1">
             {p.title}
           </h3>
           <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
@@ -480,7 +480,7 @@ function ProjectCard({
           {tags.map((tag) => (
             <span
               key={tag}
-              className="text-[10px] px-2 py-0.5 rounded-full bg-[#347A3D]/10 text-[#245F30] dark:text-emerald-300 font-medium border border-[#347A3D]/20"
+              className="text-[10px] px-2 py-0.5 rounded-full bg-[#1D4ED8]/10 text-[#1E40AF] dark:text-emerald-300 font-medium border border-[#1D4ED8]/20"
             >
               {tag}
             </span>
@@ -495,7 +495,7 @@ function ProjectCard({
               e.stopPropagation();
               onClick();
             }}
-            className="flex items-center justify-center gap-1.5 text-xs font-semibold text-white bg-[#347A3D] hover:bg-[#245F30] px-2.5 py-2 rounded-xl shadow-xs transition-all hover:scale-[1.02] cursor-pointer"
+            className="flex items-center justify-center gap-1.5 text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] px-2.5 py-2 rounded-xl shadow-xs transition-all hover:scale-[1.02] cursor-pointer"
           >
             <Maximize2 className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">View Live Template</span>
@@ -506,18 +506,18 @@ function ProjectCard({
               to="/course/$projectId"
               params={{ projectId: p.id }}
               onClick={(e) => e.stopPropagation()}
-              className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#174422] dark:text-emerald-200 bg-[#347A3D]/12 hover:bg-[#347A3D]/22 border border-[#347A3D]/30 px-2.5 py-2 rounded-xl transition-all hover:scale-[1.02]"
+              className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#0A1128] dark:text-emerald-200 bg-[#1D4ED8]/12 hover:bg-[#1D4ED8]/22 border border-[#1D4ED8]/30 px-2.5 py-2 rounded-xl transition-all hover:scale-[1.02]"
             >
-              <GraduationCap className="h-3.5 w-3.5 shrink-0 text-[#347A3D]" />
+              <GraduationCap className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" />
               <span className="truncate">Start Building Now</span>
             </Link>
           ) : (
             <Link
               to="/pricing"
               onClick={(e) => e.stopPropagation()}
-              className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#174422] dark:text-emerald-200 bg-[#347A3D]/12 hover:bg-[#347A3D]/22 border border-[#347A3D]/30 px-2.5 py-2 rounded-xl transition-all hover:scale-[1.02]"
+              className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#0A1128] dark:text-emerald-200 bg-[#1D4ED8]/12 hover:bg-[#1D4ED8]/22 border border-[#1D4ED8]/30 px-2.5 py-2 rounded-xl transition-all hover:scale-[1.02]"
             >
-              <Lock className="h-3.5 w-3.5 shrink-0 text-[#347A3D]" />
+              <Lock className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" />
               <span className="truncate">Start Building Now</span>
             </Link>
           )}
@@ -530,7 +530,7 @@ function ProjectCard({
                 onDownloadZip?.(p.id, p.name || p.title);
               }}
               disabled={isDownloadingZip}
-              className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#245F30] dark:text-emerald-300 bg-muted/60 hover:bg-[#347A3D]/12 border border-border/70 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer"
+              className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#1E40AF] dark:text-emerald-300 bg-muted/60 hover:bg-[#1D4ED8]/12 border border-border/70 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer"
               title="Export ZIP Source Code (Career Pro)"
             >
               {isDownloadingZip ? (
@@ -559,7 +559,7 @@ function ProjectCard({
             className="flex items-center justify-center gap-1.5 text-xs font-semibold text-foreground bg-muted/60 hover:bg-muted border border-border/70 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer"
           >
             {copied ? (
-              <CheckCheck className="h-3.5 w-3.5 text-[#347A3D]" />
+              <CheckCheck className="h-3.5 w-3.5 text-[#1D4ED8]" />
             ) : (
               <ClipboardCopy className="h-3.5 w-3.5 text-[#FF8A45]" />
             )}

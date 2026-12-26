@@ -171,7 +171,7 @@ function CartPage() {
           email: user?.email,
           contact: "+91",
         },
-        theme: { color: "#347A3D" },
+        theme: { color: "#1D4ED8" },
         handler: async function (response: any) {
           try {
             await verifyTopup({
@@ -421,7 +421,7 @@ function CartPage() {
                 onAccepted={() => setLegalAccepted(true)}
               />
               <Button
-                className="w-full h-11 font-semibold bg-[#347A3D] hover:bg-[#245F30] text-white"
+                className="w-full h-11 font-semibold bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
                 onClick={pay}
                 disabled={paying || items.length === 0 || !legalAccepted}
                 title={

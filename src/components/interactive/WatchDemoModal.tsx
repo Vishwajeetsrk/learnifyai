@@ -188,7 +188,7 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
           onPointerDownOutside={(e) => e.preventDefault()}
         >
           {/* Header */}
-          <div className="bg-gradient-to-r from-[#174422] via-[#245F30] to-[#347A3D] p-3.5 sm:p-4 md:p-5 text-[#FFFCF8] relative shrink-0 border-b border-white/10">
+          <div className="bg-gradient-to-r from-[#0A1128] via-[#1E40AF] to-[#1D4ED8] p-3.5 sm:p-4 md:p-5 text-[#F8FAFC] relative shrink-0 border-b border-white/10">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_90%_20%,rgba(255,138,69,0.22),transparent_48%)] pointer-events-none" />
             <div className="relative flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
@@ -199,7 +199,7 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
                 <h2 className="text-base sm:text-lg md:text-2xl font-bold font-display leading-tight text-white">
                   Watch & Experience Learnify AI
                 </h2>
-                <p className="text-[11px] sm:text-sm text-[#DDE8DC]/90 mt-0.5 leading-relaxed">
+                <p className="text-[11px] sm:text-sm text-[#DBEAFE]/90 mt-0.5 leading-relaxed">
                   Discover how intelligent tutoring, verified courses, and the creator economy work together.
                 </p>
               </div>
@@ -239,8 +239,8 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
                         onClick={() => setVideoUrl(item.videoUrl)}
                         className={`px-3 py-1.5 rounded-full text-[11px] font-medium whitespace-nowrap max-w-[240px] sm:max-w-[280px] truncate transition-colors cursor-pointer shrink-0 ${
                           isSelected
-                            ? "bg-[#347A3D] text-white shadow-xs"
-                            : "bg-background border border-border text-muted-foreground hover:text-foreground hover:border-[#347A3D]/40"
+                            ? "bg-[#1D4ED8] text-white shadow-xs"
+                            : "bg-background border border-border text-muted-foreground hover:text-foreground hover:border-[#1D4ED8]/40"
                         }`}
                         title={item.title}
                       >
@@ -269,9 +269,9 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
                       }}
                       className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-[13px] font-semibold transition-all cursor-pointer ${
                         isActive
-                          ? "bg-[#347A3D] text-white shadow-md shadow-[#347A3D]/20"
+                          ? "bg-[#1D4ED8] text-white shadow-md shadow-[#1D4ED8]/20"
                           : isDone
-                            ? "bg-[#347A3D]/12 text-[#245F30] dark:text-[#84D892] hover:bg-[#347A3D]/20"
+                            ? "bg-[#1D4ED8]/12 text-[#1E40AF] dark:text-[#84D892] hover:bg-[#1D4ED8]/20"
                             : "bg-muted text-muted-foreground hover:bg-muted/80"
                       }`}
                     >
@@ -305,14 +305,14 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
                             viewport={{ once: false, amount: 0.15 }}
                             transition={{ duration: 0.35, delay: i * 0.08 }}
                             whileHover={{ y: -3 }}
-                            className="p-4 rounded-xl border border-border bg-muted/30 hover:border-[#347A3D]/40 hover:shadow-md transition-all group cursor-default"
+                            className="p-4 rounded-xl border border-border bg-muted/30 hover:border-[#1D4ED8]/40 hover:shadow-md transition-all group cursor-default"
                           >
                             <div
                               className={`w-9 h-9 rounded-lg ${f.bg} ${f.color} flex items-center justify-center mb-2.5 font-bold text-sm`}
                             >
                               {f.num}
                             </div>
-                            <h4 className="font-semibold text-sm mb-1.5 group-hover:text-[#347A3D] dark:group-hover:text-[#84D892] transition-colors">
+                            <h4 className="font-semibold text-sm mb-1.5 group-hover:text-[#1D4ED8] dark:group-hover:text-[#84D892] transition-colors">
                               {f.title}
                             </h4>
                             <p className="text-xs text-muted-foreground leading-relaxed">
@@ -332,9 +332,9 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
                             viewport={{ once: false, amount: 0.15 }}
                             transition={{ duration: 0.32, delay: i * 0.07 }}
                             whileHover={{ scale: 1.01 }}
-                            className="p-3.5 rounded-xl border border-border bg-card flex items-start gap-3 hover:border-[#347A3D]/40 transition-all"
+                            className="p-3.5 rounded-xl border border-border bg-card flex items-start gap-3 hover:border-[#1D4ED8]/40 transition-all"
                           >
-                            <span className="text-[11px] font-bold text-[#245F30] dark:text-[#84D892] bg-[#347A3D]/12 px-2.5 py-1 rounded-md shrink-0 whitespace-nowrap">
+                            <span className="text-[11px] font-bold text-[#1E40AF] dark:text-[#84D892] bg-[#1D4ED8]/12 px-2.5 py-1 rounded-md shrink-0 whitespace-nowrap">
                               {s.step}
                             </span>
                             <div className="min-w-0">
@@ -358,14 +358,14 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
                             transition={{ duration: 0.35, delay: i * 0.1 }}
                             className={`p-4 rounded-xl border bg-gradient-to-br ${
                               card.color === "emerald"
-                                ? "from-[#347A3D]/12 to-[#174422]/5 border-[#347A3D]/25"
+                                ? "from-[#1D4ED8]/12 to-[#0A1128]/5 border-[#1D4ED8]/25"
                                 : "from-[#FF8A45]/12 to-amber-500/5 border-[#FF8A45]/30"
                             }`}
                           >
                             <div
                               className={`flex items-center gap-2 font-bold text-xs mb-2 ${
                                 card.color === "emerald"
-                                  ? "text-[#245F30] dark:text-[#84D892]"
+                                  ? "text-[#1E40AF] dark:text-[#84D892]"
                                   : "text-[#D9601A] dark:text-[#FF8A45]"
                               }`}
                             >
@@ -382,7 +382,7 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
                                 <li key={item} className="flex items-start gap-2">
                                   <CheckCircle2
                                     className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
-                                      card.color === "emerald" ? "text-[#347A3D]" : "text-[#FF8A45]"
+                                      card.color === "emerald" ? "text-[#1D4ED8]" : "text-[#FF8A45]"
                                     }`}
                                   />
                                   <span>{item}</span>
@@ -403,7 +403,7 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
                   {TOUR_STEPS.map((_, i) => (
                     <div
                       key={i}
-                      className={`h-1.5 rounded-full transition-all duration-300 ${i === activeStep ? "w-5 bg-[#347A3D]" : i < activeStep ? "w-1.5 bg-[#347A3D]/40" : "w-1.5 bg-muted"}`}
+                      className={`h-1.5 rounded-full transition-all duration-300 ${i === activeStep ? "w-5 bg-[#1D4ED8]" : i < activeStep ? "w-1.5 bg-[#1D4ED8]/40" : "w-1.5 bg-muted"}`}
                     />
                   ))}
                 </div>
@@ -423,11 +423,11 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
                       <ChevronLeft className="h-4 w-4" />
                     </Button>
                     {activeStep < TOUR_STEPS.length - 1 ? (
-                      <Button size="sm" onClick={goNext} className="h-8 text-xs bg-[#347A3D] hover:bg-[#245F30] text-white">
+                      <Button size="sm" onClick={goNext} className="h-8 text-xs bg-[#1D4ED8] hover:bg-[#1E40AF] text-white">
                         Next <ChevronRight className="h-3.5 w-3.5 ml-1" />
                       </Button>
                     ) : (
-                      <Button size="sm" onClick={() => onOpenChange(false)} className="h-8 text-xs bg-[#347A3D] hover:bg-[#245F30] text-white">
+                      <Button size="sm" onClick={() => onOpenChange(false)} className="h-8 text-xs bg-[#1D4ED8] hover:bg-[#1E40AF] text-white">
                         Close Tour <ArrowRight className="h-3.5 w-3.5 ml-1" />
                       </Button>
                     )}

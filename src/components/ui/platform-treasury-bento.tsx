@@ -207,12 +207,12 @@ export function PlatformTreasuryBento({
   return (
     <div
       className={cn(
-        "w-full rounded-3xl border border-[#DDE8DC]/20 bg-gradient-to-b from-[#0D1E13] via-[#102618] to-[#0A160E] p-6 sm:p-8 text-white shadow-2xl relative overflow-hidden backdrop-blur-2xl",
+        "w-full rounded-3xl border border-[#DBEAFE]/20 bg-gradient-to-b from-[#0A1128] via-[#0E1938] to-[#070D1F] p-6 sm:p-8 text-white shadow-2xl relative overflow-hidden backdrop-blur-2xl",
         className
       )}
     >
       {/* Background Decorative Ambient Radial Gradients */}
-      <div className="absolute top-0 right-1/4 -translate-y-1/2 w-96 h-96 bg-[#347A3D]/20 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-0 right-1/4 -translate-y-1/2 w-96 h-96 bg-[#1D4ED8]/20 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 left-10 translate-y-1/3 w-80 h-80 bg-[#FF8A45]/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* ======================================================== */}
@@ -531,7 +531,7 @@ export function PlatformTreasuryBento({
             {/* Gateway Cards Breakdown */}
             <div className="mt-5 space-y-3">
               {/* Razorpay Subscriptions */}
-              <div className="p-3 rounded-xl bg-white/[0.03] border border-white/5 hover:border-[#347A3D]/40 transition-all">
+              <div className="p-3 rounded-xl bg-white/[0.03] border border-white/5 hover:border-[#1D4ED8]/40 transition-all">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <div className="w-7 h-7 rounded-lg bg-blue-500/15 border border-blue-500/30 flex items-center justify-center font-mono font-bold text-xs text-blue-400">
@@ -751,7 +751,7 @@ export function PlatformTreasuryBento({
                   <div className="w-full flex items-end justify-center gap-2 h-28">
                     <div
                       style={{ height: `${inHeight}%` }}
-                      className="w-8 rounded-t-md bg-[#347A3D] transition-all"
+                      className="w-8 rounded-t-md bg-[#1D4ED8] transition-all"
                       title={`Inflow: ${formatAmount(m.in)}`}
                     />
                     <div
@@ -769,7 +769,7 @@ export function PlatformTreasuryBento({
           <div className="mt-3 pt-3 border-t border-white/5 flex items-center justify-between text-xs text-zinc-400">
             <div className="flex items-center gap-3">
               <span className="flex items-center gap-1 text-[11px]">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#347A3D]" />
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#1D4ED8]" />
                 Recorded Inflow ({formatAmount(baseRevenue)})
               </span>
               <span className="flex items-center gap-1 text-[11px]">

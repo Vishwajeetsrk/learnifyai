@@ -602,7 +602,8 @@ export const getUserSubmissions = createServerFn({ method: "GET" })
 
 export const getLeaderboard = createServerFn({ method: "GET" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const [{ data, error }, { data: adminRoles }] = await Promise.all([
+
+  const [lbRes, subRes, chalRes] = await Promise.all([
     (supabaseAdmin as any)
       .from("playground_leaderboard")
       .select(
@@ -610,21 +611,81 @@ export const getLeaderboard = createServerFn({ method: "GET" }).handler(async ()
       )
       .order("total_points", { ascending: false })
       .limit(100),
-    supabaseAdmin
-      .from("user_roles")
-      .select("user_id")
-      .in("role", ["admin", "super_admin"]),
+    (supabaseAdmin as any)
+      .from("playground_submissions")
+      .select("user_id, challenge_id, passed, score, created_at")
+      .eq("passed", true)
+      .order("created_at", { ascending: false })
+      .limit(500),
+    (supabaseAdmin as any)
+      .from("playground_challenges")
+      .select("id, difficulty, points"),
   ]);
-  if (error) throw new Error(error.message);
-  const adminIds = new Set((adminRoles ?? []).map((r: any) => r.user_id));
-  const filtered = (data ?? []).filter((r: any) => !adminIds.has(r.user_id));
-  const userIds = filtered.map((r: any) => r.user_id);
+
+  if (lbRes.error && subRes.error) {
+    throw new Error(lbRes.error.message || subRes.error.message);
+  }
+
+  const diffByChallenge = new Map<string, string>(
+    (chalRes.data ?? []).map((c: any) => [c.id, c.difficulty || "easy"]),
+  );
+
+  // Start with persisted leaderboard rows
+  const byUser = new Map<string, any>();
+  for (const row of lbRes.data ?? []) {
+    byUser.set(row.user_id, { ...row });
+  }
+
+  // Merge passed submissions so solved challenges always appear even if leaderboard row wasn't created
+  const seenUserChallenge = new Map<string, Set<string>>();
+  for (const sub of subRes.data ?? []) {
+    if (!sub.user_id || !sub.challenge_id) continue;
+    let seen = seenUserChallenge.get(sub.user_id);
+    if (!seen) {
+      seen = new Set<string>();
+      seenUserChallenge.set(sub.user_id, seen);
+    }
+    if (seen.has(sub.challenge_id)) continue;
+    seen.add(sub.challenge_id);
+
+    if (!byUser.has(sub.user_id)) {
+      const diff = diffByChallenge.get(sub.challenge_id) || "easy";
+      byUser.set(sub.user_id, {
+        user_id: sub.user_id,
+        total_points: Number(sub.score || 50),
+        challenges_solved: 1,
+        easy_solved: diff === "easy" ? 1 : 0,
+        medium_solved: diff === "medium" ? 1 : 0,
+        hard_solved: diff === "hard" ? 1 : 0,
+        total_runs: 1,
+        updated_at: sub.created_at,
+      });
+    } else {
+      const existing = byUser.get(sub.user_id);
+      if ((existing.challenges_solved || 0) < seen.size) {
+        existing.challenges_solved = seen.size;
+        existing.total_points = Math.max(
+          Number(existing.total_points || 0),
+          Number(sub.score || 50) * seen.size,
+        );
+      }
+    }
+  }
+
+  const ranked = Array.from(byUser.values())
+    .filter((r) => (r.total_points || 0) > 0 || (r.challenges_solved || 0) > 0)
+    .sort((a, b) => (b.total_points || 0) - (a.total_points || 0))
+    .slice(0, 100);
+
+  const userIds = ranked.map((r: any) => r.user_id);
   const { data: profiles } = userIds.length
     ? await supabaseAdmin.from("profiles").select("id, full_name, avatar_url").in("id", userIds)
     : { data: [] };
   const profileMap = new Map((profiles ?? []).map((p: any) => [p.id, p]));
-  return filtered.map((r: any) => ({
+
+  return ranked.map((r: any, idx: number) => ({
     ...r,
+    rank: idx + 1,
     profile: profileMap.get(r.user_id) || null,
   }));
 });

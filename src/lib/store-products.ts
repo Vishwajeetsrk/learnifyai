@@ -12,6 +12,9 @@ export interface DigitalProductMeta {
   demoUrl: string;
   format: string;
   size: string;
+  ownerId: string;
+  ownerName: string;
+  ownerRole: string;
   extraPerks: string[];
 }
 
@@ -21,6 +24,9 @@ export function parseProductMetadata(perks?: string[] | null): DigitalProductMet
     demoUrl: "",
     format: "",
     size: "",
+    ownerId: "",
+    ownerName: "",
+    ownerRole: "",
     extraPerks: [],
   };
 
@@ -37,6 +43,12 @@ export function parseProductMetadata(perks?: string[] | null): DigitalProductMet
       meta.format = trimmed.slice("format:".length).trim();
     } else if (trimmed.startsWith("size:")) {
       meta.size = trimmed.slice("size:".length).trim();
+    } else if (trimmed.startsWith("owner:")) {
+      meta.ownerId = trimmed.slice("owner:".length).trim();
+    } else if (trimmed.startsWith("owner_name:")) {
+      meta.ownerName = trimmed.slice("owner_name:".length).trim();
+    } else if (trimmed.startsWith("owner_role:")) {
+      meta.ownerRole = trimmed.slice("owner_role:".length).trim();
     } else if (trimmed) {
       meta.extraPerks.push(trimmed);
     }
@@ -50,6 +62,9 @@ export function buildProductPerks(data: {
   demoUrl?: string;
   format?: string;
   size?: string;
+  ownerId?: string;
+  ownerName?: string;
+  ownerRole?: string;
   extraPerks?: string[] | string;
 }): string[] {
   const list: string[] = [];
@@ -57,6 +72,9 @@ export function buildProductPerks(data: {
   if (data.demoUrl?.trim()) list.push(`demo:${data.demoUrl.trim()}`);
   if (data.format?.trim()) list.push(`format:${data.format.trim()}`);
   if (data.size?.trim()) list.push(`size:${data.size.trim()}`);
+  if (data.ownerId?.trim()) list.push(`owner:${data.ownerId.trim()}`);
+  if (data.ownerName?.trim()) list.push(`owner_name:${data.ownerName.trim()}`);
+  if (data.ownerRole?.trim()) list.push(`owner_role:${data.ownerRole.trim()}`);
 
   if (Array.isArray(data.extraPerks)) {
     for (const p of data.extraPerks) {

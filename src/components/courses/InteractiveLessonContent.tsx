@@ -317,10 +317,10 @@ export function InteractiveLessonContent({
   return (
     <div className={cn("space-y-4", className)}>
       {/* Compact Notes Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DDE8DC] dark:border-border/60 bg-[#FFFCF8] dark:bg-muted/20 px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DBEAFE] dark:border-border/60 bg-[#F8FAFC] dark:bg-muted/20 px-3 py-2">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-[#245F30] dark:text-emerald-300">
-            <BookOpen className="h-3.5 w-3.5 text-[#347A3D]" />
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#1E40AF] dark:text-emerald-300">
+            <BookOpen className="h-3.5 w-3.5 text-[#1D4ED8]" />
             Study Guide
           </span>
           <span aria-hidden="true">·</span>
@@ -333,11 +333,11 @@ export function InteractiveLessonContent({
           variant="ghost"
           size="sm"
           onClick={copyAllNotes}
-          className="h-7 px-2.5 text-xs font-medium text-[#245F30] dark:text-emerald-300 hover:bg-[#347A3D]/10 gap-1.5 cursor-pointer"
+          className="h-7 px-2.5 text-xs font-medium text-[#1E40AF] dark:text-emerald-300 hover:bg-[#1D4ED8]/10 gap-1.5 cursor-pointer"
         >
           {copiedNotes ? (
             <>
-              <Check className="h-3.5 w-3.5 text-[#347A3D]" /> Copied
+              <Check className="h-3.5 w-3.5 text-[#1D4ED8]" /> Copied
             </>
           ) : (
             <>
@@ -352,7 +352,7 @@ export function InteractiveLessonContent({
           "prose prose-sm dark:prose-invert max-w-none space-y-4",
           "prose-headings:font-display prose-headings:font-bold prose-headings:tracking-tight",
           "prose-p:leading-relaxed prose-p:text-foreground/90",
-          "prose-strong:text-[#174422] dark:prose-strong:text-emerald-300 prose-strong:font-semibold",
+          "prose-strong:text-[#0A1128] dark:prose-strong:text-emerald-300 prose-strong:font-semibold",
         )}
       >
         <ReactMarkdown
@@ -361,22 +361,22 @@ export function InteractiveLessonContent({
           components={{
             h1({ children }: any) {
               return (
-                <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-foreground pb-3 mb-4 border-b-2 border-[#347A3D]/25 flex items-center gap-2.5">
-                  <span className="h-6 w-1.5 rounded-full bg-gradient-to-b from-[#347A3D] to-[#FF8A45] shrink-0" />
+                <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-foreground pb-3 mb-4 border-b-2 border-[#1D4ED8]/25 flex items-center gap-2.5">
+                  <span className="h-6 w-1.5 rounded-full bg-gradient-to-b from-[#1D4ED8] to-[#FF8A45] shrink-0" />
                   <span>{children}</span>
                 </h1>
               );
             },
             h2({ children }: any) {
               return (
-                <h2 className="font-display text-base sm:text-lg font-bold text-foreground mt-7 mb-3 pl-3 border-l-4 border-[#347A3D] bg-[#347A3D]/5 dark:bg-[#347A3D]/15 py-1.5 pr-3 rounded-r-lg">
+                <h2 className="font-display text-base sm:text-lg font-bold text-foreground mt-7 mb-3 pl-3 border-l-4 border-[#1D4ED8] bg-[#1D4ED8]/5 dark:bg-[#1D4ED8]/15 py-1.5 pr-3 rounded-r-lg">
                   {children}
                 </h2>
               );
             },
             h3({ children }: any) {
               return (
-                <h3 className="font-display text-sm sm:text-base font-bold text-[#245F30] dark:text-emerald-300 mt-5 mb-2 flex items-center gap-2">
+                <h3 className="font-display text-sm sm:text-base font-bold text-[#1E40AF] dark:text-emerald-300 mt-5 mb-2 flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-[#FF8A45] shrink-0" />
                   <span>{children}</span>
                 </h3>
@@ -389,7 +389,7 @@ export function InteractiveLessonContent({
               return (
                 <ul
                   className={cn(
-                    "my-3 space-y-2 list-none pl-1 [&_ul]:mt-2 [&_ul]:pl-4 [&_ul]:border-l-2 [&_ul]:border-[#347A3D]/25 [&_ul]:space-y-1.5",
+                    "my-3 space-y-2 list-none pl-1 [&_ul]:mt-2 [&_ul]:pl-4 [&_ul]:border-l-2 [&_ul]:border-[#1D4ED8]/25 [&_ul]:space-y-1.5",
                     className,
                   )}
                 >
@@ -401,7 +401,7 @@ export function InteractiveLessonContent({
               return (
                 <ol
                   className={cn(
-                    "my-3 space-y-2 list-decimal pl-5 marker:font-bold marker:text-[#347A3D] [&_ol]:mt-1.5 [&_ol]:pl-5",
+                    "my-3 space-y-2 list-decimal pl-5 marker:font-bold marker:text-[#1D4ED8] [&_ol]:mt-1.5 [&_ol]:pl-5",
                     className,
                   )}
                 >
@@ -419,13 +419,13 @@ export function InteractiveLessonContent({
                 );
               }
               return (
-                <li className="relative pl-5 text-sm text-foreground/90 leading-relaxed [&_p]:my-0.5 [&_strong]:text-[#174422] dark:[&_strong]:text-emerald-300 before:content-[''] before:absolute before:left-1 before:top-[0.6em] before:h-2 before:w-2 before:rounded-full before:bg-[#347A3D]/80 [&_li]:before:bg-transparent [&_li]:before:border-2 [&_li]:before:border-[#FF8A45]">
+                <li className="relative pl-5 text-sm text-foreground/90 leading-relaxed [&_p]:my-0.5 [&_strong]:text-[#0A1128] dark:[&_strong]:text-emerald-300 before:content-[''] before:absolute before:left-1 before:top-[0.6em] before:h-2 before:w-2 before:rounded-full before:bg-[#1D4ED8]/80 [&_li]:before:bg-transparent [&_li]:before:border-2 [&_li]:before:border-[#FF8A45]">
                   {children}
                 </li>
               );
             },
             hr() {
-              return <hr className="my-6 border-t border-[#DDE8DC] dark:border-border/60" />;
+              return <hr className="my-6 border-t border-[#DBEAFE] dark:border-border/60" />;
             },
             a({ href, children }: any) {
               return (
@@ -433,7 +433,7 @@ export function InteractiveLessonContent({
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-[#347A3D] dark:text-emerald-400 underline underline-offset-4 hover:text-[#245F30]"
+                  className="font-medium text-[#1D4ED8] dark:text-emerald-400 underline underline-offset-4 hover:text-[#1E40AF]"
                 >
                   {children}
                 </a>

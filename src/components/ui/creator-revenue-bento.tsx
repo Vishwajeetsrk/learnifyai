@@ -112,29 +112,29 @@ export function CreatorRevenueBento({
   return (
     <div
       className={cn(
-        "rounded-3xl border border-[#DDE8DC]/20 bg-gradient-to-br from-[#0F2417] via-[#122D1C] to-[#0A170F] text-[#FFFCF8] p-4 sm:p-7 shadow-2xl relative overflow-hidden font-sans",
+        "rounded-3xl border border-[#DBEAFE]/20 bg-gradient-to-br from-[#0F2417] via-[#122D1C] to-[#0A170F] text-[#F8FAFC] p-4 sm:p-7 shadow-2xl relative overflow-hidden font-sans",
         className
       )}
     >
       {/* Background Ambient Glow in Learnify Signature Palette */}
-      <div className="absolute -top-32 -left-32 w-80 h-80 bg-[#347A3D]/25 rounded-full blur-[110px] pointer-events-none" />
+      <div className="absolute -top-32 -left-32 w-80 h-80 bg-[#1D4ED8]/25 rounded-full blur-[110px] pointer-events-none" />
       <div className="absolute -bottom-32 -right-32 w-80 h-80 bg-[#FF8A45]/15 rounded-full blur-[110px] pointer-events-none" />
 
       {/* Top Header */}
       <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/10">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#245F30] to-[#347A3D] border border-[#DDE8DC]/20 flex items-center justify-center shadow-lg">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#1E40AF] to-[#1D4ED8] border border-[#DBEAFE]/20 flex items-center justify-center shadow-lg">
               <Sparkles className="h-4 w-4 text-[#FF8A45]" />
             </div>
             <h2 className="text-xl sm:text-2xl font-bold font-display tracking-tight text-white">
               {roleHeadline}
             </h2>
-            <Badge className="bg-[#347A3D]/30 border border-[#347A3D]/60 text-[#B8F2C0] text-[10px] uppercase tracking-wider">
+            <Badge className="bg-[#1D4ED8]/30 border border-[#1D4ED8]/60 text-[#B8F2C0] text-[10px] uppercase tracking-wider">
               {userRole} View
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-[#DDE8DC]/75 mt-1 max-w-2xl">
+          <p className="text-xs sm:text-sm text-[#DBEAFE]/75 mt-1 max-w-2xl">
             {roleSubtitle}
           </p>
         </div>
@@ -147,7 +147,7 @@ export function CreatorRevenueBento({
               size="sm"
               variant="outline"
               onClick={onDownloadStatement}
-              className="h-8 text-xs border-[#347A3D]/60 bg-[#347A3D]/25 hover:bg-[#347A3D]/45 text-white gap-1.5"
+              className="h-8 text-xs border-[#1D4ED8]/60 bg-[#1D4ED8]/25 hover:bg-[#1D4ED8]/45 text-white gap-1.5"
             >
               <Download className="h-3.5 w-3.5 text-[#FF8A45]" />
               Download Statement
@@ -161,7 +161,7 @@ export function CreatorRevenueBento({
                 onClick={() => setCurrency(c)}
                 className={cn(
                   "px-2.5 py-1 text-xs font-mono font-medium rounded-lg transition-all cursor-pointer",
-                  currency === c ? "bg-[#347A3D] text-white font-bold shadow-xs" : "text-zinc-300 hover:text-white"
+                  currency === c ? "bg-[#1D4ED8] text-white font-bold shadow-xs" : "text-zinc-300 hover:text-white"
                 )}
               >
                 {c}
@@ -170,7 +170,7 @@ export function CreatorRevenueBento({
           </div>
 
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/25 border border-white/10">
-            <div className="w-6 h-6 rounded-full bg-[#347A3D]/40 border border-[#FF8A45]/60 flex items-center justify-center text-[10px] font-bold text-white shrink-0">
+            <div className="w-6 h-6 rounded-full bg-[#1D4ED8]/40 border border-[#FF8A45]/60 flex items-center justify-center text-[10px] font-bold text-white shrink-0">
               {(creatorName || "C").charAt(0).toUpperCase()}
             </div>
             <span className="text-xs font-medium text-zinc-100 truncate max-w-[140px]">{creatorName}</span>
@@ -185,7 +185,7 @@ export function CreatorRevenueBento({
         <div className="lg:col-span-7 rounded-2xl border border-white/10 bg-[#0A1910]/80 p-5 sm:p-6 backdrop-blur-xl flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider uppercase text-[#DDE8DC]/75 flex items-center gap-1.5">
+              <span className="text-xs font-semibold tracking-wider uppercase text-[#DBEAFE]/75 flex items-center gap-1.5">
                 <BookOpen className="h-3.5 w-3.5 text-[#FF8A45]" />
                 Revenue Streams Breakdown
               </span>
@@ -198,14 +198,14 @@ export function CreatorRevenueBento({
               <span className="text-3xl sm:text-4xl font-extralight font-display text-white">
                 {formatMoney(gross)}
               </span>
-              <span className="text-xs text-[#DDE8DC]/70 font-medium">Total Credited Earnings</span>
+              <span className="text-xs text-[#DBEAFE]/70 font-medium">Total Credited Earnings</span>
             </div>
 
             {/* Visual Stream Bar */}
             <div className="mt-5 h-3 w-full rounded-full bg-white/5 overflow-hidden flex p-0.5 gap-1">
               {totalVolume > 0 ? (
                 <>
-                  {coursePct > 0 && <div style={{ width: `${coursePct}%` }} className="h-full rounded-full bg-[#347A3D]" title={`Course Sales ${coursePct}%`} />}
+                  {coursePct > 0 && <div style={{ width: `${coursePct}%` }} className="h-full rounded-full bg-[#1D4ED8]" title={`Course Sales ${coursePct}%`} />}
                   {mentorPct > 0 && <div style={{ width: `${mentorPct}%` }} className="h-full rounded-full bg-[#FF8A45]" title={`Mentorship ${mentorPct}%`} />}
                   {assetPct > 0 && <div style={{ width: `${assetPct}%` }} className="h-full rounded-full bg-emerald-400" title={`Assets ${assetPct}%`} />}
                 </>
@@ -219,7 +219,7 @@ export function CreatorRevenueBento({
               {(userRole === "admin" || userRole === "creator") && (
                 <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-[#347A3D]/25 border border-[#347A3D]/40 flex items-center justify-center text-emerald-300">
+                    <div className="w-8 h-8 rounded-lg bg-[#1D4ED8]/25 border border-[#1D4ED8]/40 flex items-center justify-center text-emerald-300">
                       <BookOpen className="h-4 w-4" />
                     </div>
                     <div>
@@ -285,7 +285,7 @@ export function CreatorRevenueBento({
         <div className="lg:col-span-5 flex flex-col gap-4">
           <div className="rounded-2xl border border-white/10 bg-[#0A1910]/80 p-5 backdrop-blur-xl">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider uppercase text-[#DDE8DC]/75 flex items-center gap-1.5">
+              <span className="text-xs font-semibold tracking-wider uppercase text-[#DBEAFE]/75 flex items-center gap-1.5">
                 <Wallet className="h-3.5 w-3.5 text-emerald-400" />
                 Available for Withdrawal
               </span>
@@ -303,7 +303,7 @@ export function CreatorRevenueBento({
 
           <div className="rounded-2xl border border-white/10 bg-[#0A1910]/80 p-5 backdrop-blur-xl">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-wider uppercase text-[#DDE8DC]/75 flex items-center gap-1.5">
+              <span className="text-xs font-semibold tracking-wider uppercase text-[#DBEAFE]/75 flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5 text-[#FF8A45]" />
                 This Month Earned
               </span>
@@ -319,7 +319,7 @@ export function CreatorRevenueBento({
 
           <div className="rounded-2xl border border-white/10 bg-[#0A1910]/80 p-4 backdrop-blur-xl flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#347A3D]/25 flex items-center justify-center text-emerald-300 shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-[#1D4ED8]/25 flex items-center justify-center text-emerald-300 shrink-0">
                 <CheckCircle2 className="h-4 w-4" />
               </div>
               <div>

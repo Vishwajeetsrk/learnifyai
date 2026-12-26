@@ -89,6 +89,10 @@ export default function CommunityPage() {
   const [postType, setPostType] = useState<"post" | "poll" | "announcement">("post");
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
+  const [announceTag, setAnnounceTag] = useState("General Update");
+  const [feedFilter, setFeedFilter] = useState<"all" | "post" | "poll" | "announcement" | "saved" | "pdf">("all");
+  const [searchFeed, setSearchFeed] = useState("");
+  const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
@@ -229,7 +233,11 @@ export default function CommunityPage() {
           options: pollOptions.filter((o) => o.trim()),
         } as PollData);
       } else {
-        payload.content = content.trim();
+        const prefixBadge =
+          postType === "announcement" && announceTag
+            ? `<p><strong>[${announceTag}]</strong></p>`
+            : "";
+        payload.content = `${prefixBadge}${content.trim()}`;
         payload.media_url = mediaUrl;
         payload.media_type = mediaType;
       }
@@ -334,8 +342,8 @@ export default function CommunityPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
       <div className="flex items-center gap-3 mb-6">
-        <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 grid place-items-center shadow-lg relative overflow-hidden">
-          <div className="absolute inset-0 bg-white/20 hover:bg-transparent transition-colors" />
+        <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#1D4ED8] to-[#1E40AF] grid place-items-center shadow-lg relative overflow-hidden">
+          <div className="absolute inset-0 bg-white/10 hover:bg-transparent transition-colors" />
           <MessageSquare className="h-6 w-6 text-white drop-shadow-md" />
         </div>
         <div>
@@ -343,47 +351,66 @@ export default function CommunityPage() {
             Community Hub
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">
-            Connect, share, and learn with other builders
+            Connect, share code, PDF notes, polls &amp; builder updates
           </p>
         </div>
       </div>
 
       {/* Create Post Box */}
-      <div className="bg-card/80 backdrop-blur-md rounded-3xl border border-primary/10 p-6 mb-10 shadow-sm focus-within:shadow-md focus-within:ring-1 focus-within:ring-primary/30 transition-all">
-        <div className="flex gap-3 mb-5">
-          <button
-            onClick={() => setPostType("post")}
-            className={cn(
-              "text-xs px-3 py-1.5 rounded-full border transition",
-              postType === "post"
-                ? "bg-primary text-primary-foreground border-primary"
-                : "hover:bg-accent",
-            )}
-          >
-            <MessageSquare className="h-3 w-3 inline mr-1" /> Post
-          </button>
-          <button
-            onClick={() => setPostType("poll")}
-            className={cn(
-              "text-xs px-3 py-1.5 rounded-full border transition",
-              postType === "poll"
-                ? "bg-primary text-primary-foreground border-primary"
-                : "hover:bg-accent",
-            )}
-          >
-            <BarChart3 className="h-3 w-3 inline mr-1" /> Poll
-          </button>
-          <button
-            onClick={() => setPostType("announcement")}
-            className={cn(
-              "text-xs px-3 py-1.5 rounded-full border transition",
-              postType === "announcement"
-                ? "bg-primary text-primary-foreground border-primary"
-                : "hover:bg-accent",
-            )}
-          >
-            <Megaphone className="h-3 w-3 inline mr-1" /> Announce
-          </button>
+      <div className="bg-card/85 backdrop-blur-md rounded-3xl border border-[#DBEAFE] dark:border-border p-5 sm:p-6 mb-6 shadow-sm focus-within:shadow-md focus-within:ring-1 focus-within:ring-[#1D4ED8]/40 transition-all">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setPostType("post")}
+              className={cn(
+                "text-xs px-3.5 py-1.5 rounded-full border font-semibold transition cursor-pointer",
+                postType === "post"
+                  ? "bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-xs"
+                  : "hover:bg-accent border-border/70",
+              )}
+            >
+              <MessageSquare className="h-3.5 w-3.5 inline mr-1.5" /> Post
+            </button>
+            <button
+              type="button"
+              onClick={() => setPostType("poll")}
+              className={cn(
+                "text-xs px-3.5 py-1.5 rounded-full border font-semibold transition cursor-pointer",
+                postType === "poll"
+                  ? "bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-xs"
+                  : "hover:bg-accent border-border/70",
+              )}
+            >
+              <BarChart3 className="h-3.5 w-3.5 inline mr-1.5" /> Poll
+            </button>
+            <button
+              type="button"
+              onClick={() => setPostType("announcement")}
+              className={cn(
+                "text-xs px-3.5 py-1.5 rounded-full border font-semibold transition cursor-pointer",
+                postType === "announcement"
+                  ? "bg-[#FF8A45] text-white border-[#FF8A45] shadow-xs"
+                  : "hover:bg-accent border-border/70",
+              )}
+            >
+              <Megaphone className="h-3.5 w-3.5 inline mr-1.5" /> Announce
+            </button>
+          </div>
+          {postType === "announcement" && (
+            <select
+              value={announceTag}
+              onChange={(e) => setAnnounceTag(e.target.value)}
+              aria-label="Announcement category"
+              className="h-8 rounded-full border border-[#FF8A45]/40 bg-[#FF8A45]/10 px-3 text-xs font-semibold text-orange-700 dark:text-orange-300 cursor-pointer"
+            >
+              <option value="General Update">General Update</option>
+              <option value="Study Group">Study Group</option>
+              <option value="Workshop / AMA">Workshop / AMA</option>
+              <option value="Project Showcase">Project Showcase</option>
+              <option value="Hiring / Opportunity">Hiring / Opportunity</option>
+            </select>
+          )}
         </div>
         <div className="flex gap-4">
           <Avatar className="h-12 w-12 mt-1 border-2 border-background shadow-sm ring-2 ring-primary/10">
@@ -462,16 +489,36 @@ export default function CommunityPage() {
             )}
 
             {mediaFile && postType !== "poll" && (
-              <div className="relative rounded-lg overflow-hidden bg-accent/40 border inline-flex max-w-[250px] mb-4">
-                <div className="p-2.5 flex items-center gap-3 text-sm font-medium w-full">
-                  <div className="truncate flex-1 text-foreground">{mediaFile.name}</div>
-                  <button
-                    onClick={() => setMediaFile(null)}
-                    className="text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10 rounded-full p-1 transition-colors"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+              <div className="mb-4 rounded-xl border border-[#DBEAFE] dark:border-border bg-muted/40 p-2.5 flex items-center justify-between gap-3 max-w-md">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {mediaFile.type.startsWith("image/") ? (
+                    <img
+                      src={URL.createObjectURL(mediaFile)}
+                      alt={mediaFile.name}
+                      className="h-11 w-11 rounded-lg object-cover border shrink-0"
+                    />
+                  ) : (
+                    <div className="h-10 w-10 rounded-lg bg-[#1D4ED8]/12 text-[#1D4ED8] grid place-items-center shrink-0">
+                      <FileText className="h-5 w-5" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold truncate text-foreground">
+                      {mediaFile.name}
+                    </div>
+                    <div className="text-[10px] font-mono text-muted-foreground">
+                      {(mediaFile.size / 1024).toFixed(0)} KB · Ready to attach
+                    </div>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setMediaFile(null)}
+                  className="text-muted-foreground hover:text-destructive rounded-full p-1.5 transition-colors cursor-pointer shrink-0"
+                  aria-label="Remove attachment"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
               </div>
             )}
 
@@ -668,7 +715,7 @@ export default function CommunityPage() {
                         <div className="grid grid-cols-7 gap-1 mb-2">
                           {[
                             "#000000",
-                            "#347A3D",
+                            "#1D4ED8",
                             "#ef4444",
                             "#f97316",
                             "#eab308",
@@ -886,7 +933,7 @@ export default function CommunityPage() {
                   disabled={
                     isUploading || (postType === "post" && !editor?.getText().trim() && !mediaFile)
                   }
-                  className="rounded-full px-6 sm:px-8 w-full sm:w-auto self-stretch sm:self-end shadow-sm"
+                  className="rounded-full px-6 sm:px-8 w-full sm:w-auto self-stretch sm:self-end shadow-sm bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold cursor-pointer"
                 >
                   {isUploading ? (
                     <>
@@ -903,6 +950,42 @@ export default function CommunityPage() {
             )}
           </div>
         </div>
+      </div>
+
+      {/* Feed Filter Bar & Search */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: "all", label: "All" },
+              { id: "post", label: "Posts" },
+              { id: "poll", label: "Polls" },
+              { id: "announcement", label: "Announcements" },
+              { id: "pdf", label: "PDF / Docs" },
+              { id: "saved", label: "Saved" },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFeedFilter(f.id)}
+              className={cn(
+                "px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer",
+                feedFilter === f.id
+                  ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
+                  : "bg-card text-muted-foreground hover:text-foreground border-border/70",
+              )}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <Input
+          value={searchFeed}
+          onChange={(e) => setSearchFeed(e.target.value)}
+          placeholder="Search posts..."
+          className="h-8 w-full sm:w-52 rounded-full text-xs"
+        />
       </div>
 
       {/* Feed */}
@@ -931,13 +1014,35 @@ export default function CommunityPage() {
               </div>
             ))}
           </div>
-        ) : posts.length === 0 ? (
+        ) : posts.filter((p) => {
+            if (feedFilter === "saved" && !p.saves?.some((s: any) => s.user_id === user?.id)) return false;
+            if (feedFilter === "pdf" && p.media_type !== "pdf") return false;
+            if (["post", "poll", "announcement"].includes(feedFilter) && (p.post_type || "post") !== feedFilter) return false;
+            if (searchFeed.trim()) {
+              const q = searchFeed.toLowerCase();
+              const hay = `${p.content || ""} ${p.author?.full_name || ""}`.toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          }).length === 0 ? (
           <div className="text-center py-20 text-muted-foreground">
             <MessageSquare className="h-12 w-12 mx-auto mb-4 opacity-20" />
-            <p className="text-lg">No posts yet. Be the first to share something!</p>
+            <p className="text-lg">No matching posts yet.</p>
           </div>
         ) : (
-          posts.map((post) => {
+          posts
+            .filter((p) => {
+              if (feedFilter === "saved" && !p.saves?.some((s: any) => s.user_id === user?.id)) return false;
+              if (feedFilter === "pdf" && p.media_type !== "pdf") return false;
+              if (["post", "poll", "announcement"].includes(feedFilter) && (p.post_type || "post") !== feedFilter) return false;
+              if (searchFeed.trim()) {
+                const q = searchFeed.toLowerCase();
+                const hay = `${p.content || ""} ${p.author?.full_name || ""}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+              }
+              return true;
+            })
+            .map((post) => {
             const isLiked = post.likes?.some((l: any) => l.user_id === user?.id);
             const isSaved = post.saves?.some((s: any) => s.user_id === user?.id);
             const isPoll = post.post_type === "poll";
@@ -1079,7 +1184,7 @@ export default function CommunityPage() {
                       </div>
                     )}
                     {post.media_type === "pdf" && (
-                      <div className="max-h-[500px]">
+                      <div className="h-[460px] flex flex-col">
                         <FilePreview url={post.media_url} />
                       </div>
                     )}

@@ -119,9 +119,9 @@ export function GoogleDriveSetupGuide({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-1rem)] max-w-3xl max-h-[92dvh] overflow-y-auto p-0 rounded-2xl border border-[#DDE8DC] dark:border-[#347A3D]/30 bg-card shadow-2xl">
+      <DialogContent className="w-[calc(100vw-1rem)] max-w-3xl max-h-[92dvh] overflow-y-auto p-0 rounded-2xl border border-[#DBEAFE] dark:border-[#1D4ED8]/30 bg-card shadow-2xl">
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#174422] via-[#245F30] to-[#347A3D] p-5 text-[#FFFCF8] relative overflow-hidden">
+        <div className="bg-gradient-to-r from-[#0A1128] via-[#1E40AF] to-[#1D4ED8] p-5 text-[#F8FAFC] relative overflow-hidden">
           <div className="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-[#FF8A45]/15 blur-2xl pointer-events-none" />
           <DialogHeader className="relative text-left space-y-1">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#FF8A45]">
@@ -131,7 +131,7 @@ export function GoogleDriveSetupGuide({
             <DialogTitle className="text-lg sm:text-xl font-display font-bold text-white">
               How Creator Google Drive Sync &amp; Folder Automation Works
             </DialogTitle>
-            <DialogDescription className="text-xs sm:text-sm text-[#DDE8DC]/90">
+            <DialogDescription className="text-xs sm:text-sm text-[#DBEAFE]/90">
               Your private course vault — isolated per creator, auto-organized by course name, and ready for HD playback.
             </DialogDescription>
           </DialogHeader>
@@ -148,11 +148,11 @@ export function GoogleDriveSetupGuide({
                 className={cn(
                   "flex-1 cursor-pointer rounded-xl border p-3 text-center transition-all",
                   activeIdx === 0
-                    ? "bg-[#347A3D]/12 border-[#347A3D] shadow-sm"
+                    ? "bg-[#1D4ED8]/12 border-[#1D4ED8] shadow-sm"
                     : "bg-card border-border/70 opacity-80 hover:opacity-100",
                 )}
               >
-                <div className="w-9 h-9 mx-auto rounded-lg bg-[#347A3D]/15 text-[#347A3D] flex items-center justify-center mb-1.5">
+                <div className="w-9 h-9 mx-auto rounded-lg bg-[#1D4ED8]/15 text-[#1D4ED8] flex items-center justify-center mb-1.5">
                   <ShieldCheck className="h-5 w-5" />
                 </div>
                 <div className="text-xs font-bold">1. Verified Creator</div>
@@ -162,7 +162,7 @@ export function GoogleDriveSetupGuide({
               <motion.div
                 animate={{ x: [0, 5, 0] }}
                 transition={{ duration: 1.8, repeat: Infinity }}
-                className="text-[#347A3D]"
+                className="text-[#1D4ED8]"
               >
                 <ArrowRight className="h-4 w-4" />
               </motion.div>
@@ -174,7 +174,7 @@ export function GoogleDriveSetupGuide({
                 className={cn(
                   "flex-1 cursor-pointer rounded-xl border p-3 text-center transition-all",
                   activeIdx === 1
-                    ? "bg-[#347A3D]/12 border-[#347A3D] shadow-sm"
+                    ? "bg-[#1D4ED8]/12 border-[#1D4ED8] shadow-sm"
                     : "bg-card border-border/70 opacity-80 hover:opacity-100",
                 )}
               >
@@ -214,9 +214,9 @@ export function GoogleDriveSetupGuide({
           </div>
 
           {/* Live Folder Hierarchy Visual */}
-          <div className="rounded-xl border border-[#DDE8DC] dark:border-border bg-gradient-to-br from-[#FFFCF8] to-emerald-50/40 dark:from-card dark:to-emerald-950/15 p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+          <div className="rounded-xl border border-[#DBEAFE] dark:border-border bg-gradient-to-br from-[#F8FAFC] to-emerald-50/40 dark:from-card dark:to-emerald-950/15 p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
             <div className="space-y-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#245F30] dark:text-[#84D892] flex items-center gap-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#1E40AF] dark:text-[#84D892] flex items-center gap-1.5">
                 <FolderPlus className="h-3.5 w-3.5" /> Live Folder Structure Inside Your Drive
               </div>
               <div className="rounded-lg border bg-background/90 p-3 font-mono text-[11px] space-y-1.5 shadow-inner">
@@ -224,7 +224,7 @@ export function GoogleDriveSetupGuide({
                   <GoogleDriveMark className="h-3.5 w-3.5 shrink-0" />
                   <span>My Drive / Learnify AI Courses /</span>
                 </div>
-                <div className="pl-5 flex items-center gap-2 text-[#347A3D] dark:text-[#84D892]">
+                <div className="pl-5 flex items-center gap-2 text-[#1D4ED8] dark:text-[#84D892]">
                   <span>├──</span>
                   <BookOpen className="h-3 w-3 shrink-0" />
                   <span>React 19 Full-Stack Mastery/</span>
@@ -234,7 +234,7 @@ export function GoogleDriveSetupGuide({
                   <Film className="h-3 w-3 text-[#FF8A45] shrink-0" />
                   <span>lesson-01-intro.mp4</span>
                 </div>
-                <div className="pl-5 flex items-center gap-2 text-[#347A3D] dark:text-[#84D892]">
+                <div className="pl-5 flex items-center gap-2 text-[#1D4ED8] dark:text-[#84D892]">
                   <span>└──</span>
                   <RefreshCw className="h-3 w-3 shrink-0" />
                   <span>Renamed Course Title/ (auto-sync!)</span>
@@ -244,7 +244,7 @@ export function GoogleDriveSetupGuide({
 
             <div className="space-y-2.5 text-xs">
               <div className="flex items-start gap-2">
-                <Lock className="h-4 w-4 text-[#347A3D] shrink-0 mt-0.5" />
+                <Lock className="h-4 w-4 text-[#1D4ED8] shrink-0 mt-0.5" />
                 <div>
                   <div className="font-semibold text-foreground">Strict Account Isolation</div>
                   <p className="text-muted-foreground leading-relaxed">
@@ -275,7 +275,7 @@ export function GoogleDriveSetupGuide({
                   className={cn(
                     "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border",
                     activeIdx === idx
-                      ? "bg-[#347A3D] text-white border-[#347A3D] shadow-sm"
+                      ? "bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-sm"
                       : "bg-muted/50 text-muted-foreground border-border hover:text-foreground",
                   )}
                 >
@@ -295,7 +295,7 @@ export function GoogleDriveSetupGuide({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="font-display font-bold text-sm sm:text-base">{current.title}</h4>
-                  <Badge variant="outline" className="text-[10px] border-[#347A3D]/40 text-[#347A3D]">
+                  <Badge variant="outline" className="text-[10px] border-[#1D4ED8]/40 text-[#1D4ED8]">
                     {current.badge}
                   </Badge>
                 </div>
@@ -303,7 +303,7 @@ export function GoogleDriveSetupGuide({
                 <ul className="space-y-1.5 pt-1">
                   {current.highlights.map((h) => (
                     <li key={h} className="flex items-start gap-2 text-xs">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#347A3D] shrink-0 mt-0.5" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0 mt-0.5" />
                       <span>{h}</span>
                     </li>
                   ))}
@@ -350,7 +350,7 @@ export function GoogleDriveSetupGuide({
             <div className="text-xs text-muted-foreground flex items-center gap-2">
               {connected ? (
                 <>
-                  <CheckCircle2 className="h-4 w-4 text-[#347A3D]" />
+                  <CheckCircle2 className="h-4 w-4 text-[#1D4ED8]" />
                   <span>
                     Connected as <strong className="text-foreground">{googleEmail}</strong>
                   </span>
@@ -364,7 +364,7 @@ export function GoogleDriveSetupGuide({
                 <Button
                   type="button"
                   size="sm"
-                  className="bg-[#347A3D] hover:bg-[#245F30] text-white gap-1.5"
+                  className="bg-[#1D4ED8] hover:bg-[#1E40AF] text-white gap-1.5"
                   onClick={() => {
                     onOpenChange(false);
                     onConnectClick();

@@ -58,8 +58,14 @@ import {
   PRODUCT_CATEGORIES,
   CATEGORY_LABELS,
   parseProductMetadata,
-  buildProductPerks,
 } from "@/lib/store-products";
+import {
+  deleteStoreProduct,
+  seedStarterStoreCatalog,
+  toggleStoreProductEnabled,
+  upsertStoreProduct,
+} from "@/lib/store-products.functions";
+import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/_authenticated/admin/store")({
   head: () => ({ meta: [{ title: "Digital Store & Products Admin — Learnify AI" }] }),
@@ -70,6 +76,11 @@ const PER_PAGE = 25;
 
 function AdminStorePage() {
   const qc = useQueryClient();
+  const upsertProductFn = useServerFn(upsertStoreProduct);
+  const toggleProductFn = useServerFn(toggleStoreProductEnabled);
+  const deleteProductFn = useServerFn(deleteStoreProduct);
+  const seedCatalogFn = useServerFn(seedStarterStoreCatalog);
+  const [seeding, setSeeding] = useState(false);
   const [tab, setTab] = useState<"items" | "purchases">("items");
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -192,44 +203,31 @@ function AdminStorePage() {
   const saveItem = async () => {
     if (!itemForm.name.trim()) return toast.error("Product name is required");
 
-    const perksArray = buildProductPerks({
-      downloadUrl: itemForm.downloadUrl,
-      demoUrl: itemForm.demoUrl,
-      format: itemForm.format,
-      size: itemForm.size,
-    });
-
-    const payload = {
-      name: itemForm.name.trim(),
-      description: itemForm.description.trim() || null,
-      category: itemForm.category,
-      cost: Math.max(0, Number(itemForm.cost) || 0),
-      is_prime: itemForm.is_prime || itemForm.prime_price > 0,
-      prime_price: Math.max(0, Number(itemForm.prime_price) || 0),
-      auto_claim: itemForm.auto_claim,
-      enabled: itemForm.enabled,
-      image_url: itemForm.image_url.trim() || null,
-      stock: itemForm.stock ? parseInt(itemForm.stock, 10) : null,
-      tags: itemForm.tags
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
-      perks: perksArray,
-    };
-
     try {
-      if (editingItem) {
-        const { error } = await supabase
-          .from("store_items")
-          .update(payload)
-          .eq("id", editingItem.id);
-        if (error) throw error;
-        toast.success(`Updated "${payload.name}" successfully!`);
-      } else {
-        const { error } = await supabase.from("store_items").insert(payload);
-        if (error) throw error;
-        toast.success(`Created "${payload.name}" successfully!`);
-      }
+      await upsertProductFn({
+        data: {
+          id: editingItem?.id,
+          name: itemForm.name.trim(),
+          description: itemForm.description.trim(),
+          category: itemForm.category,
+          cost: Math.max(0, Number(itemForm.cost) || 0),
+          is_prime: itemForm.is_prime || itemForm.prime_price > 0,
+          prime_price: Math.max(0, Number(itemForm.prime_price) || 0),
+          auto_claim: itemForm.auto_claim,
+          enabled: itemForm.enabled,
+          image_url: itemForm.image_url.trim(),
+          downloadUrl: itemForm.downloadUrl.trim(),
+          demoUrl: itemForm.demoUrl.trim(),
+          format: itemForm.format.trim(),
+          size: itemForm.size.trim(),
+          stock: itemForm.stock ? parseInt(itemForm.stock, 10) : null,
+          tags: itemForm.tags
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+        },
+      });
+      toast.success(editingItem ? `Updated "${itemForm.name}" successfully!` : `Created "${itemForm.name}" successfully!`);
       setItemDialog(false);
       qc.invalidateQueries({ queryKey: ["admin-store-items"] });
       qc.invalidateQueries({ queryKey: ["store-items-public"] });
@@ -238,13 +236,26 @@ function AdminStorePage() {
     }
   };
 
+  const handleSeedStarter = async () => {
+    setSeeding(true);
+    try {
+      const res = await seedCatalogFn();
+      toast.success(res.message);
+      qc.invalidateQueries({ queryKey: ["admin-store-items"] });
+      qc.invalidateQueries({ queryKey: ["store-items-public"] });
+    } catch (e: any) {
+      toast.error(e.message || "Failed to seed starter catalog");
+    } finally {
+      setSeeding(false);
+    }
+  };
+
   const deleteItem = async (item: any) => {
     if (!window.confirm(`Are you sure you want to delete "${item.name}"? Existing purchases will not be affected.`)) {
       return;
     }
     try {
-      const { error } = await supabase.from("store_items").delete().eq("id", item.id);
-      if (error) throw error;
+      await deleteProductFn({ data: { id: item.id } });
       toast.success("Item deleted successfully");
       qc.invalidateQueries({ queryKey: ["admin-store-items"] });
       qc.invalidateQueries({ queryKey: ["store-items-public"] });
@@ -255,11 +266,7 @@ function AdminStorePage() {
 
   const toggleItemStatus = async (item: any) => {
     try {
-      const { error } = await supabase
-        .from("store_items")
-        .update({ enabled: !item.enabled })
-        .eq("id", item.id);
-      if (error) throw error;
+      await toggleProductFn({ data: { id: item.id, enabled: !item.enabled } });
       toast.success(`Item is now ${!item.enabled ? "Active" : "Disabled"}`);
       qc.invalidateQueries({ queryKey: ["admin-store-items"] });
       qc.invalidateQueries({ queryKey: ["store-items-public"] });
@@ -285,10 +292,31 @@ function AdminStorePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Button onClick={openNewItem} className="gap-2 shadow-sm">
+          <div className="flex items-center gap-2 flex-wrap">
+            {items.length === 0 && (
+              <Button
+                variant="outline"
+                onClick={handleSeedStarter}
+                disabled={seeding}
+                className="gap-2 border-[#1D4ED8]/30 text-[#1D4ED8] dark:text-[#38BDF8]"
+              >
+                <Sparkles className="h-4 w-4" />
+                {seeding ? "Seeding..." : "Seed Starter Pack (4 Items)"}
+              </Button>
+            )}
+            <Button onClick={openNewItem} className="gap-2 shadow-sm bg-[#1D4ED8] hover:bg-[#1E40AF] text-white">
               <Plus className="h-4 w-4" /> Add Digital Product
             </Button>
+          </div>
+        </div>
+
+        {/* Creator & Coach 80% Royalty Summary */}
+        <div className="rounded-2xl border border-[#1D4ED8]/25 bg-gradient-to-r from-[#0A1128]/[0.04] via-[#1D4ED8]/[0.05] to-[#00A6FB]/[0.05] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs text-muted-foreground leading-relaxed">
+            <strong className="text-foreground">80/20 Digital Store Royalty Split:</strong> Approved{" "}
+            <strong className="text-[#1D4ED8] dark:text-[#38BDF8]">Creators (/creator)</strong> and{" "}
+            <strong className="text-[#1D4ED8] dark:text-[#38BDF8]">Coaches (/coaching)</strong> can list templates, ZIPs &amp; eBooks. They keep{" "}
+            <strong className="text-foreground">80%</strong> of Wallet ₹ sales (auto-credited upon checkout); Admin moderates all products here.
           </div>
         </div>
 

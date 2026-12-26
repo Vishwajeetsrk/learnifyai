@@ -32,18 +32,18 @@ export function InteractiveDiagramCard({ diagram, onFollowUp }: InteractiveDiagr
   return (
     <div
       className={cn(
-        "my-4 rounded-2xl border border-[#DDE8DC] dark:border-border/80 bg-gradient-to-b from-[#FFFCF8] dark:from-card via-card/80 to-card/50 p-4 sm:p-5 shadow-sm transition-all",
+        "my-4 rounded-2xl border border-[#DBEAFE] dark:border-border/80 bg-gradient-to-b from-[#F8FAFC] dark:from-card via-card/80 to-card/50 p-4 sm:p-5 shadow-sm transition-all",
         isExpanded &&
-          "fixed inset-4 z-50 overflow-y-auto bg-background/95 backdrop-blur-md p-6 max-w-4xl mx-auto shadow-2xl border-[#347A3D]/50",
+          "fixed inset-4 z-50 overflow-y-auto bg-background/95 backdrop-blur-md p-6 max-w-4xl mx-auto shadow-2xl border-[#1D4ED8]/50",
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#347A3D]/12 text-[#347A3D] border border-[#347A3D]/25">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8]/12 text-[#1D4ED8] border border-[#1D4ED8]/25">
             <GitBranch className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#347A3D] dark:text-emerald-300">
+            <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#1D4ED8] dark:text-emerald-300">
               Interactive Infographic Flow · {diagram.nodes.length} Stages
             </h4>
             <h3 className="text-sm font-display font-bold text-foreground truncate">{diagram.title}</h3>
@@ -56,7 +56,7 @@ export function InteractiveDiagramCard({ diagram, onFollowUp }: InteractiveDiagr
               variant="outline"
               size="sm"
               onClick={() => setWalkingIndex(walkingIndex === null ? 0 : null)}
-              className="h-8 px-2.5 text-xs font-semibold border-[#347A3D]/35 text-[#245F30] dark:text-emerald-300 hover:bg-[#347A3D]/10 gap-1 cursor-pointer"
+              className="h-8 px-2.5 text-xs font-semibold border-[#1D4ED8]/35 text-[#1E40AF] dark:text-emerald-300 hover:bg-[#1D4ED8]/10 gap-1 cursor-pointer"
             >
               {walkingIndex !== null ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
               <span>{walkingIndex !== null ? "Stop Flow" : "Walkthrough"}</span>
@@ -94,8 +94,8 @@ export function InteractiveDiagramCard({ diagram, onFollowUp }: InteractiveDiagr
                 className={cn(
                   "w-full rounded-xl border p-3.5 sm:p-4 transition-all duration-200 cursor-pointer text-left relative",
                   isSelected || isWalking
-                    ? "border-[#347A3D] bg-[#347A3D]/10 shadow-md ring-2 ring-[#347A3D]/25"
-                    : "border-border/70 bg-card hover:border-[#347A3D]/45 hover:bg-muted/30",
+                    ? "border-[#1D4ED8] bg-[#1D4ED8]/10 shadow-md ring-2 ring-[#1D4ED8]/25"
+                    : "border-border/70 bg-card hover:border-[#1D4ED8]/45 hover:bg-muted/30",
                 )}
               >
                 <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
@@ -104,8 +104,8 @@ export function InteractiveDiagramCard({ diagram, onFollowUp }: InteractiveDiagr
                       className={cn(
                         "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold transition-colors",
                         isSelected || isWalking
-                          ? "bg-[#347A3D] text-white"
-                          : "bg-[#347A3D]/15 text-[#245F30] dark:text-emerald-300",
+                          ? "bg-[#1D4ED8] text-white"
+                          : "bg-[#1D4ED8]/15 text-[#1E40AF] dark:text-emerald-300",
                       )}
                     >
                       {idx + 1}
@@ -136,7 +136,7 @@ export function InteractiveDiagramCard({ diagram, onFollowUp }: InteractiveDiagr
                         e.stopPropagation();
                         onFollowUp(`Explain step ${idx + 1} (${node.label}) in detail with a real-world analogy and interactive code example.`);
                       }}
-                      className="h-7 px-2.5 text-[11px] font-semibold text-[#245F30] dark:text-emerald-300 hover:bg-[#347A3D]/10 shrink-0 cursor-pointer"
+                      className="h-7 px-2.5 text-[11px] font-semibold text-[#1E40AF] dark:text-emerald-300 hover:bg-[#1D4ED8]/10 shrink-0 cursor-pointer"
                     >
                       <span>Deep Dive</span>
                       <ChevronRight className="h-3 w-3 ml-0.5" />
@@ -146,7 +146,7 @@ export function InteractiveDiagramCard({ diagram, onFollowUp }: InteractiveDiagr
               </div>
 
               {!isLast && (
-                <div className="my-1 flex items-center justify-center text-[#347A3D]/70">
+                <div className="my-1 flex items-center justify-center text-[#1D4ED8]/70">
                   <ArrowDown className={cn("h-4 w-4", isWalking && "animate-bounce text-[#FF8A45]")} />
                 </div>
               )}
@@ -161,7 +161,7 @@ export function InteractiveDiagramCard({ diagram, onFollowUp }: InteractiveDiagr
           <button
             type="button"
             onClick={() => onFollowUp(`Create a visual comparison table and interactive quiz for ${diagram.title}.`)}
-            className="text-[#347A3D] dark:text-emerald-300 hover:underline font-semibold cursor-pointer"
+            className="text-[#1D4ED8] dark:text-emerald-300 hover:underline font-semibold cursor-pointer"
           >
             Request comparison &amp; quiz →
           </button>

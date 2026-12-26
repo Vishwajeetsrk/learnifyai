@@ -674,7 +674,7 @@ function AIPage() {
                               onClick={() => selectConversation(c.id)}
                               className={cn(
                                 "flex-1 min-w-0 text-left p-2 rounded-lg text-xs transition-colors hover:bg-muted/50 flex items-start gap-2",
-                                activeId === c.id ? "bg-[#347A3D]/12 text-[#245F30] dark:text-emerald-300 font-semibold" : "",
+                                activeId === c.id ? "bg-[#1D4ED8]/12 text-[#1E40AF] dark:text-emerald-300 font-semibold" : "",
                               )}
                             >
                               {isPinned ? (
@@ -723,7 +723,7 @@ function AIPage() {
           <div className="p-3 space-y-2 border-b border-border/50">
             <div className="flex items-center gap-1.5">
               <Button onClick={newChat} className="flex-1 justify-start gap-2 cursor-pointer" variant="outline">
-                <Plus className="h-4 w-4 text-[#347A3D]" /> New chat
+                <Plus className="h-4 w-4 text-[#1D4ED8]" /> New chat
               </Button>
               <Button
                 type="button"
@@ -747,7 +747,7 @@ function AIPage() {
                   placeholder="Folder name (e.g. DSA)"
                   className="flex-1 h-8 rounded-lg border border-input bg-background px-2 text-xs"
                 />
-                <Button type="button" size="sm" onClick={createFolder} className="h-8 px-2.5 text-xs bg-[#347A3D] hover:bg-[#245F30] text-white cursor-pointer">
+                <Button type="button" size="sm" onClick={createFolder} className="h-8 px-2.5 text-xs bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cursor-pointer">
                   Add
                 </Button>
               </div>
@@ -761,7 +761,7 @@ function AIPage() {
                 className={cn(
                   "px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer transition-colors",
                   activeFolderFilter === "all"
-                    ? "bg-[#347A3D] text-white"
+                    ? "bg-[#1D4ED8] text-white"
                     : "bg-muted text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -785,7 +785,7 @@ function AIPage() {
                   className={cn(
                     "inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-md text-[11px] font-semibold transition-colors",
                     activeFolderFilter === fld.id
-                      ? "bg-[#347A3D] text-white"
+                      ? "bg-[#1D4ED8] text-white"
                       : "bg-muted text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -858,7 +858,7 @@ function AIPage() {
                       <div
                         className={cn(
                           "group flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs cursor-pointer transition-colors hover:bg-accent",
-                          activeId === c.id && "bg-[#347A3D]/12 text-[#245F30] dark:text-emerald-300 font-semibold",
+                          activeId === c.id && "bg-[#1D4ED8]/12 text-[#1E40AF] dark:text-emerald-300 font-semibold",
                         )}
                         onClick={() => void selectConversation(c.id)}
                       >
@@ -902,7 +902,7 @@ function AIPage() {
                               }}
                               title="Move to folder"
                               aria-label="Move conversation to folder"
-                              className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-background text-muted-foreground hover:text-[#347A3D] cursor-pointer"
+                              className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-background text-muted-foreground hover:text-[#1D4ED8] cursor-pointer"
                             >
                               <FolderInput className="h-3 w-3" />
                             </button>
@@ -931,7 +931,7 @@ function AIPage() {
                               className={cn(
                                 "px-2 py-0.5 rounded text-[10px] font-medium cursor-pointer",
                                 folderId === fld.id
-                                  ? "bg-[#347A3D] text-white"
+                                  ? "bg-[#1D4ED8] text-white"
                                   : "bg-muted hover:bg-muted/80 text-foreground",
                               )}
                             >
@@ -992,7 +992,7 @@ function AIPage() {
                         <AiModelIcon provider={m.provider} />
                         <span className="truncate">{m.label}</span>
                         {m.vision && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#347A3D]/12 text-[#245F30] dark:text-emerald-300 font-semibold">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#1D4ED8]/12 text-[#1E40AF] dark:text-emerald-300 font-semibold">
                             Vision
                           </span>
                         )}

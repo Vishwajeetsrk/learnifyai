@@ -80,7 +80,7 @@ export function ArtifactRenderer({
                 components={{
                   h2: ({ node, children, ...props }) => (
                     <h2
-                      className="font-display text-base sm:text-lg font-bold text-foreground mt-5 mb-2.5 pl-3 border-l-4 border-[#347A3D] bg-[#347A3D]/6 dark:bg-[#347A3D]/15 py-1.5 pr-3 rounded-r-lg"
+                      className="font-display text-base sm:text-lg font-bold text-foreground mt-5 mb-2.5 pl-3 border-l-4 border-[#1D4ED8] bg-[#1D4ED8]/6 dark:bg-[#1D4ED8]/15 py-1.5 pr-3 rounded-r-lg"
                       {...props}
                     >
                       {children}
@@ -88,7 +88,7 @@ export function ArtifactRenderer({
                   ),
                   h3: ({ node, children, ...props }) => (
                     <h3
-                      className="font-display text-sm sm:text-base font-bold text-[#245F30] dark:text-emerald-300 mt-4 mb-2 flex items-center gap-2"
+                      className="font-display text-sm sm:text-base font-bold text-[#1E40AF] dark:text-emerald-300 mt-4 mb-2 flex items-center gap-2"
                       {...props}
                     >
                       <span className="h-2 w-2 rounded-full bg-[#FF8A45] shrink-0" />
@@ -97,7 +97,7 @@ export function ArtifactRenderer({
                   ),
                   blockquote: ({ node, children, ...props }) => (
                     <blockquote
-                      className="my-3.5 rounded-xl border border-[#FF8A45]/35 bg-gradient-to-r from-[#FF8A45]/10 via-[#FFFCF8] dark:via-card to-transparent px-4 py-3 text-xs sm:text-sm not-italic text-foreground shadow-2xs"
+                      className="my-3.5 rounded-xl border border-[#FF8A45]/35 bg-gradient-to-r from-[#FF8A45]/10 via-[#F8FAFC] dark:via-card to-transparent px-4 py-3 text-xs sm:text-sm not-italic text-foreground shadow-2xs"
                       {...props}
                     >
                       {children}
@@ -110,19 +110,19 @@ export function ArtifactRenderer({
                   ),
                   li: ({ node, children, ...props }) => (
                     <li
-                      className="relative pl-5 text-sm leading-relaxed text-foreground/90 before:content-[''] before:absolute before:left-1 before:top-[0.6em] before:h-2 before:w-2 before:rounded-full before:bg-[#347A3D]"
+                      className="relative pl-5 text-sm leading-relaxed text-foreground/90 before:content-[''] before:absolute before:left-1 before:top-[0.6em] before:h-2 before:w-2 before:rounded-full before:bg-[#1D4ED8]"
                       {...props}
                     >
                       {children}
                     </li>
                   ),
                   table: ({ node, ...props }) => (
-                    <div className="my-4 overflow-x-auto rounded-xl border border-[#DDE8DC] dark:border-border/70 bg-card/80 shadow-xs">
+                    <div className="my-4 overflow-x-auto rounded-xl border border-[#DBEAFE] dark:border-border/70 bg-card/80 shadow-xs">
                       <table className="w-full text-left text-xs border-collapse" {...props} />
                     </div>
                   ),
                   thead: ({ node, ...props }) => (
-                    <thead className="bg-[#347A3D]/10 text-[#174422] dark:text-emerald-200 font-bold border-b border-[#DDE8DC] dark:border-border/70" {...props} />
+                    <thead className="bg-[#1D4ED8]/10 text-[#0A1128] dark:text-emerald-200 font-bold border-b border-[#DBEAFE] dark:border-border/70" {...props} />
                   ),
                   th: ({ node, ...props }) => (
                     <th className="p-3 font-display font-semibold text-foreground tracking-tight text-xs whitespace-nowrap" {...props} />

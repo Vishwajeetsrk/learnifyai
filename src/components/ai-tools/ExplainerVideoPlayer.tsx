@@ -980,7 +980,7 @@ export function ExplainerVideoPlayer({
             <Button
               size="sm"
               onClick={onGoDeeper || onSwitchToWatchAndCode}
-              className="h-7 px-2.5 bg-[#347A3D] hover:bg-[#245F30] text-white border border-[#84D892]/40 font-bold text-[11px] gap-1 shadow-lg backdrop-blur-sm transition-all hover:scale-105 cursor-pointer"
+              className="h-7 px-2.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#84D892]/40 font-bold text-[11px] gap-1 shadow-lg backdrop-blur-sm transition-all hover:scale-105 cursor-pointer"
             >
               <Compass className="h-3 w-3 text-[#FF8A45]" />
               <span>GO DEEPER</span>
@@ -1125,7 +1125,7 @@ export function ExplainerVideoPlayer({
                         toast.success("Practice verified! Resuming lesson.");
                         setIsPlaying(true);
                       }}
-                      className="bg-[#347A3D] hover:bg-[#245F30] text-white font-bold text-xs gap-1.5 cursor-pointer whitespace-nowrap"
+                      className="bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-xs gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       <Check className="h-3.5 w-3.5" />
                       <span>I Solved It!</span>
@@ -1146,22 +1146,22 @@ export function ExplainerVideoPlayer({
               exit={{ opacity: 0, scale: 0.94 }}
               className="absolute inset-0 z-40 bg-gradient-to-br from-[#0F2417]/95 via-[#0A1610]/95 to-[#0A1128]/95 backdrop-blur-md flex items-center justify-center p-4"
             >
-              <div className="max-w-md w-full rounded-2xl border border-[#347A3D]/60 bg-[#102619] p-6 text-center space-y-4 shadow-2xl">
+              <div className="max-w-md w-full rounded-2xl border border-[#1D4ED8]/60 bg-[#102619] p-6 text-center space-y-4 shadow-2xl">
                 <motion.div
                   animate={{ rotate: [0, -8, 8, 0], scale: [1, 1.08, 1] }}
                   transition={{ duration: 1.6, repeat: Infinity }}
-                  className="w-14 h-14 mx-auto rounded-2xl bg-[#347A3D]/25 border border-[#84D892]/40 flex items-center justify-center text-[#FF8A45]"
+                  className="w-14 h-14 mx-auto rounded-2xl bg-[#1D4ED8]/25 border border-[#84D892]/40 flex items-center justify-center text-[#FF8A45]"
                 >
                   <Trophy className="h-7 w-7" />
                 </motion.div>
                 <div className="space-y-1">
-                  <Badge className="bg-[#347A3D]/30 text-[#B8F2C0] border-[#84D892]/30 text-[10px] uppercase tracking-wider">
+                  <Badge className="bg-[#1D4ED8]/30 text-[#B8F2C0] border-[#84D892]/30 text-[10px] uppercase tracking-wider">
                     Lesson Complete · Keep Growing!
                   </Badge>
                   <h3 className="text-xl font-bold font-display text-white">
                     Congrats! You finished {topic.title}
                   </h3>
-                  <p className="text-xs text-[#DDE8DC]/85 leading-relaxed">
+                  <p className="text-xs text-[#DBEAFE]/85 leading-relaxed">
                     Every concept you unpack compounds your engineering instinct. Jump into live code or replay to lock it in.
                   </p>
                 </div>
@@ -1189,7 +1189,7 @@ export function ExplainerVideoPlayer({
                         setShowCompletionCelebration(false);
                         onSwitchToWatchAndCode();
                       }}
-                      className="bg-[#347A3D] hover:bg-[#245F30] text-white text-xs font-bold gap-1.5 cursor-pointer"
+                      className="bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold gap-1.5 cursor-pointer"
                     >
                       <Code2 className="h-3.5 w-3.5 text-[#FF8A45]" /> Practice in Watch &amp; Code
                     </Button>
@@ -1713,7 +1713,7 @@ export function ExplainerVideoPlayer({
               <button
                 type="button"
                 onClick={handleTogglePlay}
-                className="h-8 w-8 rounded-lg bg-[#347A3D] hover:bg-[#245F30] text-white flex items-center justify-center transition cursor-pointer shadow-sm"
+                className="h-8 w-8 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white flex items-center justify-center transition cursor-pointer shadow-sm"
                 title={isPlaying ? "Pause" : "Play"}
               >
                 {isPlaying ? <Pause className="h-4 w-4 fill-white" /> : <Play className="h-4 w-4 fill-white ml-0.5" />}
@@ -1798,8 +1798,8 @@ export function ExplainerVideoPlayer({
                       key={lang.code}
                       onClick={() => void handleLanguageChange(lang.code)}
                       className={cn(
-                        "text-xs cursor-pointer focus:bg-[#347A3D]/30 focus:text-white",
-                        selectedLanguage === lang.code && "bg-[#347A3D]/40 text-white font-bold",
+                        "text-xs cursor-pointer focus:bg-[#1D4ED8]/30 focus:text-white",
+                        selectedLanguage === lang.code && "bg-[#1D4ED8]/40 text-white font-bold",
                       )}
                     >
                       {lang.label}
@@ -1835,8 +1835,8 @@ export function ExplainerVideoPlayer({
                         toast.info(`Caption style: ${st.label}`);
                       }}
                       className={cn(
-                        "text-xs cursor-pointer focus:bg-[#347A3D]/30 focus:text-white",
-                        captionStyle === st.id && "bg-[#347A3D]/40 text-white font-bold",
+                        "text-xs cursor-pointer focus:bg-[#1D4ED8]/30 focus:text-white",
+                        captionStyle === st.id && "bg-[#1D4ED8]/40 text-white font-bold",
                       )}
                     >
                       {st.label}
@@ -1921,7 +1921,7 @@ export function ExplainerVideoPlayer({
               }}
               className={cn(
                 "h-8 px-2.5 text-xs gap-1.5 bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-100 transition-all hover:scale-105 cursor-pointer",
-                isLiked && "text-[#84D892] border-[#347A3D] bg-[#347A3D]/25"
+                isLiked && "text-[#84D892] border-[#1D4ED8] bg-[#1D4ED8]/25"
               )}
             >
               <ThumbsUp className={cn("h-3.5 w-3.5", isLiked && "fill-[#84D892]")} />
@@ -1950,7 +1950,7 @@ export function ExplainerVideoPlayer({
                 <Button
                   size="sm"
                   disabled={isExportingVideo}
-                  className="h-8 px-3 bg-[#347A3D] hover:bg-[#245F30] text-white font-bold text-xs gap-1.5 shadow-sm transition-all hover:scale-105 cursor-pointer"
+                  className="h-8 px-3 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-xs gap-1.5 shadow-sm transition-all hover:scale-105 cursor-pointer"
                 >
                   {isExportingVideo ? (
                     <>
@@ -1967,13 +1967,13 @@ export function ExplainerVideoPlayer({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48 bg-slate-900 border-slate-700 text-slate-100">
-                <DropdownMenuItem onClick={handleDownloadMp4} className="text-xs cursor-pointer focus:bg-[#347A3D]/30">
+                <DropdownMenuItem onClick={handleDownloadMp4} className="text-xs cursor-pointer focus:bg-[#1D4ED8]/30">
                   <Film className="h-3.5 w-3.5 mr-2 text-[#FF8A45]" /> Video MP4 ({stageAspect === "reels" ? "9:16" : "1080p"})
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleDownloadTranscript} className="text-xs cursor-pointer focus:bg-[#347A3D]/30">
+                <DropdownMenuItem onClick={handleDownloadTranscript} className="text-xs cursor-pointer focus:bg-[#1D4ED8]/30">
                   <FileText className="h-3.5 w-3.5 mr-2 text-[#84D892]" /> Transcript (.txt)
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleDownloadSrt} className="text-xs cursor-pointer focus:bg-[#347A3D]/30">
+                <DropdownMenuItem onClick={handleDownloadSrt} className="text-xs cursor-pointer focus:bg-[#1D4ED8]/30">
                   <Languages className="h-3.5 w-3.5 mr-2 text-sky-400" /> Subtitles (.srt)
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -2019,7 +2019,7 @@ export function ExplainerVideoPlayer({
                   className={cn(
                     "p-2.5 rounded-xl transition text-left cursor-pointer flex flex-col gap-0.5",
                     isActive
-                      ? "bg-[#347A3D]/20 border border-[#347A3D]/50 text-white"
+                      ? "bg-[#1D4ED8]/20 border border-[#1D4ED8]/50 text-white"
                       : "hover:bg-slate-800/50 text-slate-400"
                   )}
                 >

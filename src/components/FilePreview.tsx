@@ -51,6 +51,7 @@ function getFileName(url: string): string {
 function PdfPreview({ url, fileName }: { url: string; fileName: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [viewerMode, setViewerMode] = useState<"native" | "google">("native");
   const [page, setPage] = useState(1);
   const [totalPages] = useState(1);
   const [zoom, setZoom] = useState(100);
@@ -59,22 +60,49 @@ function PdfPreview({ url, fileName }: { url: string; fileName: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!loading) return;
+    setLoading(true);
+    setError(false);
     const timer = setTimeout(() => {
       setLoading(false);
-      setError(true);
-    }, 15000);
+    }, 5000);
     return () => clearTimeout(timer);
-  }, [loading]);
+  }, [url, viewerMode]);
+
+  const iframeSrc =
+    viewerMode === "google"
+      ? `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(url)}`
+      : `${url}#page=${page}&zoom=${zoom}&view=FitH`;
 
   return (
     <div className={cn("flex flex-col h-full", fullscreen && "fixed inset-0 z-50 bg-background")}>
       <div className="flex items-center justify-between gap-2 px-3 py-2 border-b bg-card shrink-0 overflow-x-auto scrollbar-none">
         <div className="flex items-center gap-2 min-w-0 shrink">
-          <FileText className="h-4 w-4 text-red-500 shrink-0" />
-          <span className="text-xs font-medium truncate max-w-[140px] sm:max-w-xs">{fileName}</span>
+          <FileText className="h-4 w-4 text-rose-500 shrink-0" />
+          <span className="text-xs font-semibold truncate max-w-[140px] sm:max-w-xs">{fileName}</span>
         </div>
         <div className="flex items-center gap-1 shrink-0">
+          <div className="inline-flex rounded-lg border border-border p-0.5 bg-muted/40 text-[10px] mr-1">
+            <button
+              type="button"
+              onClick={() => setViewerMode("native")}
+              className={cn(
+                "px-2 py-0.5 rounded font-semibold cursor-pointer",
+                viewerMode === "native" ? "bg-[#1D4ED8] text-white" : "text-muted-foreground",
+              )}
+            >
+              Native
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewerMode("google")}
+              className={cn(
+                "px-2 py-0.5 rounded font-semibold cursor-pointer",
+                viewerMode === "google" ? "bg-[#1D4ED8] text-white" : "text-muted-foreground",
+              )}
+            >
+              Google Viewer
+            </button>
+          </div>
           <Button
             variant="ghost"
             size="icon"
@@ -132,29 +160,35 @@ function PdfPreview({ url, fileName }: { url: string; fileName: string }) {
       </div>
       <div
         ref={containerRef}
-        className="flex-1 overflow-auto bg-zinc-100 dark:bg-zinc-900 flex items-start justify-center p-4 relative"
+        className="flex-1 overflow-auto bg-zinc-100 dark:bg-zinc-900 flex items-start justify-center p-2 sm:p-4 relative"
       >
         {loading && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <Loader2 className="h-6 w-6 animate-spin text-[#1D4ED8]" />
           </div>
         )}
         {error ? (
           <div className="flex flex-col items-center gap-3 py-12 text-muted-foreground">
-            <AlertTriangle className="h-8 w-8" />
-            <p className="text-sm">Could not load PDF preview.</p>
-            <a href={url} target="_blank" rel="noopener noreferrer" download={fileName}>
-              <Button size="sm" variant="outline">
-                <Download className="h-4 w-4 mr-2" /> Download instead
+            <AlertTriangle className="h-8 w-8 text-[#FF8A45]" />
+            <p className="text-sm">Could not load inline PDF preview.</p>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setViewerMode("google")}>
+                Try Google Viewer
               </Button>
-            </a>
+              <a href={url} target="_blank" rel="noopener noreferrer" download={fileName}>
+                <Button size="sm" className="bg-[#1D4ED8] hover:bg-[#1E40AF] text-white">
+                  <Download className="h-4 w-4 mr-2" /> Download PDF
+                </Button>
+              </a>
+            </div>
           </div>
         ) : (
           <iframe
-            src={`${url}#page=${page}&zoom=${zoom / 100}`}
+            key={iframeSrc}
+            src={iframeSrc}
             className="w-full h-full border-0 rounded-lg shadow-lg bg-white"
             style={{
-              minHeight: fullscreen ? "100vh" : "500px",
+              minHeight: fullscreen ? "100vh" : "520px",
               transform: `rotate(${rotation}deg)`,
               transformOrigin: "center center",
             }}

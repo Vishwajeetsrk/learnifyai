@@ -950,7 +950,7 @@ export default function SettingsPage() {
   // Branding (Team / admin)
   const [orgName, setOrgName] = useState("");
   const [orgLogoUrl, setOrgLogoUrl] = useState("");
-  const [brandColor, setBrandColor] = useState("#347A3D");
+  const [brandColor, setBrandColor] = useState("#1D4ED8");
   const [invCompanyName, setInvCompanyName] = useState("");
   const [invLegalName, setInvLegalName] = useState("");
   const [invGstin, setInvGstin] = useState("");
@@ -1075,7 +1075,7 @@ export default function SettingsPage() {
     );
     setOrgName(p.org_name ?? "");
     setOrgLogoUrl(p.org_logo_url ?? "");
-    setBrandColor(p.brand_color && p.brand_color !== "#5d00ff" && p.brand_color !== "#7c3aed" ? p.brand_color : "#347A3D");
+    setBrandColor(p.brand_color && p.brand_color !== "#5d00ff" && p.brand_color !== "#7c3aed" ? p.brand_color : "#1D4ED8");
     setInvCompanyName(p.invoice_company_name ?? "");
     setInvLegalName(p.invoice_legal_name ?? "");
     setInvGstin(p.invoice_gstin ?? "");
@@ -2569,10 +2569,10 @@ export default function SettingsPage() {
                 </Field>
 
                 {/* Public Profile Vanity URL & Quick Copy */}
-                <div className="sm:col-span-2 p-4 rounded-xl border border-[#347A3D]/25 bg-[#347A3D]/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                <div className="sm:col-span-2 p-4 rounded-xl border border-[#1D4ED8]/25 bg-[#1D4ED8]/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Globe className="h-4 w-4 text-[#347A3D] shrink-0" />
+                      <Globe className="h-4 w-4 text-[#1D4ED8] shrink-0" />
                       <span className="text-xs font-bold text-foreground">Your Public Profile Link</span>
                       <Badge variant="outline" className="text-[10px] bg-background">
                         {isPrivate ? "Private Mode" : "Public"}
@@ -2604,7 +2604,7 @@ export default function SettingsPage() {
                               toast.error(err?.message || "Failed to activate handle");
                             }
                           }}
-                          className="h-8 text-xs gap-1.5 bg-[#347A3D] hover:bg-[#245F30] text-white"
+                          className="h-8 text-xs gap-1.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
                         >
                           <Check className="h-3.5 w-3.5" /> Activate Handle
                         </Button>
@@ -3322,7 +3322,7 @@ export default function SettingsPage() {
               </div>
 
               {!regionConfirmed && (
-                <div className="rounded-xl border border-[#347A3D]/35 bg-[#347A3D]/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="rounded-xl border border-[#1D4ED8]/35 bg-[#1D4ED8]/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2">
                     <img
                       src={`https://flagcdn.com/w40/${countryCode.toLowerCase()}.png`}
@@ -3336,7 +3336,7 @@ export default function SettingsPage() {
                   <Button
                     type="button"
                     size="sm"
-                    className="h-7 text-[11px] bg-[#347A3D] hover:bg-[#245F30] text-white"
+                    className="h-7 text-[11px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
                     onClick={() => {
                       setRegionConfirmed(true);
                       localStorage.setItem("learnify-country", countryCode);
@@ -3642,9 +3642,9 @@ export default function SettingsPage() {
                     <div className="space-y-2 mt-1">
                       <div className="flex flex-wrap items-center gap-2">
                         {[
-                          { hex: "#347A3D", label: "Signature Green" },
-                          { hex: "#245F30", label: "Dark Green" },
-                          { hex: "#174422", label: "Deep Forest" },
+                          { hex: "#1D4ED8", label: "Signature Green" },
+                          { hex: "#1E40AF", label: "Dark Green" },
+                          { hex: "#0A1128", label: "Deep Forest" },
                           { hex: "#FF8A45", label: "Warm Orange" },
                         ].map((preset) => (
                           <button

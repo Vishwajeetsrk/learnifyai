@@ -511,6 +511,60 @@ function CourseDetail() {
     return langMatch ? langMatch[1].trim().toLowerCase() : undefined;
   }, [active]);
 
+  const isTechCourse = useMemo(() => {
+    if (activeLessonCode) return true;
+    const hay = `${course?.category || ""} ${course?.title || ""} ${course?.slug || ""}`.toLowerCase();
+    const nonTechTerms = [
+      "social work",
+      "social group",
+      "psychology",
+      "counseling",
+      "counselling",
+      "leadership",
+      "soft skill",
+      "communication",
+      "human resource",
+      "hr ",
+      "word",
+      "powerpoint",
+      "workspace",
+      "figma",
+      "marketing",
+      "management",
+    ];
+    const techTerms = [
+      "javascript",
+      "typescript",
+      "python",
+      "java",
+      "react",
+      "html",
+      "css",
+      "sql",
+      "git",
+      "vs code",
+      "vscode",
+      "programming",
+      "web",
+      "backend",
+      "frontend",
+      "full-stack",
+      "fullstack",
+      "coding",
+      "developer",
+      "system design",
+      "chatgpt",
+      "claude",
+      "ai",
+      "excel",
+      "power bi",
+      "data",
+    ];
+    if (techTerms.some((t) => hay.includes(t))) return true;
+    if (nonTechTerms.some((t) => hay.includes(t))) return false;
+    return false;
+  }, [course?.category, course?.title, course?.slug, activeLessonCode]);
+
   useEffect(() => {
     setPlayerLoadFailed(false);
   }, [active?.id, activeVideo?.ok, activeVideo?.ok ? activeVideo.src : null, playerRetry]);
@@ -975,18 +1029,18 @@ function CourseDetail() {
             </p>
           )}
           {canManageCertTemplate && certTemplatesQuery.data && (
-            <div className="mt-3 p-3.5 rounded-2xl border border-[#DDE8DC] dark:border-border/70 bg-card/85 backdrop-blur space-y-3 text-left shadow-xs">
+            <div className="mt-3 p-3.5 rounded-2xl border border-[#DBEAFE] dark:border-border/70 bg-card/85 backdrop-blur space-y-3 text-left shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-foreground">
                 <span className="flex items-center gap-1.5">
-                  <Award className="h-4 w-4 text-[#347A3D]" /> Certificate Template
+                  <Award className="h-4 w-4 text-[#1D4ED8]" /> Certificate Template
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#347A3D]/12 text-[#245F30] dark:text-emerald-300 uppercase tracking-wider font-bold">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#1D4ED8]/12 text-[#1E40AF] dark:text-emerald-300 uppercase tracking-wider font-bold">
                     {isAdmin ? "Admin Access" : "Creator Mode"}
                   </span>
                   <Link
                     to={isAdmin ? "/admin/content" : "/studio"}
-                    className="text-[11px] font-semibold text-[#347A3D] hover:underline"
+                    className="text-[11px] font-semibold text-[#1D4ED8] hover:underline"
                   >
                     Edit Templates
                   </Link>
@@ -1000,10 +1054,10 @@ function CourseDetail() {
                   certTemplatesQuery.data.find((t: any) => t.is_default) ||
                   certTemplatesQuery.data[0];
 
-                const bg = (selectedTpl as any)?.bg_color || "#FFFCF8";
-                const accent = (selectedTpl as any)?.accent_color || "#347A3D";
+                const bg = (selectedTpl as any)?.bg_color || "#F8FAFC";
+                const accent = (selectedTpl as any)?.accent_color || "#1D4ED8";
                 const accent2 = (selectedTpl as any)?.accent_color_2 || "#FF8A45";
-                const ink = (selectedTpl as any)?.text_color || "#174422";
+                const ink = (selectedTpl as any)?.text_color || "#0A1128";
                 const titleTxt =
                   (selectedTpl as any)?.title_text || "Certificate of Achievement";
                 const subTxt =
@@ -1136,8 +1190,8 @@ function CourseDetail() {
                     </span>
                   )}
                 </div>
-                {!hasPlayablePlayerVideo && (
-                  <Badge variant="outline" className="bg-[#347A3D]/10 text-[#245F30] dark:text-emerald-300 border-[#347A3D]/30 text-xs font-mono">
+                {!hasPlayablePlayerVideo && isTechCourse && (
+                  <Badge variant="outline" className="bg-[#1D4ED8]/10 text-[#1E40AF] dark:text-emerald-300 border-[#1D4ED8]/30 text-xs font-mono">
                     <Sparkles className="h-3 w-3 mr-1 text-[#FF8A45]" />
                     Learnify AI (Watch &amp; Code)
                   </Badge>
@@ -1202,6 +1256,16 @@ function CourseDetail() {
                   isAdmin={isAdmin || isCreator}
                 />
               </div>
+            ) : !isTechCourse ? (
+              <div className="rounded-2xl border border-[#DBEAFE] dark:border-border bg-card/85 flex items-center justify-center p-6 min-h-[260px]">
+                <VideoFallback
+                  message="This course focuses on concepts, reflection, and structured study guides."
+                  reason="missing-url"
+                  canRetry={false}
+                  onRetry={() => setPlayerRetry((r) => r + 1)}
+                  isAdmin={isAdmin || isCreator}
+                />
+              </div>
             ) : (
               <div className="rounded-2xl border border-slate-800 bg-[#0e111a] overflow-hidden shadow-2xl">
                 <ScrimbaWorkspace
@@ -1251,12 +1315,12 @@ function CourseDetail() {
                             className={cn(
                               "min-h-[38px] cursor-pointer font-semibold",
                               !completed.has(active.id) &&
-                                "bg-[#347A3D] hover:bg-[#245F30] text-white",
+                                "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white",
                             )}
                           >
                             {completed.has(active.id) ? (
                               <>
-                                <CheckCircle2 className="h-4 w-4 text-[#347A3D]" /> Completed
+                                <CheckCircle2 className="h-4 w-4 text-[#1D4ED8]" /> Completed
                               </>
                             ) : (
                               <>
@@ -1270,7 +1334,7 @@ function CourseDetail() {
                               variant="outline"
                               size="sm"
                               onClick={() => setActiveLessonId(nextL.id)}
-                              className="min-h-[38px] text-xs gap-1 border-[#347A3D]/35 text-[#245F30] dark:text-emerald-300 hover:bg-[#347A3D]/10 cursor-pointer"
+                              className="min-h-[38px] text-xs gap-1 border-[#1D4ED8]/35 text-[#1E40AF] dark:text-emerald-300 hover:bg-[#1D4ED8]/10 cursor-pointer"
                             >
                               <span className="hidden sm:inline">Next</span>
                               <ChevronRight className="h-3.5 w-3.5" />
@@ -1289,6 +1353,7 @@ function CourseDetail() {
                   lesson={active}
                   initialTab={initialTab}
                   hasToolAccess={hasFullAccess}
+                  isTechCourse={isTechCourse}
                   transcript={transcriptText}
                 />
 
@@ -1618,6 +1683,7 @@ function LessonAiTabs({
   lesson,
   initialTab,
   hasToolAccess,
+  isTechCourse = true,
   transcript,
 }: {
   courseId: string;
@@ -1626,6 +1692,7 @@ function LessonAiTabs({
   lesson: Lesson;
   initialTab?: CourseTab;
   hasToolAccess: boolean;
+  isTechCourse?: boolean;
   transcript?: string;
 }) {
   const helper = useServerFn(lessonAiHelper);
@@ -1664,7 +1731,9 @@ function LessonAiTabs({
     setSpeaking(true);
   };
 
-  const [activeTab, setActiveTab] = useState(initialTab ?? "notes");
+  const [activeTab, setActiveTab] = useState<CourseTab>(
+    initialTab === "playground" && !isTechCourse ? "notes" : (initialTab ?? "notes"),
+  );
   const [ideCode, setIdeCode] = useState<string | undefined>(undefined);
   const [ideLang, setIdeLang] = useState<string | undefined>(undefined);
 
@@ -1721,25 +1790,27 @@ function LessonAiTabs({
   return (
     <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as any)} className="mt-2">
       <div className="w-full overflow-x-auto scrollbar-none pb-1">
-        <TabsList className="inline-flex w-max items-center justify-start gap-1 p-1 bg-muted/40 rounded-xl border border-[#DDE8DC] dark:border-border/50">
-          <TabsTrigger value="notes" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#347A3D] data-[state=active]:text-white rounded-lg">
+        <TabsList className="inline-flex w-max items-center justify-start gap-1 p-1 bg-muted/40 rounded-xl border border-[#DBEAFE] dark:border-border/50">
+          <TabsTrigger value="notes" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-white rounded-lg">
             <NotebookPen className="h-3.5 w-3.5" /> Lesson Content &amp; Notes
           </TabsTrigger>
-          <TabsTrigger value="playground" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#347A3D] data-[state=active]:text-white rounded-lg">
-            <Code2 className="h-3.5 w-3.5" /> Code IDE &amp; Playground
-          </TabsTrigger>
+          {isTechCourse && (
+            <TabsTrigger value="playground" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-white rounded-lg">
+              <Code2 className="h-3.5 w-3.5" /> Code IDE &amp; Playground
+            </TabsTrigger>
+          )}
           {hasToolAccess && (
             <>
-              <TabsTrigger value="summary" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#347A3D] data-[state=active]:text-white rounded-lg">
+              <TabsTrigger value="summary" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-white rounded-lg">
                 <Sparkles className="h-3.5 w-3.5" /> Summary
               </TabsTrigger>
-              <TabsTrigger value="doubt" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#347A3D] data-[state=active]:text-white rounded-lg">
+              <TabsTrigger value="doubt" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-white rounded-lg">
                 <Send className="h-3.5 w-3.5" /> Ask AI
               </TabsTrigger>
-              <TabsTrigger value="exercise" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#347A3D] data-[state=active]:text-white rounded-lg">
-                <PlayCircle className="h-3.5 w-3.5" /> AI Exercise
+              <TabsTrigger value="exercise" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-white rounded-lg">
+                <PlayCircle className="h-3.5 w-3.5" /> {isTechCourse ? "AI Exercise" : "Case Study & Practice"}
               </TabsTrigger>
-              <TabsTrigger value="visual" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#347A3D] data-[state=active]:text-white rounded-lg">
+              <TabsTrigger value="visual" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-white rounded-lg">
                 <Brain className="h-3.5 w-3.5" /> Visual Blueprint
               </TabsTrigger>
             </>
@@ -1754,31 +1825,35 @@ function LessonAiTabs({
       >
         {lessonContent && (
           <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
-            <Button variant="outline" size="sm" onClick={() => speak(lessonContent)} className="text-xs h-8 border-[#347A3D]/30 hover:bg-[#347A3D]/10 cursor-pointer">
-              {speaking ? <VolumeX className="h-3.5 w-3.5 mr-1 text-[#FF8A45]" /> : <Volume2 className="h-3.5 w-3.5 mr-1 text-[#347A3D]" />}
+            <Button variant="outline" size="sm" onClick={() => speak(lessonContent)} className="text-xs h-8 border-[#1D4ED8]/30 hover:bg-[#1D4ED8]/10 cursor-pointer">
+              {speaking ? <VolumeX className="h-3.5 w-3.5 mr-1 text-[#FF8A45]" /> : <Volume2 className="h-3.5 w-3.5 mr-1 text-[#1D4ED8]" />}
               {speaking ? "Stop Narration" : "Listen to Notes"}
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setActiveTab("playground")}
-              className="text-xs h-8 text-[#245F30] dark:text-emerald-300 hover:bg-[#347A3D]/10 gap-1 font-semibold cursor-pointer"
-            >
-              <Code2 className="h-3.5 w-3.5" /> Open Code IDE
-            </Button>
+            {isTechCourse && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setActiveTab("playground")}
+                className="text-xs h-8 text-[#1E40AF] dark:text-emerald-300 hover:bg-[#1D4ED8]/10 gap-1 font-semibold cursor-pointer"
+              >
+                <Code2 className="h-3.5 w-3.5" /> Open Code IDE
+              </Button>
+            )}
           </div>
         )}
         {lessonContent ? (
           <InteractiveLessonContent
             content={lessonContent}
-            onRunInIde={handleRunInIde}
+            onRunInIde={isTechCourse ? handleRunInIde : undefined}
           />
         ) : (
           <div className="rounded-xl border border-dashed border-border/70 p-6 text-center text-sm text-muted-foreground space-y-2">
             <p>No written notes for this lesson yet.</p>
-            <Button size="sm" variant="outline" onClick={() => setActiveTab("playground")} className="gap-1.5 text-xs">
-              <Code2 className="h-3.5 w-3.5" /> Practice in Code IDE
-            </Button>
+            {isTechCourse && (
+              <Button size="sm" variant="outline" onClick={() => setActiveTab("playground")} className="gap-1.5 text-xs">
+                <Code2 className="h-3.5 w-3.5" /> Practice in Code IDE
+              </Button>
+            )}
           </div>
         )}
         <LessonResourcesPanel
@@ -1787,18 +1862,20 @@ function LessonAiTabs({
         />
       </TabsContent>
 
-      <TabsContent
-        value="playground"
-        forceMount
-        className={cn("pt-4", activeTab !== "playground" && "hidden")}
-      >
-        <CodePlayground
-          course={{ id: courseId, title: courseTitle, slug: courseSlug }}
-          exerciseText={exercise}
-          injectedCode={ideCode}
-          injectedLang={ideLang}
-        />
-      </TabsContent>
+      {isTechCourse && (
+        <TabsContent
+          value="playground"
+          forceMount
+          className={cn("pt-4", activeTab !== "playground" && "hidden")}
+        >
+          <CodePlayground
+            course={{ id: courseId, title: courseTitle, slug: courseSlug }}
+            exerciseText={exercise}
+            injectedCode={ideCode}
+            injectedLang={ideLang}
+          />
+        </TabsContent>
+      )}
 
       {!hasToolAccess && <LockedCourseTools />}
 
@@ -1908,11 +1985,11 @@ function LessonAiTabs({
 
 function LockedCourseTools() {
   return (
-    <div className="mt-4 rounded-2xl border border-[#DDE8DC] dark:border-border bg-gradient-to-br from-[#347A3D]/8 via-transparent to-[#FF8A45]/8 p-5 text-sm text-muted-foreground relative overflow-hidden shadow-sm group">
-      <div className="absolute inset-0 bg-gradient-to-tr from-[#347A3D]/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+    <div className="mt-4 rounded-2xl border border-[#DBEAFE] dark:border-border bg-gradient-to-br from-[#1D4ED8]/8 via-transparent to-[#FF8A45]/8 p-5 text-sm text-muted-foreground relative overflow-hidden shadow-sm group">
+      <div className="absolute inset-0 bg-gradient-to-tr from-[#1D4ED8]/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 relative z-10">
         <div className="flex items-start gap-3">
-          <div className="h-10 w-10 rounded-xl bg-[#347A3D]/15 text-[#347A3D] flex items-center justify-center shrink-0">
+          <div className="h-10 w-10 rounded-xl bg-[#1D4ED8]/15 text-[#1D4ED8] flex items-center justify-center shrink-0">
             <Lock className="h-5 w-5" />
           </div>
           <div>
@@ -1926,7 +2003,7 @@ function LockedCourseTools() {
         <Link to="/pricing" className="shrink-0 w-full sm:w-auto">
           <Button
             size="sm"
-            className="w-full bg-[#347A3D] hover:bg-[#245F30] text-white font-bold rounded-xl shadow-md hover:scale-[1.02] transition-all duration-200 cursor-pointer"
+            className="w-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold rounded-xl shadow-md hover:scale-[1.02] transition-all duration-200 cursor-pointer"
           >
             Upgrade to Pro
           </Button>

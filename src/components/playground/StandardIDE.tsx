@@ -13,14 +13,21 @@ import {
   ZoomIn,
   ZoomOut,
   X,
-  MoreHorizontal,
   Copy,
   FolderOpen,
   Terminal,
   Code2,
+  LayoutGrid,
+  Columns2,
+  Rows2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  GripVertical,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import * as ResizablePrimitive from "react-resizable-panels";
+import { DraggableWidgetGrid, type WidgetItem } from "@/components/ui/draggable-widget-grid";
+import { CopiedIcon } from "@/components/ui/animated-state-icons";
 
 interface File {
   id: string;
@@ -37,6 +44,8 @@ export function StandardIDE({
   onAddFile,
   onDeleteFile,
   onUpdateFile,
+  onDuplicateFile,
+  onReorderFiles,
   language,
   setLanguage,
   run,
@@ -53,6 +62,8 @@ export function StandardIDE({
   onAddFile: () => void;
   onDeleteFile: (id: string) => void;
   onUpdateFile: (id: string, content: string) => void;
+  onDuplicateFile?: (file: File) => void;
+  onReorderFiles?: (nextFiles: File[]) => void;
   language: string;
   setLanguage: (l: string) => void;
   run: (code: string) => void;
@@ -71,6 +82,26 @@ export function StandardIDE({
     y: number;
   } | null>(null);
   const [outputTab, setOutputTab] = useState<"output" | "terminal">("output");
+  const [showExplorer, setShowExplorer] = useState(true);
+  const [layoutMode, setLayoutMode] = useState<"standard" | "bottom" | "grid">("standard");
+  const [draggedFileId, setDraggedFileId] = useState<string | null>(null);
+  const [copiedOutput, setCopiedOutput] = useState(false);
+  const [gridWidgets, setGridWidgets] = useState<WidgetItem[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem("learnify_ide_widget_layout");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length === 3) return parsed;
+        }
+      } catch {}
+    }
+    return [
+      { id: "explorer", size: "sm", label: "File Explorer" },
+      { id: "editor", size: "lg", label: "Code Editor" },
+      { id: "output", size: "wide", label: "Output Console" },
+    ];
+  });
 
   const activeFile = files.find((f) => f.id === activeFileId) || files[0];
 
@@ -119,20 +150,28 @@ export function StandardIDE({
     (fileId: string) => {
       const file = files.find((f) => f.id === fileId);
       if (file) {
-        const newFile: File = {
-          id: Math.random().toString(),
-          name: `copy_${file.name}`,
-          path: file.path,
-          content: file.content,
-          language: file.language,
-        };
-        onAddFile();
-        // We'd need to modify the parent to support this properly
+        if (onDuplicateFile) {
+          onDuplicateFile(file);
+        } else {
+          onAddFile();
+        }
       }
       closeContextMenu();
     },
-    [files, onAddFile, closeContextMenu],
+    [files, onDuplicateFile, onAddFile, closeContextMenu],
   );
+
+  const handleDropFileOn = (targetId: string) => {
+    if (!draggedFileId || draggedFileId === targetId || !onReorderFiles) return;
+    const fromIdx = files.findIndex((f) => f.id === draggedFileId);
+    const toIdx = files.findIndex((f) => f.id === targetId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const next = [...files];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    onReorderFiles(next);
+    setDraggedFileId(null);
+  };
 
   // Get file icon based on extension
   const getFileIcon = (fileName: string) => {
@@ -170,23 +209,85 @@ export function StandardIDE({
     <div className="h-full flex flex-col bg-background">
       {/* Toolbar */}
       <div className="flex items-center gap-2 p-2 border-b bg-card flex-wrap">
-        <Button onClick={onSaveProject} disabled={saving} size="sm" variant="outline">
+        <Button
+          onClick={onSaveProject}
+          disabled={saving}
+          size="sm"
+          variant="outline"
+          className="cursor-pointer"
+        >
           {saving ? (
-            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+            <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
           ) : (
-            <Save className="h-4 w-4 mr-2" />
+            <Save className="h-4 w-4 mr-1.5 text-[#1D4ED8]" />
           )}
           Save
         </Button>
 
-        <Button onClick={onAddFile} size="sm" variant="outline">
-          <Plus className="h-4 w-4 mr-1" />
+        <Button onClick={onAddFile} size="sm" variant="outline" className="cursor-pointer">
+          <Plus className="h-4 w-4 mr-1 text-[#1D4ED8]" />
           New File
         </Button>
 
-        <div className="h-6 w-px bg-border mx-1" />
+        {!isMobile && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowExplorer((v) => !v)}
+            className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+            title={showExplorer ? "Hide Explorer" : "Show Explorer"}
+          >
+            {showExplorer ? (
+              <PanelLeftClose className="h-4 w-4" />
+            ) : (
+              <PanelLeftOpen className="h-4 w-4" />
+            )}
+          </Button>
+        )}
+
+        <div className="h-6 w-px bg-border mx-0.5 hidden sm:block" />
 
         <LanguageSelector value={language} onChange={setLanguage} />
+
+        {/* IDE Layout Switcher & Drag Customizer */}
+        {!isMobile && (
+          <div className="inline-flex items-center rounded-lg border bg-muted/40 p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setLayoutMode("standard")}
+              title="Side-by-Side Resizable IDE"
+              className={cn(
+                "px-2 py-1 rounded flex items-center gap-1 font-medium cursor-pointer",
+                layoutMode === "standard" ? "bg-[#1D4ED8] text-white" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Columns2 className="h-3 w-3" /> Split
+            </button>
+            <button
+              type="button"
+              onClick={() => setLayoutMode("bottom")}
+              title="Editor Top + Terminal Bottom"
+              className={cn(
+                "px-2 py-1 rounded flex items-center gap-1 font-medium cursor-pointer",
+                layoutMode === "bottom" ? "bg-[#1D4ED8] text-white" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Rows2 className="h-3 w-3" /> Stacked
+            </button>
+            <button
+              type="button"
+              onClick={() => setLayoutMode("grid")}
+              title="Drag & Drop Customizable Widget Grid"
+              className={cn(
+                "px-2 py-1 rounded flex items-center gap-1 font-medium cursor-pointer",
+                layoutMode === "grid" ? "bg-[#FF8A45] text-white font-semibold" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <LayoutGrid className="h-3 w-3" /> Drag Layout
+            </button>
+          </div>
+        )}
 
         {isMobile && files.length > 0 && (
           <select
@@ -234,7 +335,7 @@ export function StandardIDE({
           onClick={() => (activeFile ? run(activeFile.content || "") : runAll())}
           disabled={running || !activeFile}
           size="sm"
-          className="bg-emerald-600 hover:bg-emerald-700 text-white"
+          className="bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold cursor-pointer"
           title="Run (Ctrl+Enter)"
         >
           {running ? (
@@ -247,18 +348,144 @@ export function StandardIDE({
       </div>
 
       <div className="flex-1 overflow-hidden">
-        <ResizablePrimitive.Group orientation={isMobile ? "vertical" : "horizontal"}>
-          {/* File Explorer */}
-          {!isMobile && (
+        {layoutMode === "grid" && !isMobile ? (
+          <div className="h-full overflow-y-auto p-3 bg-muted/20">
+            <div className="flex items-center justify-between mb-2 px-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                Drag any widget card header to rearrange your IDE layout (or Alt + Arrow keys).
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => {
+                  const def: WidgetItem[] = [
+                    { id: "explorer", size: "sm", label: "File Explorer" },
+                    { id: "editor", size: "lg", label: "Code Editor" },
+                    { id: "output", size: "wide", label: "Output Console" },
+                  ];
+                  setGridWidgets(def);
+                  localStorage.removeItem("learnify_ide_widget_layout");
+                }}
+              >
+                Reset Layout
+              </Button>
+            </div>
+            <DraggableWidgetGrid
+              items={gridWidgets}
+              maxColumns={3}
+              cellSize={260}
+              gap={12}
+              radius={16}
+              onChange={(next) => {
+                setGridWidgets(next);
+                try {
+                  localStorage.setItem("learnify_ide_widget_layout", JSON.stringify(next));
+                } catch {}
+              }}
+              renderItem={(item) => {
+                if (item.id === "explorer") {
+                  return (
+                    <div className="h-full flex flex-col bg-card">
+                      <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
+                        <span className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+                          <GripVertical className="h-3.5 w-3.5 text-muted-foreground" />
+                          Explorer ({files.length})
+                        </span>
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onAddFile}>
+                          <Plus className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <div className="flex-1 overflow-y-auto p-2 space-y-1" data-no-drag>
+                        {files.map((f) => (
+                          <div
+                            key={f.id}
+                            onClick={() => openInTab(f.id)}
+                            className={cn(
+                              "flex items-center justify-between px-2 py-1.5 rounded-lg text-xs cursor-pointer",
+                              activeFile?.id === f.id
+                                ? "bg-[#1D4ED8]/15 text-[#1E40AF] dark:text-emerald-300 font-semibold"
+                                : "hover:bg-muted text-muted-foreground",
+                            )}
+                          >
+                            <span className="flex items-center gap-1.5 truncate">
+                              {getFileIcon(f.name)}
+                              <span className="truncate">{f.name}</span>
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                }
+                if (item.id === "editor") {
+                  return (
+                    <div className="h-full flex flex-col bg-card">
+                      <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
+                        <span className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+                          <GripVertical className="h-3.5 w-3.5 text-muted-foreground" />
+                          {activeFile?.name || "Editor"}
+                        </span>
+                      </div>
+                      <div className="flex-1 min-h-0" data-no-drag>
+                        {activeFile && (
+                          <CodeEditor
+                            language={language}
+                            value={activeFile.content || ""}
+                            onChange={(val) => onUpdateFile(activeFile.id, val)}
+                            fontSize={fontSize}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  );
+                }
+                return (
+                  <div className="h-full flex flex-col bg-[#1e1e1e] text-white">
+                    <div className="flex items-center justify-between px-3 py-2 border-b border-zinc-700/60 bg-[#2d2d2d]">
+                      <span className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+                        <GripVertical className="h-3.5 w-3.5 text-zinc-400" />
+                        Output / Terminal
+                      </span>
+                    </div>
+                    <div className="flex-1 overflow-hidden" data-no-drag>
+                      {output ? (
+                        <OutputConsole
+                          stdout={output.stdout}
+                          stderr={output.stderr}
+                          exitCode={output.code}
+                          executionTimeMs={timeMs}
+                          isRunning={running}
+                          onClear={() => {}}
+                        />
+                      ) : (
+                        <EmptyOutput
+                          isRunning={running}
+                          onRun={() => (activeFile ? run(activeFile.content || "") : runAll())}
+                        />
+                      )}
+                    </div>
+                  </div>
+                );
+              }}
+            />
+          </div>
+        ) : (
+        <ResizablePrimitive.Group
+          orientation={isMobile || layoutMode === "bottom" ? "vertical" : "horizontal"}
+        >
+          {/* File Explorer — percentages required in react-resizable-panels v4 */}
+          {!isMobile && showExplorer && (
             <>
-              <ResizablePrimitive.Panel defaultSize={15} minSize={10} maxSize={30}>
-                <div className="h-full border-r bg-card flex flex-col">
-                  <div className="flex items-center justify-between p-2 border-b">
+              <ResizablePrimitive.Panel defaultSize="20%" minSize="14%" maxSize="32%">
+                <div className="h-full border-r bg-card flex flex-col min-w-[160px]">
+                  <div className="flex items-center justify-between px-3 py-2 border-b">
                     <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                      <FolderOpen className="h-4 w-4" />
+                      <FolderOpen className="h-4 w-4 text-[#1D4ED8]" />
                       Explorer
                     </span>
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onAddFile}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 cursor-pointer" onClick={onAddFile} title="Add New File">
                       <Plus className="h-4 w-4" />
                     </Button>
                   </div>
@@ -266,10 +493,14 @@ export function StandardIDE({
                     {files.map((f) => (
                       <div
                         key={f.id}
+                        draggable={Boolean(onReorderFiles)}
+                        onDragStart={() => setDraggedFileId(f.id)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => handleDropFileOn(f.id)}
                         className={cn(
-                          "flex items-center justify-between group px-2 py-1.5 rounded-md cursor-pointer text-sm transition-colors",
+                          "flex items-center justify-between group px-2 py-1.5 rounded-lg cursor-pointer text-xs transition-colors",
                           activeFileId === f.id
-                            ? "bg-primary/10 text-primary font-medium"
+                            ? "bg-[#1D4ED8]/12 text-[#1E40AF] dark:text-emerald-300 font-semibold"
                             : "hover:bg-muted text-muted-foreground",
                         )}
                         onClick={() => openInTab(f.id)}
@@ -297,12 +528,12 @@ export function StandardIDE({
                   </div>
                 </div>
               </ResizablePrimitive.Panel>
-              <ResizablePrimitive.Separator className="w-1 bg-border hover:bg-primary transition-colors cursor-col-resize" />
+              <ResizablePrimitive.Separator className={layoutMode === "bottom" ? "h-1 bg-border hover:bg-[#1D4ED8] transition-colors cursor-row-resize" : "w-1.5 bg-border hover:bg-[#1D4ED8] transition-colors cursor-col-resize"} />
             </>
           )}
 
           {/* Editor with Tabs */}
-          <ResizablePrimitive.Panel defaultSize={55} minSize={30}>
+          <ResizablePrimitive.Panel defaultSize={layoutMode === "bottom" ? "65%" : "50%"} minSize="30%">
             <div className="h-full flex flex-col">
               {/* File Tabs */}
               {!isMobile && openTabs.length > 0 && (
@@ -364,10 +595,10 @@ export function StandardIDE({
               </div>
             </div>
           </ResizablePrimitive.Panel>
-          <ResizablePrimitive.Separator className="w-1 bg-border hover:bg-primary transition-colors cursor-col-resize" />
+          <ResizablePrimitive.Separator className={layoutMode === "bottom" ? "h-1.5 bg-border hover:bg-[#1D4ED8] transition-colors cursor-row-resize" : "w-1.5 bg-border hover:bg-[#1D4ED8] transition-colors cursor-col-resize"} />
 
           {/* Output / Terminal */}
-          <ResizablePrimitive.Panel defaultSize={30} minSize={20}>
+          <ResizablePrimitive.Panel defaultSize={layoutMode === "bottom" ? "35%" : "30%"} minSize="20%">
             <div className="h-full flex flex-col bg-[#1e1e1e]">
               <div className="flex items-center px-4 py-2 bg-[#2d2d2d] border-b border-zinc-700/50">
                 <Button
@@ -376,7 +607,7 @@ export function StandardIDE({
                   className={cn(
                     "h-7 px-3 text-xs font-semibold rounded-none border-b-2 -mb-[1px]",
                     outputTab === "output"
-                      ? "text-zinc-200 border-emerald-500"
+                      ? "text-zinc-200 border-[#1D4ED8]"
                       : "text-zinc-400 border-transparent hover:text-zinc-300",
                   )}
                   onClick={() => setOutputTab("output")}
@@ -389,7 +620,7 @@ export function StandardIDE({
                   className={cn(
                     "h-7 px-3 text-xs font-semibold rounded-none border-b-2 -mb-[1px]",
                     outputTab === "terminal"
-                      ? "text-zinc-200 border-emerald-500"
+                      ? "text-zinc-200 border-[#1D4ED8]"
                       : "text-zinc-400 border-transparent hover:text-zinc-300",
                   )}
                   onClick={() => setOutputTab("terminal")}
@@ -402,11 +633,15 @@ export function StandardIDE({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-6 px-2 text-xs text-zinc-400 hover:text-zinc-200"
-                    onClick={() => navigator.clipboard.writeText(output.stdout + output.stderr)}
+                    className="h-6 px-2 text-xs text-zinc-400 hover:text-zinc-200 gap-1"
+                    onClick={() => {
+                      navigator.clipboard.writeText(output.stdout + output.stderr);
+                      setCopiedOutput(true);
+                      setTimeout(() => setCopiedOutput(false), 1800);
+                    }}
                   >
-                    <Copy className="h-3 w-3 mr-1" />
-                    Copy
+                    <CopiedIcon size={14} active={copiedOutput} />
+                    <span>{copiedOutput ? "Copied" : "Copy"}</span>
                   </Button>
                 )}
               </div>
@@ -430,6 +665,7 @@ export function StandardIDE({
             </div>
           </ResizablePrimitive.Panel>
         </ResizablePrimitive.Group>
+        )}
       </div>
 
       {/* Context Menu */}

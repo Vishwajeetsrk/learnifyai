@@ -189,7 +189,7 @@ export function DailyStreakCheckIn({
           particleCount: 85,
           spread: 80,
           origin: { y: 0.65 },
-          colors: ["#347A3D", "#245F30", "#FF8A45", "#FBBF24", "#10B981"],
+          colors: ["#1D4ED8", "#1E40AF", "#FF8A45", "#FBBF24", "#10B981"],
         });
 
         localStorage.setItem(todayKey, "true");
@@ -315,8 +315,8 @@ export function DailyStreakCheckIn({
           </div>
 
           {hasCheckedIn ? (
-            <Badge className="bg-[#347A3D]/15 text-[#245F30] dark:text-emerald-300 border border-[#347A3D]/30 text-[11px] font-semibold py-0.5 px-2.5 whitespace-nowrap shrink-0">
-              <CheckCircle2 className="h-3 w-3 mr-1 text-[#347A3D]" />
+            <Badge className="bg-[#1D4ED8]/15 text-[#1E40AF] dark:text-emerald-300 border border-[#1D4ED8]/30 text-[11px] font-semibold py-0.5 px-2.5 whitespace-nowrap shrink-0">
+              <CheckCircle2 className="h-3 w-3 mr-1 text-[#1D4ED8]" />
               Completed Today
             </Badge>
           ) : (
@@ -338,7 +338,7 @@ export function DailyStreakCheckIn({
             className={cn(
               "group relative shrink-0 w-20 h-20 rounded-2xl flex flex-col items-center justify-center p-2 transition-all duration-300 shadow-sm",
               hasCheckedIn
-                ? "bg-gradient-to-b from-[#347A3D]/15 via-[#347A3D]/5 to-transparent border border-[#347A3D]/35 cursor-default"
+                ? "bg-gradient-to-b from-[#1D4ED8]/15 via-[#1D4ED8]/5 to-transparent border border-[#1D4ED8]/35 cursor-default"
                 : "bg-gradient-to-b from-[#FF8A45]/20 via-orange-500/10 to-amber-500/5 border border-[#FF8A45]/45 cursor-pointer hover:scale-105 active:scale-95"
             )}
           >
@@ -347,7 +347,7 @@ export function DailyStreakCheckIn({
               className={cn(
                 "absolute inset-0 rounded-2xl transition-opacity",
                 hasCheckedIn
-                  ? "bg-[#347A3D]/10 opacity-50"
+                  ? "bg-[#1D4ED8]/10 opacity-50"
                   : "bg-[#FF8A45]/15 group-hover:opacity-100 opacity-60 animate-pulse"
               )}
             />
@@ -358,7 +358,7 @@ export function DailyStreakCheckIn({
                 className={cn(
                   "h-8 w-8 transition-all duration-300 drop-shadow-md",
                   hasCheckedIn
-                    ? "text-[#347A3D] fill-[#347A3D]/80 scale-100"
+                    ? "text-[#1D4ED8] fill-[#1D4ED8]/80 scale-100"
                     : "text-[#FF8A45] fill-[#FF8A45] group-hover:scale-110",
                   flamePulsing && "scale-125 text-amber-400 fill-amber-400"
                 )}
@@ -373,7 +373,7 @@ export function DailyStreakCheckIn({
           <div className="flex-1 w-full min-w-0 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
               <span className="text-muted-foreground font-medium flex items-center gap-1.5 whitespace-nowrap">
-                <Calendar className="h-3.5 w-3.5 text-[#347A3D] shrink-0" />
+                <Calendar className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0" />
                 <span>This Week's Track</span>
               </span>
               <span className="text-[11px] font-mono text-muted-foreground whitespace-nowrap">
@@ -449,7 +449,7 @@ export function DailyStreakCheckIn({
 
           <div className="h-2 w-full bg-muted/60 rounded-full overflow-hidden p-0.5 border border-border/50">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#FF8A45] via-amber-400 to-[#347A3D] transition-all duration-700"
+              className="h-full rounded-full bg-gradient-to-r from-[#FF8A45] via-amber-400 to-[#1D4ED8] transition-all duration-700"
               style={{ width: `${milestoneProgress}%` }}
             />
           </div>

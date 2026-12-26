@@ -849,6 +849,37 @@ export const purchaseWithWallet = createServerFn({ method: "POST" })
     });
     if (pErr) throw new Error(pErr.message);
 
+    // 4. Credit 80% Digital Store royalty to creator/coach seller if owned
+    const { data: storeRow } = await supabaseAdmin
+      .from("store_items")
+      .select("perks")
+      .eq("id", data.perkId)
+      .maybeSingle();
+
+    const ownerTag = Array.isArray(storeRow?.perks)
+      ? storeRow.perks.find((p: string) => typeof p === "string" && p.startsWith("owner:"))
+      : null;
+    const ownerUserId = ownerTag ? ownerTag.slice("owner:".length).trim() : null;
+
+    if (ownerUserId && ownerUserId !== data.userId) {
+      const royaltyInr = Math.round(data.costInr * 0.8 * 100) / 100;
+      if (royaltyInr > 0) {
+        await supabaseAdmin.from("wallet_transactions").insert({
+          user_id: ownerUserId,
+          amount_inr: royaltyInr,
+          type: "credit",
+          status: "completed",
+          description: `Creator earning: ${data.perkName} (80% Digital Store Royalty)`,
+        });
+        await supabaseAdmin.from("notifications").insert({
+          user_id: ownerUserId,
+          title: `Digital Store Sale: +₹${royaltyInr}`,
+          body: `Someone purchased "${data.perkName}" for ₹${data.costInr}. Your 80% creator royalty (₹${royaltyInr}) has been credited to your wallet.`,
+          read: false,
+        });
+      }
+    }
+
     return { success: true };
   });
 

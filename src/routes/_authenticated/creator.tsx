@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { getCleanBannerUrl } from "@/lib/utils";
 import { getEffectiveCourseCover } from "@/components/courses/CourseCardVisual";
+import { CreatorDigitalProductsPanel } from "@/components/store/CreatorDigitalProductsPanel";
 
 export const Route = createFileRoute("/_authenticated/creator")({
   head: () => ({ meta: [{ title: "Creator Hub — Learnify AI" }] }),
@@ -310,6 +311,11 @@ function CreatorHub() {
               </ul>
             )}
           </Card>
+        </div>
+
+        {/* Creator Digital Products & 80% Store Royalties */}
+        <div className="mt-8">
+          <CreatorDigitalProductsPanel roleLabel="Creator" />
         </div>
       </div>
     </AppShell>

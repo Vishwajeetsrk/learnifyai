@@ -577,7 +577,7 @@ export function SystemHealthView() {
                       <div className="flex items-center gap-2 shrink-0">
                         <Button
                           size="sm"
-                          className="h-8 text-xs bg-[#347A3D] hover:bg-[#245F30] text-white"
+                          className="h-8 text-xs bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
                           disabled={reviewingId === req.id}
                           onClick={() => handleReviewRequest(req, "approved")}
                         >
@@ -658,7 +658,7 @@ export function SystemHealthView() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 className="text-sm font-bold flex items-center gap-2">
-                <Share2 className="h-4 w-4 text-[#347A3D]" /> Creator &amp; Coach Google Drive Access Control
+                <Share2 className="h-4 w-4 text-[#1D4ED8]" /> Creator &amp; Coach Google Drive Access Control
               </h4>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Approve, suspend, or revoke isolated Creator/Coach Google Drive accounts. Creators only ever access their own <code className="font-mono">drive.file</code> course folders.
@@ -711,7 +711,7 @@ export function SystemHealthView() {
                     {entry.suspended ? (
                       <Button
                         size="sm"
-                        className="h-8 text-xs bg-[#347A3D] hover:bg-[#245F30] text-white"
+                        className="h-8 text-xs bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
                         disabled={driveActingId === entry.userId}
                         onClick={() => handleDriveAccessAction(entry, "approve")}
                       >

@@ -2408,7 +2408,7 @@ function TemplatesScreen({
           category: "Corporate",
           bg_image_url: "",
           thumbnail_url: "",
-          theme_colors: { primary: "#064E3B", accent: "#10B981", background: "#F0FDF4", text: "#064E3B" },
+          theme_colors: { primary: "#064E3B", accent: "#10B981", background: "#EFF6FF", text: "#064E3B" },
           fields_json: null,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),

@@ -60,7 +60,7 @@ const PRESET_THEMES = [
     name: "Emerald",
     primary: "#065f46",
     accent: "#c9a84c",
-    background: "#f0fdf4",
+    background: "#EFF6FF",
     text: "#065f46",
   },
   { name: "Rose", primary: "#881337", accent: "#c9a84c", background: "#fff1f2", text: "#881337" },

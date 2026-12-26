@@ -430,7 +430,7 @@ function renderSpecificModule(
     case "coaching":
       return (
         <div className="py-8 text-center space-y-4 max-w-md mx-auto">
-          <div className="p-3.5 bg-emerald-500/10 text-[#347A3D] rounded-2xl w-14 h-14 mx-auto flex items-center justify-center">
+          <div className="p-3.5 bg-emerald-500/10 text-[#1D4ED8] rounded-2xl w-14 h-14 mx-auto flex items-center justify-center">
             <Compass className="h-7 w-7" />
           </div>
           <h3 className="font-bold text-lg">1:1 Executive Coaching</h3>
@@ -439,7 +439,7 @@ function renderSpecificModule(
           </p>
           <a
             href="/coaching"
-            className="inline-flex items-center justify-center gap-2 px-6 h-11 rounded-xl bg-[#347A3D] hover:bg-[#245F30] text-white font-semibold text-sm transition shadow-sm"
+            className="inline-flex items-center justify-center gap-2 px-6 h-11 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold text-sm transition shadow-sm"
           >
             Launch Coaching Studio <ArrowRight className="h-4 w-4" />
           </a>

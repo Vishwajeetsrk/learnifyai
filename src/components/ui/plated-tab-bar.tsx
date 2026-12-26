@@ -47,18 +47,16 @@ export function PlatedTabBar<T extends string = string>({
   const targetId = hoveredValue ?? value;
   const activeItem = items.find((i) => i.id === targetId);
 
-  const [leadGeom, setLeadGeom] = useState<Geom | null>(null);
-  const [trailGeom, setTrailGeom] = useState<Geom | null>(null);
-  const [spectral, setSpectral] = useState(false);
+  const [geom, setGeom] = useState<Geom | null>(null);
 
   const measure = (id: string): Geom | null => {
     const el = btnRefs.current[id];
-    const track = trackRef.current;
     const wrap = wrapRef.current;
-    if (!el || !track || !wrap) return null;
+    const track = trackRef.current;
+    if (!el || !wrap || !track) return null;
+    const wr = wrap.getBoundingClientRect();
     const tr = track.getBoundingClientRect();
     const br = el.getBoundingClientRect();
-    const wr = wrap.getBoundingClientRect();
     return {
       left: br.left - tr.left,
       width: br.width,
@@ -67,37 +65,38 @@ export function PlatedTabBar<T extends string = string>({
   };
 
   useLayoutEffect(() => {
-    const g = measure(targetId);
-    if (!g) return;
-    setLeadGeom(g);
-    setTrailGeom(g);
-    if (hoveredValue !== null) {
-      setSpectral(true);
-      const t = window.setTimeout(() => setSpectral(false), 380);
-      return () => window.clearTimeout(t);
-    }
-    setSpectral(false);
-  }, [targetId, hoveredValue, items.length]);
+    const update = () => {
+      const g = measure(targetId);
+      if (g) setGeom(g);
+    };
+    update();
+    const raf = requestAnimationFrame(update);
+    return () => cancelAnimationFrame(raf);
+  }, [targetId, items.length]);
 
   useEffect(() => {
-    const onResize = () => {
+    const update = () => {
       const g = measure(targetId);
-      if (g) {
-        setLeadGeom(g);
-        setTrailGeom(g);
-      }
+      if (g) setGeom(g);
     };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [targetId]);
-
-  const plateLeft =
-    leadGeom && trailGeom ? Math.min(leadGeom.left, trailGeom.left) : leadGeom?.left ?? 0;
-  const plateRight =
-    leadGeom && trailGeom
-      ? Math.max(leadGeom.left + leadGeom.width, trailGeom.left + trailGeom.width)
-      : (leadGeom?.left ?? 0) + (leadGeom?.width ?? 0);
-  const plateWidth = Math.max(0, plateRight - plateLeft);
+    window.addEventListener("resize", update);
+    const ro =
+      typeof ResizeObserver !== "undefined" && trackRef.current
+        ? new ResizeObserver(update)
+        : null;
+    if (ro && trackRef.current) ro.observe(trackRef.current);
+    let cancelled = false;
+    if (typeof document !== "undefined" && (document as any).fonts?.ready) {
+      (document as any).fonts.ready.then(() => {
+        if (!cancelled) update();
+      });
+    }
+    return () => {
+      cancelled = true;
+      window.removeEventListener("resize", update);
+      ro?.disconnect();
+    };
+  }, [targetId, items.length]);
 
   const openDropdownItem = hoveredValue ? items.find((i) => i.id === hoveredValue && i.dropdown) : undefined;
   const dropdownCenterX = openDropdownItem ? measure(openDropdownItem.id)?.centerX ?? 120 : 120;
@@ -111,45 +110,19 @@ export function PlatedTabBar<T extends string = string>({
       <div className={styles.trayShell} role="navigation" aria-label={ariaLabel}>
         <div className={styles.trayGrain} aria-hidden="true" />
         <div ref={trackRef} className={styles.track}>
-          {leadGeom && plateWidth > 0 && (
-            <>
-              <motion.div
-                className={cn(styles.plate, spectral && styles.plateSpectral)}
-                aria-hidden="true"
-                initial={false}
-                animate={{ x: plateLeft, width: plateWidth }}
-                transition={{
-                  x: { type: "spring", stiffness: 580, damping: 36, mass: 0.75 },
-                  width: { type: "spring", stiffness: 540, damping: 34, mass: 0.75 },
-                }}
-              />
-              <motion.div
-                aria-hidden="true"
-                style={{ position: "absolute", width: 0, height: 0, pointerEvents: "none" }}
-                animate={{ x: leadGeom.left, width: leadGeom.width }}
-                transition={{ type: "spring", stiffness: 620, damping: 36, mass: 0.7 }}
-                onUpdate={(latest) => {
-                  if (typeof latest.x === "number" && typeof latest.width === "number") {
-                    setLeadGeom((prev) =>
-                      prev ? { ...prev, left: latest.x as number, width: latest.width as number } : null,
-                    );
-                  }
-                }}
-              />
-              <motion.div
-                aria-hidden="true"
-                style={{ position: "absolute", width: 0, height: 0, pointerEvents: "none" }}
-                animate={{ x: trailGeom?.left ?? leadGeom.left, width: trailGeom?.width ?? leadGeom.width }}
-                transition={{ type: "spring", stiffness: 460, damping: 35, mass: 0.8 }}
-                onUpdate={(latest) => {
-                  if (typeof latest.x === "number" && typeof latest.width === "number") {
-                    setTrailGeom((prev) =>
-                      prev ? { ...prev, left: latest.x as number, width: latest.width as number } : null,
-                    );
-                  }
-                }}
-              />
-            </>
+          {geom && geom.width > 0 && (
+            <motion.div
+              className={styles.plate}
+              aria-hidden="true"
+              initial={false}
+              animate={{ x: geom.left, width: geom.width }}
+              transition={{
+                type: "spring",
+                stiffness: 700,
+                damping: 42,
+                mass: 0.6,
+              }}
+            />
           )}
 
           {items.map((item) => {

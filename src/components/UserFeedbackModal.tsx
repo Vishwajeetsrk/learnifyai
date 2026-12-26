@@ -132,7 +132,7 @@ export function UserFeedbackModal({
 
         {submitted ? (
           <div className="py-8 flex flex-col items-center justify-center text-center space-y-3">
-            <div className="h-14 w-14 rounded-full bg-emerald-500/10 text-[#347A3D] flex items-center justify-center">
+            <div className="h-14 w-14 rounded-full bg-emerald-500/10 text-[#1D4ED8] flex items-center justify-center">
               <CheckCircle2 className="h-8 w-8 text-emerald-600" />
             </div>
             <h3 className="font-bold text-base text-foreground">Message Dispatched!</h3>

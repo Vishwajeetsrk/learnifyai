@@ -682,7 +682,7 @@ function CandidateStudioDisplay({
             "h-8 text-xs font-bold rounded-xl px-3.5 cursor-pointer shadow-md transition-all",
             isRecording
               ? "bg-rose-600 hover:bg-rose-700 text-white animate-pulse"
-              : "bg-gradient-to-r from-[#347A3D] via-emerald-600 to-[#245F30] hover:from-emerald-500 hover:to-[#347A3D] text-white shadow-emerald-950/40",
+              : "bg-gradient-to-r from-[#1D4ED8] via-emerald-600 to-[#1E40AF] hover:from-emerald-500 hover:to-[#1D4ED8] text-white shadow-emerald-950/40",
           )}
           onClick={onToggleVoiceRecording}
         >
@@ -767,7 +767,7 @@ function DeviceTroubleshooterModal({
             className={cn(
               "py-1.5 px-3 rounded-lg font-semibold transition-all cursor-pointer",
               activeTab === "options"
-                ? "bg-[#347A3D] text-white shadow-sm"
+                ? "bg-[#1D4ED8] text-white shadow-sm"
                 : "text-slate-400 hover:text-slate-200",
             )}
           >
@@ -779,7 +779,7 @@ function DeviceTroubleshooterModal({
             className={cn(
               "py-1.5 px-3 rounded-lg font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5",
               activeTab === "browser-guide"
-                ? "bg-[#347A3D] text-white shadow-sm"
+                ? "bg-[#1D4ED8] text-white shadow-sm"
                 : "text-slate-400 hover:text-slate-200",
             )}
           >
@@ -813,7 +813,7 @@ function DeviceTroubleshooterModal({
                   onUseStudioMode(rememberChoice);
                   onClose();
                 }}
-                className="w-full mt-3.5 bg-gradient-to-r from-[#347A3D] via-emerald-600 to-[#245F30] hover:from-emerald-500 hover:to-[#347A3D] text-white font-bold h-10 text-xs sm:text-sm rounded-xl shadow-lg shadow-emerald-950/50 cursor-pointer"
+                className="w-full mt-3.5 bg-gradient-to-r from-[#1D4ED8] via-emerald-600 to-[#1E40AF] hover:from-emerald-500 hover:to-[#1D4ED8] text-white font-bold h-10 text-xs sm:text-sm rounded-xl shadow-lg shadow-emerald-950/50 cursor-pointer"
               >
                 <Sparkles className="h-4 w-4 mr-1.5" /> Continue in Studio Avatar Mode (No Camera Needed)
               </Button>
@@ -903,7 +903,7 @@ function DeviceTroubleshooterModal({
                 type="checkbox"
                 checked={rememberChoice}
                 onChange={(e) => setRememberChoice(e.target.checked)}
-                className="rounded border-slate-700 bg-slate-800 text-[#347A3D] focus:ring-emerald-500"
+                className="rounded border-slate-700 bg-slate-800 text-[#1D4ED8] focus:ring-emerald-500"
               />
               <span>Remember Studio Avatar Mode for future sessions</span>
             </label>
@@ -954,7 +954,7 @@ function DeviceTroubleshooterModal({
                 onClick={() => {
                   onRetryDevices(true);
                 }}
-                className="flex-1 bg-[#347A3D] hover:bg-emerald-700 text-white font-bold h-9 text-xs rounded-xl cursor-pointer shadow-md shadow-emerald-950/40"
+                className="flex-1 bg-[#1D4ED8] hover:bg-emerald-700 text-white font-bold h-9 text-xs rounded-xl cursor-pointer shadow-md shadow-emerald-950/40"
               >
                 <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Re-detect Devices
               </Button>
@@ -1898,7 +1898,7 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
   const mainContent = (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
       {/* Studio Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-3xl bg-gradient-to-r from-[#174422] via-[#245F30] to-[#174422] border border-[#347A3D]/50 shadow-xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-3xl bg-gradient-to-r from-[#0A1128] via-[#1E40AF] to-[#0A1128] border border-[#1D4ED8]/50 shadow-xl">
         <div className="flex items-center gap-3.5">
           <div className="h-12 w-12 rounded-2xl bg-white/15 border border-white/20 grid place-items-center shadow-lg shrink-0">
             <Briefcase className="h-6 w-6 text-white" />
@@ -2150,7 +2150,7 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
           <div className="flex items-center gap-3 bg-card border border-border p-3 rounded-2xl shadow-xs">
             <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-[#347A3D] to-emerald-500 rounded-full transition-all duration-500"
+                className="h-full bg-gradient-to-r from-[#1D4ED8] to-emerald-500 rounded-full transition-all duration-500"
                 style={{ width: `${((questionIndex + 1) / totalQuestions) * 100}%` }}
               />
             </div>
@@ -2445,7 +2445,7 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
 
                   <Button
                     onClick={handleNextQuestion}
-                    className="w-full h-11 font-display font-bold text-sm rounded-xl bg-gradient-to-r from-[#347A3D] via-emerald-600 to-[#245F30] hover:from-emerald-500 hover:to-[#347A3D] text-white shadow-lg cursor-pointer"
+                    className="w-full h-11 font-display font-bold text-sm rounded-xl bg-gradient-to-r from-[#1D4ED8] via-emerald-600 to-[#1E40AF] hover:from-emerald-500 hover:to-[#1D4ED8] text-white shadow-lg cursor-pointer"
                   >
                     {questionIndex + 1 >= totalQuestions ? "See Final Scorecard" : "Advance to Next Question"}{" "}
                     <ChevronRight className="h-4 w-4 ml-1.5" />
@@ -2502,7 +2502,7 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
             <div className="flex flex-wrap items-center justify-center gap-2.5 mb-8">
               <Button
                 onClick={downloadInterviewPdf}
-                className="bg-[#347A3D] hover:bg-emerald-700 text-white font-bold text-xs gap-1.5 rounded-full px-4"
+                className="bg-[#1D4ED8] hover:bg-emerald-700 text-white font-bold text-xs gap-1.5 rounded-full px-4"
               >
                 <FileDown className="h-4 w-4" /> Download PDF Report
               </Button>

@@ -418,8 +418,8 @@ export function getCourseBrands(slug?: string | null, title?: string | null): Kn
     return ["chatgpt", "claude"];
   }
 
-  // Default
-  return ["react"];
+  // Default: do not stamp React logo on non-tech / humanities / business courses
+  return [];
 }
 
 export function CourseCardVisual({
@@ -471,10 +471,10 @@ export function CourseCardVisual({
         {/* Clean brand label footer */}
         <div className="absolute bottom-2.5 inset-x-3 z-10 flex items-center justify-between text-[10px] font-semibold text-white/95 tracking-wider uppercase drop-shadow-md">
           <span className="font-display flex items-center gap-1.5">
-            <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#FF8A45] animate-pulse" />
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#00A6FB] animate-pulse" />
             Learnify AI
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-black/65 backdrop-blur-sm border border-white/20 text-white/95 font-semibold">
+          <span className="px-2 py-0.5 rounded-full bg-[#0A1128]/80 backdrop-blur-sm border border-[#00A6FB]/35 text-white font-semibold">
             {course.category || "Course"}
           </span>
         </div>

@@ -582,7 +582,7 @@ export default function StudioPage() {
                     "h-full rounded-full transition-all duration-500",
                     storageQuery.data.usedBytes / (storageQuery.data.quotaMb * 1024 * 1024) > 0.85
                       ? "bg-amber-500"
-                      : "bg-[#347A3D]",
+                      : "bg-[#1D4ED8]",
                   )}
                   style={{
                     width: `${Math.min(
@@ -621,17 +621,17 @@ export default function StudioPage() {
 
         {/* Creator Isolated Google Drive Vault Bar */}
         {driveQuery.data && (
-          <div className="mt-3 rounded-2xl border border-[#DDE8DC] dark:border-[#347A3D]/30 bg-card/85 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="mt-3 rounded-2xl border border-[#DBEAFE] dark:border-[#1D4ED8]/30 bg-card/85 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                <FolderSync className="h-4 w-4 text-[#347A3D] shrink-0" />
+                <FolderSync className="h-4 w-4 text-[#1D4ED8] shrink-0" />
                 <span>Private Google Drive Course Vault</span>
                 {driveQuery.data.suspended ? (
                   <Badge variant="destructive" className="text-[10px]">
                     Suspended by Admin
                   </Badge>
                 ) : driveQuery.data.connected ? (
-                  <Badge className="bg-[#347A3D]/15 text-[#245F30] dark:text-[#84D892] border-[#347A3D]/30 text-[10px]">
+                  <Badge className="bg-[#1D4ED8]/15 text-[#1E40AF] dark:text-[#84D892] border-[#1D4ED8]/30 text-[10px]">
                     Connected · {driveQuery.data.googleEmail}
                   </Badge>
                 ) : (
@@ -672,7 +672,7 @@ export default function StudioPage() {
                   type="button"
                   size="sm"
                   disabled={connectingDrive || driveQuery.data.suspended}
-                  className="h-9 text-xs bg-[#347A3D] hover:bg-[#245F30] text-white gap-1.5"
+                  className="h-9 text-xs bg-[#1D4ED8] hover:bg-[#1E40AF] text-white gap-1.5"
                   onClick={handleConnectMyDrive}
                 >
                   {connectingDrive ? (
@@ -1353,7 +1353,7 @@ function CourseFormDialog({
                   variant="outline"
                   disabled={autoFillingAll || !draft.title.trim()}
                   onClick={handleAiAutoFillAll}
-                  className="h-7 text-[11px] gap-1.5 border-[#347A3D]/40 bg-[#347A3D]/10 text-[#245F30] dark:text-[#84D892] hover:bg-[#347A3D]/20"
+                  className="h-7 text-[11px] gap-1.5 border-[#1D4ED8]/40 bg-[#1D4ED8]/10 text-[#1E40AF] dark:text-[#84D892] hover:bg-[#1D4ED8]/20"
                 >
                   {autoFillingAll ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2924,10 +2924,10 @@ function LessonForm({
               <label
                 title="Upload directly into your isolated Google Drive / Learnify AI Courses / <Course> folder"
                 className={cn(
-                  "h-10 px-3 text-xs shrink-0 flex items-center gap-1.5 border border-[#347A3D]/40 bg-[#347A3D]/10 text-[#245F30] dark:text-[#84D892] rounded-md font-semibold cursor-pointer transition",
+                  "h-10 px-3 text-xs shrink-0 flex items-center gap-1.5 border border-[#1D4ED8]/40 bg-[#1D4ED8]/10 text-[#1E40AF] dark:text-[#84D892] rounded-md font-semibold cursor-pointer transition",
                   uploadingVideo
                     ? "opacity-50 cursor-not-allowed bg-muted"
-                    : "hover:bg-[#347A3D]/20",
+                    : "hover:bg-[#1D4ED8]/20",
                 )}
               >
                 <FolderSync className="h-3.5 w-3.5 shrink-0" />
@@ -2983,7 +2983,7 @@ function LessonForm({
                   <button
                     type="button"
                     onClick={() => setShowVideoCheck((s) => !s)}
-                    className="text-[11px] font-semibold flex items-center gap-1 text-[#347A3D] hover:underline cursor-pointer"
+                    className="text-[11px] font-semibold flex items-center gap-1 text-[#1D4ED8] hover:underline cursor-pointer"
                   >
                     <PlayCircle className="h-3.5 w-3.5" />
                     {showVideoCheck ? "Hide Video & Audio Check" : "Test Playback & Sound"}
@@ -3111,7 +3111,7 @@ function LessonForm({
 
                   <div className="relative h-2.5 w-full rounded-full bg-muted overflow-hidden">
                     <motion.div
-                      className="h-full rounded-full bg-gradient-to-r from-[#347A3D] via-emerald-500 to-teal-400"
+                      className="h-full rounded-full bg-gradient-to-r from-[#1D4ED8] via-emerald-500 to-teal-400"
                       initial={{ width: "4%" }}
                       animate={{ width: `${Math.max(4, uploadProgress?.percent ?? 5)}%` }}
                       transition={{ duration: 0.25, ease: "easeOut" }}
@@ -3172,11 +3172,11 @@ function LessonForm({
             />
           </div>
 
-          <div className="space-y-3 sm:col-span-2 rounded-2xl border border-[#DDE8DC] dark:border-border bg-muted/15 p-4">
+          <div className="space-y-3 sm:col-span-2 rounded-2xl border border-[#DBEAFE] dark:border-border bg-muted/15 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <Label className="text-xs sm:text-sm font-bold flex items-center gap-1.5">
-                  <Paperclip className="h-3.5 w-3.5 text-[#347A3D]" />
+                  <Paperclip className="h-3.5 w-3.5 text-[#1D4ED8]" />
                   Lesson Resources (PDF, PPT, Word &amp; CheatSheets)
                 </Label>
                 <p className="text-[11px] text-muted-foreground">
@@ -3184,7 +3184,7 @@ function LessonForm({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#347A3D]/35 bg-[#347A3D]/10 text-[#245F30] dark:text-emerald-300 text-xs font-semibold hover:bg-[#347A3D]/20 cursor-pointer transition-colors">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#1D4ED8]/35 bg-[#1D4ED8]/10 text-[#1E40AF] dark:text-emerald-300 text-xs font-semibold hover:bg-[#1D4ED8]/20 cursor-pointer transition-colors">
                   {uploadingResource ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
@@ -3279,7 +3279,7 @@ function LessonForm({
                           ]);
                           toast.success(`Attached CheatSheet: ${cs.title}`);
                         }}
-                        className="text-left rounded-lg border border-border/70 p-2 hover:border-[#347A3D] hover:bg-[#347A3D]/5 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                        className="text-left rounded-lg border border-border/70 p-2 hover:border-[#1D4ED8] hover:bg-[#1D4ED8]/5 transition-colors flex items-center justify-between gap-2 cursor-pointer"
                       >
                         <div className="min-w-0">
                           <p className="text-xs font-semibold truncate">{cs.title}</p>
@@ -3287,7 +3287,7 @@ function LessonForm({
                             {cs.data?.sections?.length ?? 0} sections · {cs.data?.level || "Study"}
                           </p>
                         </div>
-                        <Plus className="h-3.5 w-3.5 text-[#347A3D] shrink-0" />
+                        <Plus className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0" />
                       </button>
                     ))}
                   </div>
@@ -3307,7 +3307,7 @@ function LessonForm({
                     className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-background px-3 py-2 text-xs"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="px-1.5 py-0.5 rounded bg-[#347A3D]/12 text-[#245F30] dark:text-emerald-300 font-bold text-[10px] uppercase shrink-0">
+                      <span className="px-1.5 py-0.5 rounded bg-[#1D4ED8]/12 text-[#1E40AF] dark:text-emerald-300 font-bold text-[10px] uppercase shrink-0">
                         {item.kind}
                       </span>
                       <span className="font-medium truncate">{item.title}</span>
@@ -4161,7 +4161,7 @@ function YouTubeToolbar({ courseId, onDone }: { courseId: string; onDone: () => 
           Pull transcripts &amp; summarize into lesson content
         </label>
         <div className="flex items-center gap-1.5 text-xs">
-          <Languages className="h-3.5 w-3.5 text-[#347A3D]" />
+          <Languages className="h-3.5 w-3.5 text-[#1D4ED8]" />
           <select
             value={targetLanguage}
             onChange={(e) => setTargetLanguage(e.target.value)}

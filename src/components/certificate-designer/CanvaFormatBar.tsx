@@ -586,7 +586,7 @@ export function CanvaFormatBar({
               <PopoverContent className="w-56 p-3" align="start">
                 <div className="text-[11px] font-semibold text-slate-500 mb-2">Background Color</div>
                 <div className="grid grid-cols-8 gap-1 mb-2">
-                  {["#FFFFFF", "#FAF8F5", "#F8FAFC", "#F0FDF4", "#FFFBEB", "#F5F3FF", "#0A1628", "#020617"].map((c) => (
+                  {["#FFFFFF", "#FAF8F5", "#F8FAFC", "#EFF6FF", "#FFFBEB", "#F5F3FF", "#0A1628", "#020617"].map((c) => (
                     <button
                       key={c}
                       onClick={() => onUpdateDesign({ bg_color: c })}

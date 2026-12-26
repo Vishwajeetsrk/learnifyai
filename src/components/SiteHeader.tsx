@@ -151,14 +151,14 @@ export function SiteHeader() {
           <span className="font-display font-bold text-xs uppercase tracking-wider text-foreground">
             Featured Live Projects
           </span>
-          <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-[#347A3D]/15 text-[#245F30] dark:text-emerald-300">
+          <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-[#1D4ED8]/15 text-[#1E40AF] dark:text-[#38BDF8]">
             48 Live
           </span>
         </div>
         <Link
           to="/projects"
           onClick={() => setHoveredNav(null)}
-          className="text-[11px] font-semibold text-[#347A3D] dark:text-emerald-400 hover:underline flex items-center gap-1"
+          className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#38BDF8] hover:underline flex items-center gap-1"
         >
           All Projects <ArrowRight className="w-3 h-3" />
         </Link>
@@ -172,7 +172,7 @@ export function SiteHeader() {
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => setHoveredNav(null)}
-            className="group relative block aspect-video rounded-xl overflow-hidden border border-border/70 hover:border-[#347A3D] transition-all duration-200 shadow-sm hover:shadow-md bg-muted/30"
+            className="group relative block aspect-video rounded-xl overflow-hidden border border-border/70 hover:border-[#1D4ED8] transition-all duration-200 shadow-sm hover:shadow-md bg-muted/30"
             title={p.title}
           >
             <img
@@ -195,7 +195,7 @@ export function SiteHeader() {
             key={item.label}
             to={item.url as any}
             onClick={() => setHoveredNav(null)}
-            className="text-xs lg:text-sm font-medium text-muted-foreground hover:text-[#245F30] dark:hover:text-emerald-300 px-2 py-1 rounded-lg hover:bg-[#347A3D]/10 transition-colors"
+            className="text-xs lg:text-sm font-medium text-muted-foreground hover:text-[#1E40AF] dark:hover:text-[#38BDF8] px-2 py-1 rounded-lg hover:bg-[#1D4ED8]/10 transition-colors"
           >
             {item.label}
           </Link>
@@ -214,7 +214,7 @@ export function SiteHeader() {
           onClick={() => setHoveredNav(null)}
           className="block p-2 rounded-lg bg-muted/40 hover:bg-muted/70 transition border border-border/50 group"
         >
-          <div className="text-xs font-semibold text-foreground group-hover:text-[#347A3D] dark:group-hover:text-emerald-400 transition-colors line-clamp-1">
+          <div className="text-xs font-semibold text-foreground group-hover:text-[#1D4ED8] dark:group-hover:text-[#38BDF8] transition-colors line-clamp-1">
             The Ultimate Guide to Free Courses &amp; Certificates
           </div>
           <div className="flex items-center gap-2 mt-1 text-[10px] text-muted-foreground font-mono">
@@ -225,11 +225,11 @@ export function SiteHeader() {
         <Link
           to="/career-studio"
           onClick={() => setHoveredNav(null)}
-          className="block p-2 rounded-lg bg-[#347A3D]/8 hover:bg-[#347A3D]/14 transition border border-[#347A3D]/25 group"
+          className="block p-2 rounded-lg bg-[#1D4ED8]/8 hover:bg-[#1D4ED8]/14 transition border border-[#1D4ED8]/25 group"
         >
-          <div className="text-xs font-semibold text-foreground group-hover:text-[#245F30] dark:group-hover:text-emerald-300 transition-colors flex items-center justify-between">
+          <div className="text-xs font-semibold text-foreground group-hover:text-[#1E40AF] dark:group-hover:text-[#38BDF8] transition-colors flex items-center justify-between">
             <span>Career Studio Playbook</span>
-            <ArrowRight className="w-3 h-3 text-[#347A3D] dark:text-emerald-400 transition-transform group-hover:translate-x-0.5" />
+            <ArrowRight className="w-3 h-3 text-[#1D4ED8] dark:text-[#38BDF8] transition-transform group-hover:translate-x-0.5" />
           </div>
           <div className="text-[10px] text-muted-foreground mt-0.5">
             6 AI Tools · ATS, Interview STAR, Roadmaps &amp; Trackers

@@ -33,8 +33,8 @@ interface ConceptGraphProps {
 }
 
 const TYPE_COLORS: Record<string, string> = {
-  core: "#347A3D",
-  prerequisite: "#245F30",
+  core: "#1D4ED8",
+  prerequisite: "#1E40AF",
   example: "#10b981",
   definition: "#FF8A45",
   application: "#0ea5e9",
@@ -50,7 +50,7 @@ const TYPE_ICONS: Record<string, React.ReactNode> = {
 };
 
 function ConceptNode({ data }: { data: any }) {
-  const color = TYPE_COLORS[data.type] || "#426448";
+  const color = TYPE_COLORS[data.type] || "#475569";
   return (
     <div
       className="px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl border-2 shadow-md backdrop-blur-sm bg-card/95 transition-transform hover:scale-[1.02]"
@@ -129,9 +129,9 @@ export function ConceptGraph({
         target: e.to,
         label: e.label,
         animated: true,
-        style: { stroke: "#347A3D", strokeWidth: 1.75 },
-        markerEnd: { type: MarkerType.ArrowClosed, color: "#347A3D" },
-        labelStyle: { fontSize: 10, fontWeight: 600, fill: "#347A3D" },
+        style: { stroke: "#1D4ED8", strokeWidth: 1.75 },
+        markerEnd: { type: MarkerType.ArrowClosed, color: "#1D4ED8" },
+        labelStyle: { fontSize: 10, fontWeight: 600, fill: "#1D4ED8" },
         labelBgStyle: { fill: "rgba(255,252,248,0.88)" },
       })),
     [rawEdges],
@@ -148,7 +148,7 @@ export function ConceptGraph({
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64 text-muted-foreground gap-2 rounded-xl border border-border/60 bg-muted/20">
-        <Loader2 className="h-5 w-5 animate-spin text-[#347A3D]" />
+        <Loader2 className="h-5 w-5 animate-spin text-[#1D4ED8]" />
         <span className="text-sm font-medium">Generating concept map...</span>
       </div>
     );
@@ -157,14 +157,14 @@ export function ConceptGraph({
   if (!rawNodes.length) {
     return (
       <div className="flex flex-col items-center justify-center h-64 text-muted-foreground gap-3 rounded-xl border border-dashed border-border/70 bg-muted/15 p-4 text-center">
-        <Brain className="h-10 w-10 text-[#347A3D]/40" />
+        <Brain className="h-10 w-10 text-[#1D4ED8]/40" />
         <span className="text-sm font-medium">No concept map generated yet</span>
         {onRegenerate && (
           <Button
             variant="outline"
             size="sm"
             onClick={onRegenerate}
-            className="border-[#347A3D]/40 text-[#347A3D] hover:bg-[#347A3D]/10 cursor-pointer"
+            className="border-[#1D4ED8]/40 text-[#1D4ED8] hover:bg-[#1D4ED8]/10 cursor-pointer"
           >
             Generate Concept Map
           </Button>
@@ -174,10 +174,10 @@ export function ConceptGraph({
   }
 
   return (
-    <div className="relative rounded-xl border border-[#DDE8DC] dark:border-border overflow-hidden bg-background/80 shadow-xs">
+    <div className="relative rounded-xl border border-[#DBEAFE] dark:border-border overflow-hidden bg-background/80 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-border/60 bg-muted/30">
         <span className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[#347A3D]" />
+          <span className="h-2 w-2 rounded-full bg-[#1D4ED8]" />
           {rawNodes.length} concepts &middot; {rawEdges.length} relationships
         </span>
         <div className="flex items-center gap-2 flex-wrap">
@@ -215,8 +215,8 @@ export function ConceptGraph({
           <Background color="#94a3b8" gap={20} size={1} />
           <MiniMap
             className="hidden sm:block !border-border !rounded-lg !bg-card/90"
-            nodeColor="#347A3D"
-            maskColor="rgba(23, 68, 34, 0.14)"
+            nodeColor="#1D4ED8"
+            maskColor="rgba(10,17,40, 0.14)"
           />
         </ReactFlow>
       </div>

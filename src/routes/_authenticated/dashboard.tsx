@@ -211,8 +211,8 @@ function DashboardPage() {
       <div className="px-4 sm:px-6 lg:px-10 py-8 max-w-6xl">
         <div className="flex flex-col lg:flex-row items-start gap-6 mb-8">
           {/* Resume Learning Hero */}
-          <div className="flex-1 w-full bg-gradient-to-br from-[#174422] via-[#1c5229] to-[#245F30] text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-[#347A3D]/45 relative overflow-hidden group">
-            <div className="absolute inset-0 bg-gradient-to-r from-[#347A3D]/20 via-transparent to-[#FF8A45]/10 transition-opacity group-hover:opacity-100 opacity-70 pointer-events-none" />
+          <div className="flex-1 w-full bg-gradient-to-br from-[#0A1128] via-[#1c5229] to-[#1E40AF] text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-[#1D4ED8]/45 relative overflow-hidden group">
+            <div className="absolute inset-0 bg-gradient-to-r from-[#1D4ED8]/20 via-transparent to-[#FF8A45]/10 transition-opacity group-hover:opacity-100 opacity-70 pointer-events-none" />
             <div className="relative z-10 flex flex-col justify-between gap-5">
               <div>
                 <h1 className="text-2xl sm:text-4xl font-display font-bold tracking-tight mb-1.5 text-white">
@@ -311,9 +311,9 @@ function DashboardPage() {
                     >
                       <Button
                         variant="secondary"
-                        className="rounded-full shadow-lg gap-2 text-[#174422] font-bold bg-white hover:bg-emerald-50 w-full sm:w-auto hover:scale-105 transition duration-200 cursor-pointer"
+                        className="rounded-full shadow-lg gap-2 text-[#0A1128] font-bold bg-white hover:bg-emerald-50 w-full sm:w-auto hover:scale-105 transition duration-200 cursor-pointer"
                       >
-                        <PlayCircle className="h-4 w-4 text-[#347A3D]" /> Continue
+                        <PlayCircle className="h-4 w-4 text-[#1D4ED8]" /> Continue
                       </Button>
                     </Link>
                   </div>
@@ -462,7 +462,7 @@ function DashboardPage() {
                       className="w-full max-w-[2rem] bg-muted/50 rounded-t-md relative group flex flex-col justify-end h-full"
                     >
                       <div
-                        className="w-full bg-[#347A3D] rounded-t-md transition-all duration-500"
+                        className="w-full bg-[#1D4ED8] rounded-t-md transition-all duration-500"
                         style={{ height: `${Math.max(val, 8)}%` }}
                       />
                       <span className="text-[10px] text-muted-foreground absolute -bottom-5 left-1/2 -translate-x-1/2 font-medium">
@@ -490,11 +490,11 @@ function DashboardPage() {
             </div>
 
             {/* AI Credit Meter Card */}
-            <div className="bg-card border border-[#DDE8DC] dark:border-border rounded-3xl p-5 sm:p-6 shadow-card hover:shadow-md transition-all duration-200 relative overflow-hidden group">
-              <div className="absolute inset-0 bg-gradient-to-tr from-[#347A3D]/6 via-transparent to-[#FF8A45]/5 opacity-70 pointer-events-none" />
+            <div className="bg-card border border-[#DBEAFE] dark:border-border rounded-3xl p-5 sm:p-6 shadow-card hover:shadow-md transition-all duration-200 relative overflow-hidden group">
+              <div className="absolute inset-0 bg-gradient-to-tr from-[#1D4ED8]/6 via-transparent to-[#FF8A45]/5 opacity-70 pointer-events-none" />
               <div className="flex items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#347A3D]" />
+                  <Sparkles className="h-4 w-4 text-[#1D4ED8]" />
                   <h3 className="font-semibold text-sm text-card-foreground">AI Credits Usage</h3>
                 </div>
                 {creditsQ.data && (creditsQ.data.credits_remaining ?? 500) < 100 && (

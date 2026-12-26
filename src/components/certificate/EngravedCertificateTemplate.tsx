@@ -620,7 +620,7 @@ export const EngravedCertificateTemplate = React.forwardRef<
               className="h-8 px-2.5 text-[11px] font-medium gap-1.5 border border-border/60"
               title="Editing & downloads are restricted to Admin on specimen preview"
             >
-              <Lock className="h-3 w-3 text-[#347A3D]" />
+              <Lock className="h-3 w-3 text-[#1D4ED8]" />
               <span>Admin Lock Active</span>
             </Badge>
           )}

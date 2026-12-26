@@ -119,7 +119,7 @@ const TEMPLATE_PRESETS = [
     category: "Executive & Sustainability",
     bg_color: "#052E16",
     accent_color: "#10B981",
-    text_color: "#F0FDF4",
+    text_color: "#EFF6FF",
     font_family: "Cinzel",
     border_style: "ornate",
     border_width: 8,

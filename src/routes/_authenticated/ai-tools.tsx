@@ -84,7 +84,7 @@ const TOOLS: {
     title: "Quiz Generator",
     tagline: "Custom MCQs with instant grading.",
     icon: Brain,
-    gradient: "from-[#347A3D]/12 to-emerald-500/5",
+    gradient: "from-[#1D4ED8]/12 to-emerald-500/5",
     category: "code",
   },
   {
@@ -100,7 +100,7 @@ const TOOLS: {
     title: "Career Coach",
     tagline: "12-week roadmap, salaries, portfolio plan.",
     icon: Briefcase,
-    gradient: "from-[#347A3D]/12 to-teal-500/5",
+    gradient: "from-[#1D4ED8]/12 to-teal-500/5",
     category: "career",
   },
   {
@@ -108,7 +108,7 @@ const TOOLS: {
     title: "Smart Reminders",
     tagline: "Schedule study reminders with email + inbox.",
     icon: BellRing,
-    gradient: "from-[#245F30]/12 to-sky-500/5",
+    gradient: "from-[#1E40AF]/12 to-sky-500/5",
     category: "career",
   },
   {
@@ -124,7 +124,7 @@ const TOOLS: {
     title: "Auto Flashcards",
     tagline: "Active-recall cards on any topic.",
     icon: Layers,
-    gradient: "from-[#347A3D]/12 to-lime-500/5",
+    gradient: "from-[#1D4ED8]/12 to-lime-500/5",
     category: "learning",
     isNew: true,
   },
@@ -133,7 +133,7 @@ const TOOLS: {
     title: "Cheat Sheet Generator",
     tagline: "Generate topic summaries with key points, comparisons, and quizzes.",
     icon: FileText,
-    gradient: "from-[#174422]/12 to-[#347A3D]/5",
+    gradient: "from-[#0A1128]/12 to-[#1D4ED8]/5",
     category: "learning",
     isNew: true,
   },
@@ -211,15 +211,15 @@ function AIToolsPage() {
           <TabsContent value="unpack" className="pt-6">
             {/* Admin Access Controls Banner */}
             {isAdmin && (
-              <div className="mb-6 p-4 rounded-2xl border border-[#347A3D]/35 bg-gradient-to-r from-[#347A3D]/12 via-card to-[#FF8A45]/10 flex items-center justify-between gap-4 flex-wrap shadow-xs">
+              <div className="mb-6 p-4 rounded-2xl border border-[#1D4ED8]/35 bg-gradient-to-r from-[#1D4ED8]/12 via-card to-[#FF8A45]/10 flex items-center justify-between gap-4 flex-wrap shadow-xs">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-[#347A3D] text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                  <div className="w-9 h-9 rounded-xl bg-[#1D4ED8] text-white flex items-center justify-center font-bold text-xs shadow-xs">
                     ADM
                   </div>
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-bold text-foreground">Admin Control: Unpack Anything Studio</span>
-                      <Badge className="bg-[#347A3D]/15 text-[#245F30] dark:text-emerald-300 border-[#347A3D]/30 text-[10px] font-bold">
+                      <Badge className="bg-[#1D4ED8]/15 text-[#1E40AF] dark:text-emerald-300 border-[#1D4ED8]/30 text-[10px] font-bold">
                         Super Admin Access
                       </Badge>
                     </div>
@@ -240,8 +240,8 @@ function AIToolsPage() {
                     className={cn(
                       "h-8 text-xs font-semibold gap-1.5 cursor-pointer",
                       unpackReleasedToAll
-                        ? "bg-[#347A3D] hover:bg-[#245F30] text-white"
-                        : "border-[#347A3D]/40 text-[#245F30] dark:text-emerald-300 hover:bg-[#347A3D]/10",
+                        ? "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
+                        : "border-[#1D4ED8]/40 text-[#1E40AF] dark:text-emerald-300 hover:bg-[#1D4ED8]/10",
                     )}
                   >
                     <Sparkles className="w-3.5 h-3.5 text-[#FF8A45]" />
@@ -355,8 +355,8 @@ function AIToolsPage() {
                     )}
                   >
                     <div className="flex items-start gap-3 w-full">
-                      <div className="h-10 w-10 rounded-xl bg-[#347A3D]/15 border border-[#347A3D]/25 grid place-items-center shrink-0">
-                        <Icon className="h-5 w-5 text-[#347A3D] dark:text-[#84D892]" />
+                      <div className="h-10 w-10 rounded-xl bg-[#1D4ED8]/15 border border-[#1D4ED8]/25 grid place-items-center shrink-0">
+                        <Icon className="h-5 w-5 text-[#1D4ED8] dark:text-[#84D892]" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -371,7 +371,7 @@ function AIToolsPage() {
                           {t.tagline}
                         </p>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-[#347A3D] transition shrink-0" />
+                      <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-[#1D4ED8] transition shrink-0" />
                     </div>
                     <div className="w-full mt-4 pt-2.5 border-t border-border/20 flex items-center justify-between text-[10px] text-muted-foreground">
                       <span className="capitalize">{t.category} suite</span>
@@ -693,8 +693,8 @@ function HistoryFlashcardPreview({ cards }: { cards: Array<{ front: string; back
             className={cn(
               "text-left rounded-xl border p-4 transition-all min-h-[120px] flex flex-col justify-between cursor-pointer shadow-xs",
               isFlipped
-                ? "border-[#347A3D]/60 bg-[#347A3D]/10"
-                : "border-border bg-card hover:border-[#347A3D]/40",
+                ? "border-[#1D4ED8]/60 bg-[#1D4ED8]/10"
+                : "border-border bg-card hover:border-[#1D4ED8]/40",
             )}
           >
             <div className="flex items-center justify-between gap-2 mb-2">

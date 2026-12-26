@@ -295,11 +295,11 @@ const CSS = `
   --tui-face: #ffffff;
   --tui-face-hi: #f8fafc;
   --tui-face-lo: #f1f5f9;
-  --tui-well: #f4f8f4;
-  --tui-skirt: #DDE8DC;
+  --tui-well: #EFF6FF;
+  --tui-skirt: #DBEAFE;
   --tui-ink: #0A1128;
   --tui-ink-2: #475569;
-  --tui-rule: rgb(52 122 61 / 0.12);
+  --tui-rule: rgb(29 78 216 / 0.12);
   --tui-cap: #0A1128;
   --tui-cap-hi: #1e293b;
   --tui-cap-skirt: #cbd5e1;
@@ -309,24 +309,24 @@ const CSS = `
   --tui-sh: 36 82 45;
   --tui-sh-a: 0.14;
   --tui-grain: 0.5;
-  --tui-focus: #347A3D;
+  --tui-focus: #1D4ED8;
   --tui-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --tui-well-fill: linear-gradient(to bottom, #f0f7f1, #e8f3ea 55%);
   --tui-raised:
-    0 0 0 1px #DDE8DC,
-    0 1px 2px rgb(36 82 45 / 0.05),
-    0 8px 24px -6px rgb(36 82 45 / 0.08);
+    0 0 0 1px #DBEAFE,
+    0 1px 2px rgb(10 17 40 / 0.05),
+    0 8px 24px -6px rgb(10 17 40 / 0.08);
   --tui-inset:
     inset 0 2px 4px rgb(0 0 0 / 0.05),
-    inset 0 0 0 1px #DDE8DC;
+    inset 0 0 0 1px #DBEAFE;
   --tui-pressed:
     inset 0 3px 6px rgb(0 0 0 / 0.12);
 
   --fq-paper: #ffffff;
   --fq-type: #0A1128;
-  --fq-type-2: #347A3D;
-  --fq-rule: rgb(52 122 61 / 0.08);
-  --fq-rule-2: rgb(52 122 61 / 0.22);
+  --fq-type-2: #1D4ED8;
+  --fq-rule: rgb(29 78 216 / 0.08);
+  --fq-rule-2: rgb(29 78 216 / 0.22);
   --fq-drop: rgb(36 95 48 / 0.1);
   --fq-sans: var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, sans-serif);
   --fq-type-face: var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, sans-serif);
@@ -396,7 +396,7 @@ const CSS = `
   font: 700 12px/1.2 var(--font-display, "Space Grotesk", sans-serif);
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #347A3D;
+  color: #1D4ED8;
 }
 .fq[data-finish='graphite'] .fq-head .fq-label {
   color: #4ADE80;
@@ -441,7 +441,7 @@ const CSS = `
   border-radius: 8px 8px 3px 3px;
   background: var(--fq-paper);
   color: var(--fq-type);
-  border: 1px solid rgb(52 122 61 / 0.18);
+  border: 1px solid rgb(29 78 216 / 0.18);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.8),
     0 2px 6px var(--fq-drop);
@@ -453,7 +453,7 @@ const CSS = `
 }
 .fq-card:not([open]):hover {
   transform: translateY(-3px);
-  border-color: #347A3D;
+  border-color: #1D4ED8;
 }
 .fq[data-finish='graphite'] .fq-card:not([open]):hover {
   border-color: #4ADE80;
@@ -462,10 +462,10 @@ const CSS = `
   z-index: 2;
   margin-top: 14px;
   transform: translateY(-6px);
-  border-color: #347A3D;
+  border-color: #1D4ED8;
   box-shadow:
     0 12px 28px -8px var(--fq-drop),
-    0 0 0 1px #347A3D;
+    0 0 0 1px #1D4ED8;
 }
 .fq[data-finish='graphite'] .fq-card[open] {
   border-color: #4ADE80;
@@ -528,13 +528,13 @@ const CSS = `
   height: 22px;
   padding: 3px 12px 0;
   border-radius: 6px 6px 0 0;
-  background: #f0fdf4;
-  border: 1px solid #DDE8DC;
+  background: #EFF6FF;
+  border: 1px solid #DBEAFE;
   border-bottom: none;
   font: 700 11px/16px var(--font-display, "Space Grotesk", sans-serif);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #245F30;
+  color: #1E40AF;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -595,13 +595,13 @@ const CSS = `
   min-width: 140px;
   padding: 5px 16px 4px;
   border-radius: 4px;
-  background: #f0fdf4;
-  border: 1px solid #DDE8DC;
+  background: #EFF6FF;
+  border: 1px solid #DBEAFE;
   font: 700 11px/16px var(--font-display, "Space Grotesk", sans-serif);
   letter-spacing: 0.1em;
   text-align: center;
   text-transform: uppercase;
-  color: #245F30;
+  color: #1E40AF;
 }
 .fq[data-finish='graphite'] .fq-holder-card {
   background: #11281A;
@@ -637,18 +637,18 @@ const CSS = `
   font: 700 14px/1 var(--font-display, "Space Grotesk", sans-serif);
   color: #ffffff !important;
   text-decoration: none;
-  background: linear-gradient(135deg, #347A3D, #245F30);
+  background: linear-gradient(135deg, #1D4ED8, #1E40AF);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 3px 0 #174422,
-    0 4px 12px rgba(52, 122, 61, 0.35);
+    0 3px 0 #0A1128,
+    0 4px 12px rgba(29,78,216, 0.35);
   transition: transform 70ms var(--tui-ease), box-shadow 70ms var(--tui-ease), background 150ms ease;
 }
 .fq-key:hover {
-  background: linear-gradient(135deg, #3d8f47, #245F30);
+  background: linear-gradient(135deg, #2563EB, #1E40AF);
   transform: translateY(-1px);
 }
-.fq-key:active { transform: translateY(2px); box-shadow: 0 1px 0 #174422; }
+.fq-key:active { transform: translateY(2px); box-shadow: 0 1px 0 #0A1128; }
 .fq-key:focus-visible { outline: 2px solid var(--tui-focus); outline-offset: 3px; }
 
 @container fq (max-width: 959px) {

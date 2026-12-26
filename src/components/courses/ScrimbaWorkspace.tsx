@@ -1976,7 +1976,7 @@ export function ScrimbaWorkspace({
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <Badge
             variant="outline"
-            className="hidden md:inline-flex bg-[#347A3D]/20 text-[#B8F2C0] border-[#347A3D]/50 text-[10px] font-mono px-2 py-0.5 font-bold"
+            className="hidden md:inline-flex bg-[#1D4ED8]/20 text-[#B8F2C0] border-[#1D4ED8]/50 text-[10px] font-mono px-2 py-0.5 font-bold"
           >
             <CheckCircle2 className="h-3 w-3 mr-1 text-[#84D892]" />
             Watch &amp; Code Ready
@@ -1987,7 +1987,7 @@ export function ScrimbaWorkspace({
             onClick={() => setShowExplainModal(true)}
             size="sm"
             variant="outline"
-            className="h-7 px-2.5 text-[11px] font-bold gap-1 bg-slate-900 text-[#84D892] border-[#347A3D]/50 hover:bg-[#347A3D]/20 hover:text-white cursor-pointer"
+            className="h-7 px-2.5 text-[11px] font-bold gap-1 bg-slate-900 text-[#84D892] border-[#1D4ED8]/50 hover:bg-[#1D4ED8]/20 hover:text-white cursor-pointer"
           >
             <HelpCircle className="h-3.5 w-3.5 text-[#FF8A45]" />
             <span>EXPLAIN</span>
@@ -2481,7 +2481,7 @@ export function ScrimbaWorkspace({
                             toast.success("Challenge passed! Resuming lesson.");
                             speakText("Awesome work solving that challenge! Resuming the lesson.");
                           }}
-                          className="h-7 text-xs bg-[#347A3D] hover:bg-[#245F30] text-white font-bold shadow-md gap-1 cursor-pointer"
+                          className="h-7 text-xs bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold shadow-md gap-1 cursor-pointer"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           I Solved It! (Run &amp; Test)
@@ -2497,9 +2497,9 @@ export function ScrimbaWorkspace({
             {showIntroBumper && (
               <div
                 onClick={() => setShowIntroBumper(false)}
-                className="absolute inset-3 sm:inset-4 z-20 rounded-2xl border border-[#84D892]/30 bg-gradient-to-br from-[#174422]/95 via-[#245F30]/95 to-[#0A1910]/95 p-4 sm:p-6 text-white flex flex-col justify-between gap-3 shadow-2xl backdrop-blur-md cursor-pointer animate-in fade-in zoom-in-95 duration-300 overflow-y-auto"
+                className="absolute inset-3 sm:inset-4 z-20 rounded-2xl border border-[#84D892]/30 bg-gradient-to-br from-[#0A1128]/95 via-[#1E40AF]/95 to-[#0A1910]/95 p-4 sm:p-6 text-white flex flex-col justify-between gap-3 shadow-2xl backdrop-blur-md cursor-pointer animate-in fade-in zoom-in-95 duration-300 overflow-y-auto"
               >
-                <div className="flex flex-wrap justify-between items-center gap-2 text-[10px] tracking-widest uppercase font-mono font-bold text-[#DDE8DC]">
+                <div className="flex flex-wrap justify-between items-center gap-2 text-[10px] tracking-widest uppercase font-mono font-bold text-[#DBEAFE]">
                   <div className="flex items-center gap-2">
                     <Logo markOnly height="h-4" />
                     <span className="font-bold text-white tracking-wider font-display">LEARNIFY AI</span>
@@ -2511,7 +2511,7 @@ export function ScrimbaWorkspace({
                   <h2 className="text-lg sm:text-2xl font-extrabold font-display tracking-tight text-white drop-shadow-md break-words leading-snug">
                     {lessonTitle}
                   </h2>
-                  <p className="text-xs font-semibold text-[#DDE8DC]/90">
+                  <p className="text-xs font-semibold text-[#DBEAFE]/90">
                     Teacher: {instructorName} · Language: {selectedLanguage.toUpperCase()}
                   </p>
                 </div>
@@ -2814,7 +2814,7 @@ export function ScrimbaWorkspace({
             {/* Play / Pause Toggle */}
             <button
               onClick={togglePlayPause}
-              className="w-8 h-8 rounded-lg bg-[#347A3D] hover:bg-[#245F30] text-white flex items-center justify-center font-bold transition shadow-sm cursor-pointer"
+              className="w-8 h-8 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white flex items-center justify-center font-bold transition shadow-sm cursor-pointer"
             >
               {isPlaying ? <Pause className="h-4 w-4 fill-white" /> : <Play className="h-4 w-4 fill-white ml-0.5" />}
             </button>
@@ -2927,7 +2927,7 @@ export function ScrimbaWorkspace({
               size="sm"
               onClick={handleDownloadMp4}
               disabled={isExportingVideo}
-              className="h-7 px-2.5 bg-[#347A3D] hover:bg-[#245F30] text-white font-bold text-[10px] gap-1 shadow-sm transition-all cursor-pointer shrink-0"
+              className="h-7 px-2.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-[10px] gap-1 shadow-sm transition-all cursor-pointer shrink-0"
               title="Download interactive lesson as MP4 video"
             >
               {isExportingVideo ? (
