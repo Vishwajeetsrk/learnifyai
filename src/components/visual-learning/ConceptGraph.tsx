@@ -33,11 +33,11 @@ interface ConceptGraphProps {
 }
 
 const TYPE_COLORS: Record<string, string> = {
-  core: "#8b5cf6",
-  prerequisite: "#3b82f6",
+  core: "#347A3D",
+  prerequisite: "#245F30",
   example: "#10b981",
-  definition: "#f59e0b",
-  application: "#ec4899",
+  definition: "#FF8A45",
+  application: "#0ea5e9",
 };
 
 const ICON_SIZE = "h-4 w-4";
@@ -50,37 +50,43 @@ const TYPE_ICONS: Record<string, React.ReactNode> = {
 };
 
 function ConceptNode({ data }: { data: any }) {
-  const color = TYPE_COLORS[data.type] || "#6b7280";
+  const color = TYPE_COLORS[data.type] || "#426448";
   return (
     <div
-      className="px-4 py-3 rounded-xl border-2 shadow-lg backdrop-blur-sm"
+      className="px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl border-2 shadow-md backdrop-blur-sm bg-card/95 transition-transform hover:scale-[1.02]"
       style={{
         borderColor: color,
-        background: `${color}15`,
+        boxShadow: `0 6px 20px -10px ${color}66`,
         minWidth: 140,
         maxWidth: 220,
       }}
     >
       <div className="flex items-center gap-2 mb-1">
-        <span className="text-primary">
+        <span
+          className="h-5 w-5 rounded-md flex items-center justify-center shrink-0"
+          style={{ background: `${color}1A`, color }}
+        >
           {TYPE_ICONS[data.type] || <Pin className={ICON_SIZE} />}
         </span>
-        <span className="text-xs font-semibold uppercase tracking-wider" style={{ color }}>
+        <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color }}>
           {data.type}
         </span>
       </div>
-      <div className="text-sm font-bold text-foreground">{data.label}</div>
+      <div className="text-xs sm:text-sm font-bold text-foreground leading-snug">{data.label}</div>
       {data.description && (
-        <div className="text-[10px] text-muted-foreground mt-1 leading-tight">
+        <div className="text-[10px] text-muted-foreground mt-1 leading-snug">
           {data.description}
         </div>
       )}
-      <div className="flex gap-0.5 mt-1.5">
+      <div className="flex gap-1 mt-2" aria-label={`Concept depth ${data.difficulty || 1} of 5`}>
         {Array.from({ length: 5 }, (_, i) => (
           <div
             key={i}
             className="w-1.5 h-1.5 rounded-full"
-            style={{ background: i < (data.difficulty || 1) ? color : "#374151" }}
+            style={{
+              background: i < (data.difficulty || 1) ? color : "currentColor",
+              opacity: i < (data.difficulty || 1) ? 1 : 0.18,
+            }}
           />
         ))}
       </div>
@@ -102,8 +108,8 @@ export function ConceptGraph({
         id: n.id,
         type: "conceptNode",
         position: {
-          x: 150 + (i % 3) * 220,
-          y: 80 + Math.floor(i / 3) * 180,
+          x: 60 + (i % 3) * 230,
+          y: 50 + Math.floor(i / 3) * 180,
         },
         data: {
           label: n.label,
@@ -123,9 +129,10 @@ export function ConceptGraph({
         target: e.to,
         label: e.label,
         animated: true,
-        style: { stroke: "#6366f1", strokeWidth: 1.5 },
-        markerEnd: { type: MarkerType.ArrowClosed, color: "#6366f1" },
-        labelStyle: { fontSize: 10, fontWeight: 600 },
+        style: { stroke: "#347A3D", strokeWidth: 1.75 },
+        markerEnd: { type: MarkerType.ArrowClosed, color: "#347A3D" },
+        labelStyle: { fontSize: 10, fontWeight: 600, fill: "#347A3D" },
+        labelBgStyle: { fill: "rgba(255,252,248,0.88)" },
       })),
     [rawEdges],
   );
@@ -140,20 +147,25 @@ export function ConceptGraph({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64 text-muted-foreground gap-2">
-        <Loader2 className="h-5 w-5 animate-spin" />
-        <span className="text-sm">Generating concept map...</span>
+      <div className="flex items-center justify-center h-64 text-muted-foreground gap-2 rounded-xl border border-border/60 bg-muted/20">
+        <Loader2 className="h-5 w-5 animate-spin text-[#347A3D]" />
+        <span className="text-sm font-medium">Generating concept map...</span>
       </div>
     );
   }
 
   if (!rawNodes.length) {
     return (
-      <div className="flex flex-col items-center justify-center h-64 text-muted-foreground gap-3">
-        <Brain className="h-10 w-10 opacity-30" />
-        <span className="text-sm">No concept map generated yet</span>
+      <div className="flex flex-col items-center justify-center h-64 text-muted-foreground gap-3 rounded-xl border border-dashed border-border/70 bg-muted/15 p-4 text-center">
+        <Brain className="h-10 w-10 text-[#347A3D]/40" />
+        <span className="text-sm font-medium">No concept map generated yet</span>
         {onRegenerate && (
-          <Button variant="outline" size="sm" onClick={onRegenerate}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onRegenerate}
+            className="border-[#347A3D]/40 text-[#347A3D] hover:bg-[#347A3D]/10 cursor-pointer"
+          >
             Generate Concept Map
           </Button>
         )}
@@ -162,26 +174,34 @@ export function ConceptGraph({
   }
 
   return (
-    <div className="relative rounded-xl border border-border overflow-hidden bg-card/30">
-      <div className="absolute top-2 left-2 z-10 flex items-center gap-2">
-        <span className="text-xs font-semibold text-muted-foreground bg-background/80 px-2 py-1 rounded-md backdrop-blur-sm">
+    <div className="relative rounded-xl border border-[#DDE8DC] dark:border-border overflow-hidden bg-background/80 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-border/60 bg-muted/30">
+        <span className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-[#347A3D]" />
           {rawNodes.length} concepts &middot; {rawEdges.length} relationships
         </span>
-      </div>
-      {onRegenerate && (
-        <div className="absolute top-2 right-2 z-10">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 w-7 p-0"
-            onClick={onRegenerate}
-            title="Regenerate"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-          </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {Object.entries(TYPE_COLORS).map(([kind, clr]) => (
+            <span key={kind} className="hidden sm:inline-flex items-center gap-1 text-[10px] capitalize text-muted-foreground font-medium">
+              <span className="h-2 w-2 rounded-full" style={{ background: clr }} />
+              {kind}
+            </span>
+          ))}
+          {onRegenerate && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
+              onClick={onRegenerate}
+              title="Regenerate Concept Map"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Refresh</span>
+            </Button>
+          )}
         </div>
-      )}
-      <div style={{ height: 400 }}>
+      </div>
+      <div className="h-[300px] sm:h-[400px] w-full">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -191,12 +211,12 @@ export function ConceptGraph({
           fitView
           attributionPosition="bottom-left"
         >
-          <Controls className="!bg-card !border-border !rounded-lg" />
-          <Background color="#374151" gap={20} size={1} />
+          <Controls className="!bg-card !border-border !rounded-lg !text-foreground" />
+          <Background color="#94a3b8" gap={20} size={1} />
           <MiniMap
-            className="!border-border !rounded-lg"
-            nodeColor="#6366f1"
-            maskColor="rgba(0,0,0,0.3)"
+            className="hidden sm:block !border-border !rounded-lg !bg-card/90"
+            nodeColor="#347A3D"
+            maskColor="rgba(23, 68, 34, 0.14)"
           />
         </ReactFlow>
       </div>

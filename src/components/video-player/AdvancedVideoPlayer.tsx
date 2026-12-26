@@ -1050,7 +1050,7 @@ export function AdvancedVideoPlayer({
             />
             {/* Progress */}
             <div
-              className="absolute top-0 left-0 h-full bg-primary rounded-full"
+              className="absolute top-0 left-0 h-full bg-[#347A3D] rounded-full transition-[width] duration-100"
               style={{ width: `${(currentTime / (duration || 1)) * 100}%` }}
             />
             {/* Hover indicator */}
@@ -1061,11 +1061,11 @@ export function AdvancedVideoPlayer({
                   style={{ width: `${progressHoverX}%` }}
                 />
                 <div
-                  className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-primary shadow"
-                  style={{ left: `calc(${progressHoverX}% - 6px)` }}
+                  className="absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-[#FF8A45] ring-2 ring-white shadow"
+                  style={{ left: `calc(${progressHoverX}% - 7px)` }}
                 />
                 <div
-                  className="absolute -top-8 px-2 py-0.5 rounded bg-black/80 text-white text-[10px] font-mono -translate-x-1/2"
+                  className="absolute -top-8 px-2 py-0.5 rounded bg-black/85 text-white text-[10px] font-mono -translate-x-1/2"
                   style={{ left: `${progressHoverX}%` }}
                 >
                   {progressTime}
@@ -1202,6 +1202,23 @@ export function AdvancedVideoPlayer({
               tooltip="Settings"
               active={showSettings}
             />
+            {!restrictSpeed && (
+              <button
+                type="button"
+                onClick={() => {
+                  const rates = [0.75, 1, 1.25, 1.5, 1.75, 2];
+                  const nextIdx = (rates.indexOf(settings.playbackRate) + 1) % rates.length;
+                  const nextRate = rates[nextIdx] ?? 1;
+                  setSettings((prev) => ({ ...prev, playbackRate: nextRate }));
+                  if (videoRef.current) videoRef.current.playbackRate = nextRate;
+                }}
+                title="Cycle playback speed"
+                aria-label={`Playback speed ${settings.playbackRate}x`}
+                className="px-2 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-mono font-bold transition-colors cursor-pointer shrink-0"
+              >
+                {settings.playbackRate}x
+              </button>
+            )}
             <ControlButton
               icon={
                 isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />

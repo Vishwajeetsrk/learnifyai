@@ -56,6 +56,23 @@ export function InteractiveLessonContent({
   onRunInIde,
   className,
 }: InteractiveLessonContentProps) {
+  const [copiedNotes, setCopiedNotes] = useState(false);
+
+  const wordStats = useMemo(() => {
+    const cleanText = (content || "").replace(/```[\s\S]*?```/g, "").replace(/[#*_`>-]/g, " ");
+    const words = cleanText.trim().split(/\s+/).filter(Boolean).length;
+    const mins = Math.max(1, Math.ceil(words / 200));
+    return { words, mins };
+  }, [content]);
+
+  const copyAllNotes = () => {
+    if (!content) return;
+    navigator.clipboard.writeText(content);
+    setCopiedNotes(true);
+    toast.success("Lesson notes copied!");
+    setTimeout(() => setCopiedNotes(false), 2000);
+  };
+
   // Pre-process content to extract or tag custom interactive blocks
   const { renderedContent, quizzes, polls, designStudios } = useMemo(() => {
     let processed = content || "";
@@ -298,23 +315,130 @@ export function InteractiveLessonContent({
   }, [content]);
 
   return (
-    <div
-      className={cn(
-        "prose prose-sm dark:prose-invert max-w-none space-y-4",
-        "prose-headings:font-display prose-headings:font-bold prose-headings:tracking-tight",
-        "prose-h1:text-2xl prose-h1:border-b prose-h1:border-border/60 prose-h1:pb-2.5",
-        "prose-h2:text-xl prose-h2:mt-6 prose-h2:mb-3",
-        "prose-h3:text-base prose-h3:mt-4 prose-h3:mb-2",
-        "prose-p:leading-relaxed prose-p:text-foreground/90",
-        "prose-ul:my-2 prose-ul:space-y-1 prose-li:text-foreground/90",
-        "prose-strong:text-foreground prose-strong:font-semibold",
-        className
-      )}
-    >
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeRaw]}
-        components={{
+    <div className={cn("space-y-4", className)}>
+      {/* Compact Notes Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DDE8DC] dark:border-border/60 bg-[#FFFCF8] dark:bg-muted/20 px-3 py-2">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#245F30] dark:text-emerald-300">
+            <BookOpen className="h-3.5 w-3.5 text-[#347A3D]" />
+            Study Guide
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>{wordStats.words} words</span>
+          <span aria-hidden="true">·</span>
+          <span>{wordStats.mins} min read</span>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={copyAllNotes}
+          className="h-7 px-2.5 text-xs font-medium text-[#245F30] dark:text-emerald-300 hover:bg-[#347A3D]/10 gap-1.5 cursor-pointer"
+        >
+          {copiedNotes ? (
+            <>
+              <Check className="h-3.5 w-3.5 text-[#347A3D]" /> Copied
+            </>
+          ) : (
+            <>
+              <Copy className="h-3.5 w-3.5" /> Copy Notes
+            </>
+          )}
+        </Button>
+      </div>
+
+      <div
+        className={cn(
+          "prose prose-sm dark:prose-invert max-w-none space-y-4",
+          "prose-headings:font-display prose-headings:font-bold prose-headings:tracking-tight",
+          "prose-p:leading-relaxed prose-p:text-foreground/90",
+          "prose-strong:text-[#174422] dark:prose-strong:text-emerald-300 prose-strong:font-semibold",
+        )}
+      >
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          rehypePlugins={[rehypeRaw]}
+          components={{
+            h1({ children }: any) {
+              return (
+                <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-foreground pb-3 mb-4 border-b-2 border-[#347A3D]/25 flex items-center gap-2.5">
+                  <span className="h-6 w-1.5 rounded-full bg-gradient-to-b from-[#347A3D] to-[#FF8A45] shrink-0" />
+                  <span>{children}</span>
+                </h1>
+              );
+            },
+            h2({ children }: any) {
+              return (
+                <h2 className="font-display text-base sm:text-lg font-bold text-foreground mt-7 mb-3 pl-3 border-l-4 border-[#347A3D] bg-[#347A3D]/5 dark:bg-[#347A3D]/15 py-1.5 pr-3 rounded-r-lg">
+                  {children}
+                </h2>
+              );
+            },
+            h3({ children }: any) {
+              return (
+                <h3 className="font-display text-sm sm:text-base font-bold text-[#245F30] dark:text-emerald-300 mt-5 mb-2 flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#FF8A45] shrink-0" />
+                  <span>{children}</span>
+                </h3>
+              );
+            },
+            p({ children }: any) {
+              return <p className="text-sm leading-7 text-foreground/90 my-2.5">{children}</p>;
+            },
+            ul({ children, className }: any) {
+              return (
+                <ul
+                  className={cn(
+                    "my-3 space-y-2 list-none pl-1 [&_ul]:mt-2 [&_ul]:pl-4 [&_ul]:border-l-2 [&_ul]:border-[#347A3D]/25 [&_ul]:space-y-1.5",
+                    className,
+                  )}
+                >
+                  {children}
+                </ul>
+              );
+            },
+            ol({ children, className }: any) {
+              return (
+                <ol
+                  className={cn(
+                    "my-3 space-y-2 list-decimal pl-5 marker:font-bold marker:text-[#347A3D] [&_ol]:mt-1.5 [&_ol]:pl-5",
+                    className,
+                  )}
+                >
+                  {children}
+                </ol>
+              );
+            },
+            li({ children, ...props }: any) {
+              const isTask = typeof props?.className === "string" && props.className.includes("task-list-item");
+              if (isTask) {
+                return (
+                  <li className="flex items-start gap-2 text-sm text-foreground/90 leading-relaxed" {...props}>
+                    {children}
+                  </li>
+                );
+              }
+              return (
+                <li className="relative pl-5 text-sm text-foreground/90 leading-relaxed [&_p]:my-0.5 [&_strong]:text-[#174422] dark:[&_strong]:text-emerald-300 before:content-[''] before:absolute before:left-1 before:top-[0.6em] before:h-2 before:w-2 before:rounded-full before:bg-[#347A3D]/80 [&_li]:before:bg-transparent [&_li]:before:border-2 [&_li]:before:border-[#FF8A45]">
+                  {children}
+                </li>
+              );
+            },
+            hr() {
+              return <hr className="my-6 border-t border-[#DDE8DC] dark:border-border/60" />;
+            },
+            a({ href, children }: any) {
+              return (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-[#347A3D] dark:text-emerald-400 underline underline-offset-4 hover:text-[#245F30]"
+                >
+                  {children}
+                </a>
+              );
+            },
           // Code Block with Copy & Run in IDE
           code({ node, inline, className, children, ...props }: any) {
             const match = /language-(\w+)/.exec(className || "");
@@ -454,6 +578,7 @@ export function InteractiveLessonContent({
       >
         {renderedContent}
       </ReactMarkdown>
+      </div>
     </div>
   );
 }

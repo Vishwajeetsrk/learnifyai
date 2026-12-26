@@ -7,6 +7,8 @@ import {
   ArrowLeft,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Circle,
   Clock,
   Loader2,
@@ -53,6 +55,8 @@ import { CourseBrandLogo } from "@/components/courses/CourseBrandLogo";
 import { getCourseBrands, getEffectiveCourseCover } from "@/components/courses/CourseCardVisual";
 import { formatCourseDuration } from "@/lib/brand-registry";
 import { InteractiveLessonContent } from "@/components/courses/InteractiveLessonContent";
+import { LessonResourcesPanel } from "@/components/courses/LessonResourcesPanel";
+import { getLessonResources } from "@/lib/lesson-resources.functions";
 import { AppShell } from "@/components/AppShell";
 import { CourseDetailSkeleton, QuizSkeleton } from "@/components/Skeletons";
 import { Button } from "@/components/ui/button";
@@ -324,26 +328,40 @@ function CourseDetail() {
 
   const creatorId = course?.created_by;
   const isCreator = !!user && creatorId === user.id;
+  const canManageCertTemplate = !!user && (isAdmin || isCreator);
 
   const certTemplatesQuery = useQuery({
-    enabled: isCreator,
-    queryKey: ["cert-templates-list"],
+    enabled: canManageCertTemplate,
+    queryKey: ["cert-templates-list", user?.id, isAdmin],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let q = supabase
         .from("certificate_templates")
-        .select("id, name, is_default")
+        .select(
+          "id, name, is_default, created_by, accent_color, accent_color_2, bg_color, text_color, title_text, subtitle, signatory_name, signatory_title, layout, border_style",
+        )
         .order("name");
+      if (!isAdmin && user?.id) {
+        q = q.or(`created_by.eq.${user.id},is_default.eq.true,created_by.is.null`);
+      }
+      const { data, error } = await q;
       if (error) throw error;
       return data ?? [];
     },
   });
 
   const updateCourseTemplate = async (templateId: string | null) => {
-    if (!course?.id) return;
-    const { error } = await supabase
+    if (!course?.id || !user) return;
+    if (!isAdmin && creatorId !== user.id) {
+      return toast.error("Creators can only modify templates for their own courses.");
+    }
+    let query = supabase
       .from("courses")
       .update({ certificate_template_id: templateId } as any)
       .eq("id", course.id);
+    if (!isAdmin) {
+      query = query.eq("created_by", user.id);
+    }
+    const { error } = await query;
     if (error) {
       toast.error("Failed to update certificate template");
     } else {
@@ -476,10 +494,7 @@ function CourseDetail() {
         typeof window !== "undefined" ? window.location.origin : undefined,
       )
     : null;
-  const hasDirectMp4 = Boolean(
-    active?.video_url &&
-      (isDirectMp4Video(active.video_url) || Boolean(extractGoogleDriveFileId(active.video_url))),
-  );
+  const hasPlayablePlayerVideo = Boolean(active?.video_url && activeVideo?.ok);
   const pct = lessons.length ? Math.round((completed.size / lessons.length) * 100) : 0;
 
   const activeLessonCode = useMemo(() => {
@@ -609,17 +624,16 @@ function CourseDetail() {
   }, [active?.id, completed]);
 
   const handlePlayerProgress = useCallback(
-    ({ playedSeconds }: { playedSeconds: number }) => {
+    ({ playedSeconds, played }: { playedSeconds: number; played?: number }) => {
       if (!user || !course || !active?.id || !isEnrolled) return;
       const now = Date.now();
-      if (now - lastProgressWrite.current < 10000) return;
+      if (now - lastProgressWrite.current < 8000) return;
       lastProgressWrite.current = now;
       const watched = Math.round(playedSeconds);
-      if (
-        !autoCompletedRef.current &&
-        active.duration_minutes > 0 &&
-        watched >= active.duration_minutes * 60 * 0.9
-      ) {
+      const reachedPercent = typeof played === "number" && played >= 0.9;
+      const reachedDuration =
+        active.duration_minutes > 0 && watched >= active.duration_minutes * 60 * 0.9;
+      if (!autoCompletedRef.current && (reachedPercent || reachedDuration)) {
         autoCompletedRef.current = true;
         supabase
           .from("lesson_progress")
@@ -657,7 +671,7 @@ function CourseDetail() {
           .then(() => {});
       }
     },
-    [user, course, active, isEnrolled, qc],
+    [user, course, active, isEnrolled, qc, completed.size],
   );
 
   const addToCart = async () => {
@@ -960,29 +974,121 @@ function CourseDetail() {
               tools.
             </p>
           )}
-          {isCreator && certTemplatesQuery.data && certTemplatesQuery.data.length > 0 && (
-            <div className="mt-2.5 p-2.5 rounded-xl border border-border/70 bg-card/60 backdrop-blur space-y-1.5 text-left">
-              <div className="flex items-center justify-between text-xs font-semibold text-foreground">
+          {canManageCertTemplate && certTemplatesQuery.data && (
+            <div className="mt-3 p-3.5 rounded-2xl border border-[#DDE8DC] dark:border-border/70 bg-card/85 backdrop-blur space-y-3 text-left shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-foreground">
                 <span className="flex items-center gap-1.5">
-                  <Award className="h-3.5 w-3.5 text-primary" /> Certificate Template
+                  <Award className="h-4 w-4 text-[#347A3D]" /> Certificate Template
                 </span>
-                <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-bold">Creator Mode</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#347A3D]/12 text-[#245F30] dark:text-emerald-300 uppercase tracking-wider font-bold">
+                    {isAdmin ? "Admin Access" : "Creator Mode"}
+                  </span>
+                  <Link
+                    to={isAdmin ? "/admin/content" : "/studio"}
+                    className="text-[11px] font-semibold text-[#347A3D] hover:underline"
+                  >
+                    Edit Templates
+                  </Link>
+                </div>
               </div>
-              <select
-                className="h-8 rounded-lg border border-input bg-background px-2 text-xs w-full cursor-pointer"
-                value={(course as any)?.certificate_template_id ?? ""}
-                onChange={(e) => updateCourseTemplate(e.target.value || null)}
-              >
-                <option value="">Default Platform Certificate (Automatic)</option>
-                {certTemplatesQuery.data.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} {t.is_default ? "(Default)" : ""}
-                  </option>
-                ))}
-              </select>
+
+              {(() => {
+                const selectedId = (course as any)?.certificate_template_id ?? "";
+                const selectedTpl =
+                  certTemplatesQuery.data.find((t: any) => t.id === selectedId) ||
+                  certTemplatesQuery.data.find((t: any) => t.is_default) ||
+                  certTemplatesQuery.data[0];
+
+                const bg = (selectedTpl as any)?.bg_color || "#FFFCF8";
+                const accent = (selectedTpl as any)?.accent_color || "#347A3D";
+                const accent2 = (selectedTpl as any)?.accent_color_2 || "#FF8A45";
+                const ink = (selectedTpl as any)?.text_color || "#174422";
+                const titleTxt =
+                  (selectedTpl as any)?.title_text || "Certificate of Achievement";
+                const subTxt =
+                  (selectedTpl as any)?.subtitle || course?.title || "Verified Course Mastery";
+                const sigName =
+                  (selectedTpl as any)?.signatory_name ||
+                  course?.instructor ||
+                  "Learnify AI";
+
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-[170px_1fr] gap-3 items-center">
+                    {/* Small Live Certificate Preview */}
+                    <div
+                      className="relative aspect-[1.42/1] w-full max-w-[200px] rounded-xl overflow-hidden shadow-sm border p-2.5 flex flex-col justify-between select-none"
+                      style={{
+                        background: bg,
+                        color: ink,
+                        borderColor: accent,
+                      }}
+                    >
+                      <div
+                        className="absolute inset-1 rounded-lg border pointer-events-none"
+                        style={{ borderColor: `${accent}55` }}
+                      />
+                      <div className="relative flex items-center justify-between gap-1">
+                        <span
+                          className="text-[7px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                          style={{ background: `${accent}18`, color: accent }}
+                        >
+                          Learnify AI
+                        </span>
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ background: accent2 }}
+                        />
+                      </div>
+                      <div className="relative text-center space-y-0.5 px-1">
+                        <p
+                          className="text-[9px] font-bold uppercase tracking-wider truncate"
+                          style={{ color: accent }}
+                        >
+                          {titleTxt}
+                        </p>
+                        <p className="text-[11px] font-display font-extrabold truncate">
+                          Learner Name
+                        </p>
+                        <p className="text-[7.5px] opacity-75 truncate">{subTxt}</p>
+                      </div>
+                      <div className="relative flex items-center justify-between text-[7px] opacity-80 pt-1 border-t border-current/15">
+                        <span className="truncate max-w-[85px] font-semibold">{sigName}</span>
+                        <span
+                          className="font-mono font-bold px-1 rounded"
+                          style={{ background: `${accent}20`, color: accent }}
+                        >
+                          QR
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 min-w-0">
+                      <select
+                        aria-label="Select Certificate Template"
+                        className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs w-full cursor-pointer font-medium"
+                        value={selectedId}
+                        onChange={(e) => updateCourseTemplate(e.target.value || null)}
+                      >
+                        <option value="">Default Platform Certificate (Automatic)</option>
+                        {certTemplatesQuery.data.map((t: any) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name} {t.is_default ? "(Default)" : ""}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="text-[11px] text-muted-foreground leading-snug">
+                        {isAdmin
+                          ? "Admin scope: preview & assign any platform or creator certificate template."
+                          : "Creator scope: assign platform defaults or your custom certificate templates to this course."}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
-          {!isCreator && (
+          {!canManageCertTemplate && (
             <div className="mt-2.5 flex items-center gap-2 text-xs text-muted-foreground bg-muted/40 px-3 py-1.5 rounded-xl border border-border/50">
               <Award className="h-4 w-4 text-amber-500 shrink-0" />
               <span>Official Learnify AI Completion Certificate Included</span>
@@ -1030,15 +1136,15 @@ function CourseDetail() {
                     </span>
                   )}
                 </div>
-                {!hasDirectMp4 && (
-                  <Badge variant="outline" className="bg-sky-500/10 text-sky-400 border-sky-500/30 text-xs font-mono">
-                    <Sparkles className="h-3 w-3 mr-1 text-amber-300" />
+                {!hasPlayablePlayerVideo && (
+                  <Badge variant="outline" className="bg-[#347A3D]/10 text-[#245F30] dark:text-emerald-300 border-[#347A3D]/30 text-xs font-mono">
+                    <Sparkles className="h-3 w-3 mr-1 text-[#FF8A45]" />
                     Learnify AI (Watch &amp; Code)
                   </Badge>
                 )}
               </div>
             )}
-            {hasDirectMp4 && activeVideo?.ok && !playerLoadFailed ? (
+            {hasPlayablePlayerVideo && activeVideo?.ok && !playerLoadFailed ? (
               <div className="aspect-video rounded-2xl border bg-black overflow-hidden shadow-xl">
                 <CoursePlayer
                   key={`${active?.id}-${playerRetry}-${isAdmin}-${user?.id}`}
@@ -1049,7 +1155,7 @@ function CourseDetail() {
                   }
                   startSeconds={activeProgress?.watched_seconds ?? 0}
                   restrictDownload={!isAdmin && user?.id !== course?.created_by}
-                  restrictSpeed={!isAdmin && user?.id !== course?.created_by}
+                  restrictSpeed={false}
                   onError={() => setPlayerLoadFailed(true)}
                   onReady={() => setPlayerLoadFailed(false)}
                   onProgress={handlePlayerProgress}
@@ -1083,6 +1189,19 @@ function CourseDetail() {
                   }}
                 />
               </div>
+            ) : playerLoadFailed ? (
+              <div className="aspect-video rounded-2xl border bg-card/80 flex items-center justify-center">
+                <VideoFallback
+                  message="We could not load this lesson video. You can retry or continue reading the lesson notes and resources below."
+                  reason="load-failed"
+                  canRetry={true}
+                  onRetry={() => {
+                    setPlayerLoadFailed(false);
+                    setPlayerRetry((r) => r + 1);
+                  }}
+                  isAdmin={isAdmin || isCreator}
+                />
+              </div>
             ) : (
               <div className="rounded-2xl border border-slate-800 bg-[#0e111a] overflow-hidden shadow-2xl">
                 <ScrimbaWorkspace
@@ -1098,30 +1217,68 @@ function CourseDetail() {
             )}
 
             {active && (
-              <div id="lesson-content-section" className="rounded-2xl border bg-card p-5 shadow-card space-y-4 scroll-mt-20">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+              <div id="lesson-content-section" className="rounded-2xl border bg-card p-4 sm:p-5 shadow-card space-y-4 scroll-mt-20">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs text-muted-foreground">
                       {formatLessonTime(active.duration_minutes)}
                       {active.is_preview && !hasFullAccess ? " · Free preview" : ""}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      onClick={() => toggleComplete(active.id)}
-                      variant={completed.has(active.id) ? "secondary" : "default"}
-                      size="sm"
-                    >
-                      {completed.has(active.id) ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(() => {
+                      const currIdx = lessons.findIndex((l) => l.id === active.id);
+                      const prevL = currIdx > 0 ? lessons[currIdx - 1] : null;
+                      const nextL = currIdx >= 0 && currIdx < lessons.length - 1 ? lessons[currIdx + 1] : null;
+                      return (
                         <>
-                          <CheckCircle2 className="h-4 w-4" /> Completed
+                          {prevL && unlocked.has(prevL.id) && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setActiveLessonId(prevL.id)}
+                              className="min-h-[38px] text-xs gap-1 cursor-pointer"
+                            >
+                              <ChevronLeft className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">Prev</span>
+                            </Button>
+                          )}
+                          <Button
+                            onClick={() => toggleComplete(active.id)}
+                            variant={completed.has(active.id) ? "secondary" : "default"}
+                            size="sm"
+                            className={cn(
+                              "min-h-[38px] cursor-pointer font-semibold",
+                              !completed.has(active.id) &&
+                                "bg-[#347A3D] hover:bg-[#245F30] text-white",
+                            )}
+                          >
+                            {completed.has(active.id) ? (
+                              <>
+                                <CheckCircle2 className="h-4 w-4 text-[#347A3D]" /> Completed
+                              </>
+                            ) : (
+                              <>
+                                <PlayCircle className="h-4 w-4" /> Mark complete
+                              </>
+                            )}
+                          </Button>
+                          {nextL && unlocked.has(nextL.id) && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setActiveLessonId(nextL.id)}
+                              className="min-h-[38px] text-xs gap-1 border-[#347A3D]/35 text-[#245F30] dark:text-emerald-300 hover:bg-[#347A3D]/10 cursor-pointer"
+                            >
+                              <span className="hidden sm:inline">Next</span>
+                              <ChevronRight className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
                         </>
-                      ) : (
-                        <>
-                          <PlayCircle className="h-4 w-4" /> Mark complete
-                        </>
-                      )}
-                    </Button>
+                      );
+                    })()}
                   </div>
                 </div>
                 <LessonAiTabs
@@ -1512,6 +1669,19 @@ function LessonAiTabs({
   const [ideLang, setIdeLang] = useState<string | undefined>(undefined);
 
   const lessonContent = (lesson as any).content_md || lesson.description || "";
+  const getResourcesFn = useServerFn(getLessonResources);
+  const resourcesQuery = useQuery({
+    enabled: !!lesson?.id && !!courseId,
+    queryKey: ["lesson-resources", lesson.id],
+    queryFn: async () => {
+      try {
+        return await getResourcesFn({ data: { lessonId: lesson.id, courseId } });
+      } catch {
+        return { resources: [], locked: false };
+      }
+    },
+    staleTime: 60_000,
+  });
   // Give the visual blueprint the spoken video content too (capped so prompts stay fast)
   const visualContent =
     transcript && transcript.trim()
@@ -1551,26 +1721,26 @@ function LessonAiTabs({
   return (
     <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as any)} className="mt-2">
       <div className="w-full overflow-x-auto scrollbar-none pb-1">
-        <TabsList className="inline-flex w-max items-center justify-start gap-1 p-1 bg-muted/40 rounded-xl border border-border/50">
-          <TabsTrigger value="notes" className="gap-1.5 shrink-0 text-xs px-3 py-1.5 font-semibold cursor-pointer">
-            <NotebookPen className="h-3.5 w-3.5 text-indigo-400" /> Lesson Content &amp; Notes
+        <TabsList className="inline-flex w-max items-center justify-start gap-1 p-1 bg-muted/40 rounded-xl border border-[#DDE8DC] dark:border-border/50">
+          <TabsTrigger value="notes" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#347A3D] data-[state=active]:text-white rounded-lg">
+            <NotebookPen className="h-3.5 w-3.5" /> Lesson Content &amp; Notes
           </TabsTrigger>
-          <TabsTrigger value="playground" className="gap-1.5 shrink-0 text-xs px-3 py-1.5 font-semibold cursor-pointer">
-            <Code2 className="h-3.5 w-3.5 text-rose-400" /> Code IDE &amp; Playground
+          <TabsTrigger value="playground" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#347A3D] data-[state=active]:text-white rounded-lg">
+            <Code2 className="h-3.5 w-3.5" /> Code IDE &amp; Playground
           </TabsTrigger>
           {hasToolAccess && (
             <>
-              <TabsTrigger value="summary" className="gap-1.5 shrink-0 text-xs px-3 py-1.5 font-semibold cursor-pointer">
-                <Sparkles className="h-3.5 w-3.5 text-amber-400" /> Summary
+              <TabsTrigger value="summary" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#347A3D] data-[state=active]:text-white rounded-lg">
+                <Sparkles className="h-3.5 w-3.5" /> Summary
               </TabsTrigger>
-              <TabsTrigger value="doubt" className="gap-1.5 shrink-0 text-xs px-3 py-1.5 font-semibold cursor-pointer">
-                <Send className="h-3.5 w-3.5 text-emerald-400" /> Ask AI
+              <TabsTrigger value="doubt" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#347A3D] data-[state=active]:text-white rounded-lg">
+                <Send className="h-3.5 w-3.5" /> Ask AI
               </TabsTrigger>
-              <TabsTrigger value="exercise" className="gap-1.5 shrink-0 text-xs px-3 py-1.5 font-semibold cursor-pointer">
-                <PlayCircle className="h-3.5 w-3.5 text-sky-400" /> AI Exercise
+              <TabsTrigger value="exercise" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#347A3D] data-[state=active]:text-white rounded-lg">
+                <PlayCircle className="h-3.5 w-3.5" /> AI Exercise
               </TabsTrigger>
-              <TabsTrigger value="visual" className="gap-1.5 shrink-0 text-xs px-3 py-1.5 font-semibold cursor-pointer">
-                <Brain className="h-3.5 w-3.5 text-purple-400" /> Visual Blueprint
+              <TabsTrigger value="visual" className="gap-1.5 shrink-0 text-xs px-3 py-2 font-semibold cursor-pointer data-[state=active]:bg-[#347A3D] data-[state=active]:text-white rounded-lg">
+                <Brain className="h-3.5 w-3.5" /> Visual Blueprint
               </TabsTrigger>
             </>
           )}
@@ -1580,19 +1750,19 @@ function LessonAiTabs({
       <TabsContent
         value="notes"
         forceMount
-        className={cn("pt-4 space-y-3", activeTab !== "notes" && "hidden")}
+        className={cn("pt-4 space-y-4", activeTab !== "notes" && "hidden")}
       >
         {lessonContent && (
-          <div className="flex items-center justify-between gap-2 pb-1">
-            <Button variant="outline" size="sm" onClick={() => speak(lessonContent)} className="text-xs h-7">
-              {speaking ? <VolumeX className="h-3.5 w-3.5 mr-1" /> : <Volume2 className="h-3.5 w-3.5 mr-1" />}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+            <Button variant="outline" size="sm" onClick={() => speak(lessonContent)} className="text-xs h-8 border-[#347A3D]/30 hover:bg-[#347A3D]/10 cursor-pointer">
+              {speaking ? <VolumeX className="h-3.5 w-3.5 mr-1 text-[#FF8A45]" /> : <Volume2 className="h-3.5 w-3.5 mr-1 text-[#347A3D]" />}
               {speaking ? "Stop Narration" : "Listen to Notes"}
             </Button>
             <Button
               variant="ghost"
               size="sm"
               onClick={() => setActiveTab("playground")}
-              className="text-xs h-7 text-indigo-500 hover:text-indigo-600 gap-1 font-medium"
+              className="text-xs h-8 text-[#245F30] dark:text-emerald-300 hover:bg-[#347A3D]/10 gap-1 font-semibold cursor-pointer"
             >
               <Code2 className="h-3.5 w-3.5" /> Open Code IDE
             </Button>
@@ -1611,6 +1781,10 @@ function LessonAiTabs({
             </Button>
           </div>
         )}
+        <LessonResourcesPanel
+          resources={resourcesQuery.data?.resources ?? []}
+          loading={resourcesQuery.isLoading}
+        />
       </TabsContent>
 
       <TabsContent
@@ -1734,11 +1908,11 @@ function LessonAiTabs({
 
 function LockedCourseTools() {
   return (
-    <div className="mt-4 rounded-2xl border bg-gradient-to-br from-indigo-500/5 via-purple-500/5 to-transparent p-5 text-sm text-muted-foreground relative overflow-hidden shadow-sm group">
-      <div className="absolute inset-0 bg-gradient-to-tr from-indigo-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+    <div className="mt-4 rounded-2xl border border-[#DDE8DC] dark:border-border bg-gradient-to-br from-[#347A3D]/8 via-transparent to-[#FF8A45]/8 p-5 text-sm text-muted-foreground relative overflow-hidden shadow-sm group">
+      <div className="absolute inset-0 bg-gradient-to-tr from-[#347A3D]/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 relative z-10">
         <div className="flex items-start gap-3">
-          <div className="h-10 w-10 rounded-xl bg-indigo-500/15 text-indigo-500 flex items-center justify-center shrink-0">
+          <div className="h-10 w-10 rounded-xl bg-[#347A3D]/15 text-[#347A3D] flex items-center justify-center shrink-0">
             <Lock className="h-5 w-5" />
           </div>
           <div>
@@ -1752,7 +1926,7 @@ function LockedCourseTools() {
         <Link to="/pricing" className="shrink-0 w-full sm:w-auto">
           <Button
             size="sm"
-            className="w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl shadow-md hover:scale-105 transition-all duration-200"
+            className="w-full bg-[#347A3D] hover:bg-[#245F30] text-white font-bold rounded-xl shadow-md hover:scale-[1.02] transition-all duration-200 cursor-pointer"
           >
             Upgrade to Pro
           </Button>

@@ -47,6 +47,13 @@ import {
   finalizeCreatorDriveVideoUpload,
   disconnectMyCreatorDrive,
 } from "@/lib/creator-drive.functions";
+import {
+  getLessonResources,
+  saveLessonResources,
+  listMySavedCheatSheets,
+  type LessonResourceItem,
+} from "@/lib/lesson-resources.functions";
+import { detectResourceKind } from "@/components/courses/LessonResourcesPanel";
 import { GoogleDriveSetupGuide } from "@/components/studio/GoogleDriveSetupGuide";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn, getCleanBannerUrl } from "@/lib/utils";
@@ -2203,6 +2210,9 @@ function LessonForm({
   const logUploadFn = useServerFn(logVideoUploadEvent);
   const createDriveSessionFn = useServerFn(createCreatorDriveResumableSession);
   const finalizeDriveUploadFn = useServerFn(finalizeCreatorDriveVideoUpload);
+  const getResourcesFn = useServerFn(getLessonResources);
+  const saveResourcesFn = useServerFn(saveLessonResources);
+  const listCheatSheetsFn = useServerFn(listMySavedCheatSheets);
   const qc = useQueryClient();
   const [searchingVideo, setSearchingVideo] = useState(false);
   const [generatingNotes, setGeneratingNotes] = useState(false);
@@ -2213,6 +2223,141 @@ function LessonForm({
   const [uploadProgress, setUploadProgress] = useState<UploadProgressSnapshot | null>(null);
   const [lastUploadSavings, setLastUploadSavings] = useState<string | null>(null);
   const uploadAbortRef = useRef<AbortController | null>(null);
+  const [resources, setResources] = useState<LessonResourceItem[]>([]);
+  const [loadingResources, setLoadingResources] = useState(false);
+  const [uploadingResource, setUploadingResource] = useState(false);
+  const [showCheatSheetPicker, setShowCheatSheetPicker] = useState(false);
+  const [myCheatSheets, setMyCheatSheets] = useState<
+    Array<{ id: string; title: string; createdAt: string; data: any }>
+  >([]);
+  const [loadingCheatSheets, setLoadingCheatSheets] = useState(false);
+  const [resourceLinkInput, setResourceLinkInput] = useState("");
+  const [resourceTitleInput, setResourceTitleInput] = useState("");
+
+  useEffect(() => {
+    if (!lesson?.id) {
+      setResources([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingResources(true);
+    getResourcesFn({ data: { lessonId: lesson.id, courseId } })
+      .then((res) => {
+        if (!cancelled) setResources(res?.resources ?? []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingResources(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [lesson?.id, courseId]);
+
+  async function handleResourceFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (e.target) e.target.value = "";
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      return toast.error("Resource file must be 25 MB or smaller.");
+    }
+    const kind = detectResourceKind(file.name, file.type);
+    if (kind === "other") {
+      return toast.error("Please select a PDF, PPT/PPTX, or Word (DOC/DOCX) document.");
+    }
+    setUploadingResource(true);
+    try {
+      const ext = file.name.split(".").pop() || kind;
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const objectPath = `lesson_resources/${courseId}/${Date.now()}_${safeName}`;
+      const { error: upErr } = await supabase.storage
+        .from("community-uploads")
+        .upload(objectPath, file, { contentType: file.type || undefined, upsert: true });
+      if (upErr) throw upErr;
+      const { data: pub } = supabase.storage.from("community-uploads").getPublicUrl(objectPath);
+      const item: LessonResourceItem = {
+        id: `res_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        kind,
+        title: file.name.replace(new RegExp(`\\.${ext}$`, "i"), ""),
+        fileUrl: pub.publicUrl,
+        fileName: file.name,
+        fileSizeBytes: file.size,
+        mimeType: file.type || undefined,
+        createdAt: new Date().toISOString(),
+      };
+      setResources((prev) => [...prev, item]);
+      toast.success(`Attached ${kind.toUpperCase()}: ${file.name}`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to upload resource file");
+    } finally {
+      setUploadingResource(false);
+    }
+  }
+
+  function handleAddResourceLink() {
+    const url = resourceLinkInput.trim();
+    if (!url) return toast.error("Paste a valid PDF, PPT, Word, or Drive URL");
+    try {
+      new URL(url);
+    } catch {
+      return toast.error("Invalid URL format");
+    }
+    const kind = detectResourceKind(url, "");
+    const title =
+      resourceTitleInput.trim() ||
+      url.split("/").pop()?.split("?")[0] ||
+      `${kind.toUpperCase()} Resource`;
+    setResources((prev) => [
+      ...prev,
+      {
+        id: `res_${Date.now()}`,
+        kind,
+        title,
+        fileUrl: url,
+        fileName: title,
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+    setResourceLinkInput("");
+    setResourceTitleInput("");
+    toast.success("Resource link attached");
+  }
+
+  async function openCheatSheetPicker() {
+    setShowCheatSheetPicker((v) => !v);
+    if (myCheatSheets.length > 0) return;
+    setLoadingCheatSheets(true);
+    try {
+      const res = await listCheatSheetsFn();
+      const merged = [...(res?.items ?? [])];
+      if (typeof window !== "undefined") {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith("cs_saved_")) {
+            try {
+              const parsed = JSON.parse(localStorage.getItem(k) || "{}");
+              if (
+                parsed?.data?.sections &&
+                !merged.some((m) => m.data?.topic === parsed.data.topic)
+              ) {
+                merged.push({
+                  id: k,
+                  title: parsed.data.topic || "Saved Cheat Sheet",
+                  createdAt: parsed.savedAt || new Date().toISOString(),
+                  data: parsed.data,
+                });
+              }
+            } catch {}
+          }
+        }
+      }
+      setMyCheatSheets(merged);
+    } catch (err: any) {
+      toast.error(err?.message || "Could not load saved cheat sheets");
+    } finally {
+      setLoadingCheatSheets(false);
+    }
+  }
 
   async function handleDriveVideoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -2667,10 +2812,18 @@ function LessonForm({
       : await supabase.from("lessons").insert(payload).select("id").single();
     setSaving(false);
     if (error) return toast.error(error.message);
+    const savedId = (data as any)?.id ?? lesson?.id;
+    if (savedId) {
+      try {
+        await saveResourcesFn({ data: { lessonId: savedId, courseId, resources } });
+        qc.invalidateQueries({ queryKey: ["lesson-resources", savedId] });
+      } catch (resErr: any) {
+        toast.warning(resErr?.message || "Lesson saved, but attachments failed to sync.");
+      }
+    }
     clearDraft();
     toast.success(lesson ? "Lesson updated" : "Lesson added");
     // Transcribe in the background right after publish — never at watch-time.
-    const savedId = (data as any)?.id ?? lesson?.id;
     const savedVideoUrl = draft.videoUrl.trim();
     if (savedId && savedVideoUrl) {
       void transcribeLesson(savedId, savedVideoUrl, { silent: false });
@@ -3017,6 +3170,166 @@ function LessonForm({
               isAiGenerating={generatingNotes}
               lessonTitle={draft.title}
             />
+          </div>
+
+          <div className="space-y-3 sm:col-span-2 rounded-2xl border border-[#DDE8DC] dark:border-border bg-muted/15 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <Label className="text-xs sm:text-sm font-bold flex items-center gap-1.5">
+                  <Paperclip className="h-3.5 w-3.5 text-[#347A3D]" />
+                  Lesson Resources (PDF, PPT, Word &amp; CheatSheets)
+                </Label>
+                <p className="text-[11px] text-muted-foreground">
+                  Students can preview &amp; download slides, PDFs, Word notes, or interactive CheatSheets directly under this lesson.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#347A3D]/35 bg-[#347A3D]/10 text-[#245F30] dark:text-emerald-300 text-xs font-semibold hover:bg-[#347A3D]/20 cursor-pointer transition-colors">
+                  {uploadingResource ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5" />
+                  )}
+                  <span>{uploadingResource ? "Uploading..." : "Upload PDF / PPT / Word"}</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.ppt,.pptx,.doc,.docx,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    onChange={handleResourceFileUpload}
+                    disabled={uploadingResource}
+                    className="hidden"
+                  />
+                </label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={openCheatSheetPicker}
+                  className="h-8 text-xs gap-1.5 border-[#FF8A45]/40 text-orange-700 dark:text-orange-300 hover:bg-[#FF8A45]/10 cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#FF8A45]" />
+                  Attach CheatSheet
+                </Button>
+              </div>
+            </div>
+
+            {/* External Document URL Quick Attach */}
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto] gap-2">
+              <Input
+                value={resourceTitleInput}
+                onChange={(e) => setResourceTitleInput(e.target.value)}
+                placeholder="Resource title (optional)"
+                className="h-9 text-xs"
+              />
+              <Input
+                value={resourceLinkInput}
+                onChange={(e) => setResourceLinkInput(e.target.value)}
+                placeholder="https://... (PDF, PPTX, DOCX or Google Drive file link)"
+                className="h-9 text-xs"
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleAddResourceLink}
+                className="h-9 text-xs cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" /> Add Link
+              </Button>
+            </div>
+
+            {showCheatSheetPicker && (
+              <div className="rounded-xl border border-border bg-card p-3 space-y-2">
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span>Your Saved CheatSheets</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowCheatSheetPicker(false)}
+                    className="text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+                {loadingCheatSheets ? (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading your CheatSheets...
+                  </div>
+                ) : myCheatSheets.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-2">
+                    No saved CheatSheets yet. Generate one in AI Tools and save it to attach here.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
+                    {myCheatSheets.map((cs) => (
+                      <button
+                        key={cs.id}
+                        type="button"
+                        onClick={() => {
+                          if (resources.some((r) => r.kind === "cheatsheet" && r.title === cs.title)) {
+                            return toast.info("CheatSheet already attached");
+                          }
+                          setResources((prev) => [
+                            ...prev,
+                            {
+                              id: `cs_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                              kind: "cheatsheet",
+                              title: cs.title,
+                              cheatSheet: cs.data,
+                              createdAt: new Date().toISOString(),
+                            },
+                          ]);
+                          toast.success(`Attached CheatSheet: ${cs.title}`);
+                        }}
+                        className="text-left rounded-lg border border-border/70 p-2 hover:border-[#347A3D] hover:bg-[#347A3D]/5 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold truncate">{cs.title}</p>
+                          <p className="text-[10px] text-muted-foreground">
+                            {cs.data?.sections?.length ?? 0} sections · {cs.data?.level || "Study"}
+                          </p>
+                        </div>
+                        <Plus className="h-3.5 w-3.5 text-[#347A3D] shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {loadingResources ? (
+              <div className="text-xs text-muted-foreground flex items-center gap-1.5 py-1">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading lesson attachments...
+              </div>
+            ) : resources.length > 0 ? (
+              <div className="space-y-1.5">
+                {resources.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-background px-3 py-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="px-1.5 py-0.5 rounded bg-[#347A3D]/12 text-[#245F30] dark:text-emerald-300 font-bold text-[10px] uppercase shrink-0">
+                        {item.kind}
+                      </span>
+                      <span className="font-medium truncate">{item.title}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setResources((prev) => prev.filter((r) => r.id !== item.id))
+                      }
+                      aria-label={`Remove ${item.title}`}
+                      className="text-rose-500 hover:text-rose-600 p-1 rounded cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-muted-foreground italic">
+                No attachments added to this lesson yet. Remember to click &ldquo;{lesson ? "Update Lesson" : "Save Lesson"}&rdquo; after adding resources.
+              </p>
+            )}
           </div>
         </div>
       </div>
