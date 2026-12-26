@@ -73,6 +73,8 @@ export interface EngravedCertificateTemplateProps {
   onDownloadPdf?: () => void;
   onDownloadImage?: () => void;
   downloading?: boolean;
+  allowCustomize?: boolean;
+  allowDownload?: boolean;
 }
 
 interface ThemeConfig {
@@ -181,6 +183,8 @@ export const EngravedCertificateTemplate = React.forwardRef<
     onDownloadPdf,
     onDownloadImage,
     downloading = false,
+    allowCustomize = true,
+    allowDownload = true,
   },
   forwardedRef
 ) {
@@ -565,44 +569,61 @@ export const EngravedCertificateTemplate = React.forwardRef<
             ))}
           </div>
 
-          {/* Edit Customizer Toggle */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsEditing(!isEditing)}
-            className={`h-8 gap-1.5 text-xs font-semibold cursor-pointer ${
-              isEditing ? "border-primary bg-primary/10 text-primary" : "border-border"
-            }`}
-          >
-            <Edit3 className="h-3.5 w-3.5" />
-            <span>{isEditing ? "Done Editing" : "Customize Certificate"}</span>
-          </Button>
+          {/* Edit Customizer Toggle (Admin Only when restricted) */}
+          {allowCustomize && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsEditing(!isEditing)}
+              className={`h-8 gap-1.5 text-xs font-semibold cursor-pointer ${
+                isEditing ? "border-primary bg-primary/10 text-primary" : "border-border"
+              }`}
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              <span>{isEditing ? "Done Editing" : "Customize Certificate"}</span>
+            </Button>
+          )}
 
           {/* High-DPI PDF Download */}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={downloading || isExporting}
-            onClick={handleExportPdf}
-            className="h-8 gap-1.5 text-xs font-semibold bg-primary/5 hover:bg-primary/15 border-primary/30 text-primary cursor-pointer"
-            title="Download landscape A4 PDF (300 DPI Print Quality)"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>PDF (300 DPI)</span>
-          </Button>
+          {allowDownload && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={downloading || isExporting}
+              onClick={handleExportPdf}
+              className="h-8 gap-1.5 text-xs font-semibold bg-primary/5 hover:bg-primary/15 border-primary/30 text-primary cursor-pointer"
+              title="Download landscape A4 PDF (300 DPI Print Quality)"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>PDF (300 DPI)</span>
+            </Button>
+          )}
 
           {/* Master PNG Download */}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={downloading || isExporting}
-            onClick={handleExportPng}
-            className="h-8 gap-1.5 text-xs font-medium border-border hover:bg-muted cursor-pointer"
-            title="Download high-resolution 3x PNG"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">PNG</span>
-          </Button>
+          {allowDownload && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={downloading || isExporting}
+              onClick={handleExportPng}
+              className="h-8 gap-1.5 text-xs font-medium border-border hover:bg-muted cursor-pointer"
+              title="Download high-resolution 3x PNG"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">PNG</span>
+            </Button>
+          )}
+
+          {!allowCustomize && !allowDownload && (
+            <Badge
+              variant="secondary"
+              className="h-8 px-2.5 text-[11px] font-medium gap-1.5 border border-border/60"
+              title="Editing & downloads are restricted to Admin on specimen preview"
+            >
+              <Lock className="h-3 w-3 text-[#347A3D]" />
+              <span>Admin Lock Active</span>
+            </Badge>
+          )}
 
           {/* Copy Verification Link */}
           <Button
@@ -625,7 +646,7 @@ export const EngravedCertificateTemplate = React.forwardRef<
       {/* ═══════════════════════════════════════════════════════════════════════
           IN-PLACE EDITABLE PROPERTIES & ASSET CUSTOMIZER DRAWER
           ═══════════════════════════════════════════════════════════════════════ */}
-      {isEditing && (
+      {allowCustomize && isEditing && (
         <div className="w-full max-w-4xl p-5 rounded-2xl border border-primary/30 bg-card/95 backdrop-blur-md shadow-xl grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 animate-in fade-in slide-in-from-top-2 duration-200">
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold">Recipient Full Name</Label>

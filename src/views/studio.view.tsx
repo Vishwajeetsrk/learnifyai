@@ -33,7 +33,19 @@ import {
   HardDrive,
   Gauge,
   Zap,
+  FolderSync,
+  HelpCircle as HelpIcon,
 } from "lucide-react";
+import {
+  getMyCreatorDriveStatus,
+  beginCreatorDriveOAuth,
+  completeCreatorDriveOAuth,
+  syncCreatorCourseDriveFolder,
+  createCreatorDriveResumableSession,
+  finalizeCreatorDriveVideoUpload,
+  disconnectMyCreatorDrive,
+} from "@/lib/creator-drive.functions";
+import { GoogleDriveSetupGuide } from "@/components/studio/GoogleDriveSetupGuide";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn, getCleanBannerUrl } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
@@ -254,8 +266,14 @@ export default function StudioPage() {
   const autoCompleteFn = useServerFn(autoCompleteCourse);
   const getStorageStatusFn = useServerFn(getMyCreatorStorageStatus);
   const requestSpaceFn = useServerFn(requestCreatorStorageUpgrade);
+  const getDriveStatusFn = useServerFn(getMyCreatorDriveStatus);
+  const beginDriveFn = useServerFn(beginCreatorDriveOAuth);
+  const completeDriveFn = useServerFn(completeCreatorDriveOAuth);
+  const disconnectDriveFn = useServerFn(disconnectMyCreatorDrive);
 
   const [spaceModalOpen, setSpaceModalOpen] = useState(false);
+  const [driveGuideOpen, setDriveGuideOpen] = useState(false);
+  const [connectingDrive, setConnectingDrive] = useState(false);
   const [requestedMb, setRequestedMb] = useState<number>(2048);
   const [spaceReason, setSpaceReason] = useState("");
   const [submittingSpace, setSubmittingSpace] = useState(false);
@@ -266,6 +284,77 @@ export default function StudioPage() {
     queryFn: () => getStorageStatusFn({}),
     staleTime: 30_000,
   });
+
+  const driveQuery = useQuery({
+    enabled: isCreator,
+    queryKey: ["creator-drive-status"],
+    queryFn: () => getDriveStatusFn({}),
+    staleTime: 30_000,
+  });
+
+  // Handle Google Drive OAuth redirect result & cross-account verification cleanly
+  useEffect(() => {
+    if (typeof window === "undefined" || !isCreator) return;
+    const params = new URLSearchParams(window.location.search);
+    const connectedEmail = params.get("drive_connected");
+    const driveError = params.get("drive_error");
+    const driveCode = params.get("drive_code");
+    const driveState = params.get("drive_state");
+
+    const cleanParams = () => {
+      const next = new URL(window.location.href);
+      ["drive_connected", "drive_error", "drive_code", "drive_state"].forEach((k) =>
+        next.searchParams.delete(k),
+      );
+      window.history.replaceState({}, "", next.pathname + (next.search ? next.search : ""));
+    };
+
+    if (connectedEmail) {
+      cleanParams();
+      toast.success(`Google Drive connected: ${connectedEmail}`);
+      qc.invalidateQueries({ queryKey: ["creator-drive-status"] });
+    } else if (driveError) {
+      cleanParams();
+      toast.error(driveError);
+    } else if (driveCode && driveState) {
+      cleanParams();
+      completeDriveFn({
+        data: { code: driveCode, stateToken: driveState, origin: window.location.origin },
+      })
+        .then((res) => {
+          toast.success(`Google Drive linked (${res.googleEmail}) · 'Learnify AI Courses' ready`);
+          qc.invalidateQueries({ queryKey: ["creator-drive-status"] });
+        })
+        .catch((err: any) => {
+          toast.error(err?.message || "Could not complete Google Drive link.");
+        });
+    }
+  }, [isCreator, completeDriveFn, qc]);
+
+  async function handleConnectMyDrive() {
+    setConnectingDrive(true);
+    try {
+      const res = await beginDriveFn({
+        data: { origin: window.location.origin, returnTo: "/studio" },
+      });
+      if (res?.url) {
+        window.location.href = res.url;
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "Could not start Google Drive sign-in");
+      setConnectingDrive(false);
+    }
+  }
+
+  async function handleDisconnectDrive() {
+    try {
+      await disconnectDriveFn({});
+      toast.success("Google Drive disconnected from your account");
+      qc.invalidateQueries({ queryKey: ["creator-drive-status"] });
+    } catch (e: any) {
+      toast.error(e?.message || "Disconnect failed");
+    }
+  }
 
   async function submitStorageRequest() {
     if (spaceReason.trim().length < 5) {
@@ -506,6 +595,82 @@ export default function StudioPage() {
             </div>
           </div>
         )}
+
+        {/* Creator Isolated Google Drive Vault Bar */}
+        {driveQuery.data && (
+          <div className="mt-3 rounded-2xl border border-[#DDE8DC] dark:border-[#347A3D]/30 bg-card/85 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                <FolderSync className="h-4 w-4 text-[#347A3D] shrink-0" />
+                <span>Private Google Drive Course Vault</span>
+                {driveQuery.data.suspended ? (
+                  <Badge variant="destructive" className="text-[10px]">
+                    Suspended by Admin
+                  </Badge>
+                ) : driveQuery.data.connected ? (
+                  <Badge className="bg-[#347A3D]/15 text-[#245F30] dark:text-[#84D892] border-[#347A3D]/30 text-[10px]">
+                    Connected · {driveQuery.data.googleEmail}
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="text-[10px]">
+                    Not Connected
+                  </Badge>
+                )}
+              </div>
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                {driveQuery.data.connected
+                  ? `Courses auto-sync & rename inside My Drive / ${driveQuery.data.rootFolderName} / <Course Name>. Isolated to your account (drive.file scope only).`
+                  : "Link your own Google Drive to store 1080p/4K lessons inside isolated per-course folders with zero shared-account access."}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 text-xs gap-1.5"
+                onClick={() => setDriveGuideOpen(true)}
+              >
+                <HelpIcon className="h-3.5 w-3.5 text-[#FF8A45]" />
+                Visual Guide
+              </Button>
+              {driveQuery.data.connected ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 text-xs text-destructive hover:text-destructive"
+                  onClick={handleDisconnectDrive}
+                >
+                  Disconnect Drive
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={connectingDrive || driveQuery.data.suspended}
+                  className="h-9 text-xs bg-[#347A3D] hover:bg-[#245F30] text-white gap-1.5"
+                  onClick={handleConnectMyDrive}
+                >
+                  {connectingDrive ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <FolderSync className="h-3.5 w-3.5" />
+                  )}
+                  Connect My Google Drive
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+
+        <GoogleDriveSetupGuide
+          open={driveGuideOpen}
+          onOpenChange={setDriveGuideOpen}
+          connected={driveQuery.data?.connected}
+          googleEmail={driveQuery.data?.googleEmail}
+          onConnectClick={handleConnectMyDrive}
+        />
 
         <Dialog open={spaceModalOpen} onOpenChange={setSpaceModalOpen}>
           <DialogContent className="max-w-lg">
@@ -867,6 +1032,8 @@ function CourseFormDialog({
   userId: string | null;
   onSaved: () => void;
 }) {
+  const qc = useQueryClient();
+  const syncDriveFolderFn = useServerFn(syncCreatorCourseDriveFolder);
   const suggestCategoryFn = useServerFn(suggestCourseCategory);
   const [suggestingCategory, setSuggestingCategory] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -1052,6 +1219,14 @@ function CourseFormDialog({
       if (error) return toast.error(error.message);
       clearDraft();
       toast.success("Course updated");
+      syncDriveFolderFn({ data: { courseId: course.id, courseTitle: payload.title } })
+        .then((res) => {
+          if (res?.synced && res.folder) {
+            toast.success(`Google Drive folder synced: ${res.folder.folderName}`);
+            qc.invalidateQueries({ queryKey: ["creator-drive-status"] });
+          }
+        })
+        .catch(() => {});
       onSaved();
       onClose();
       return;
@@ -1070,6 +1245,16 @@ function CourseFormDialog({
       "Course created! Now add lessons with videos, assignments, and the final test MCQs.",
       { duration: 6000 },
     );
+    if (createdCourse?.id) {
+      syncDriveFolderFn({ data: { courseId: createdCourse.id, courseTitle: payload.title } })
+        .then((res) => {
+          if (res?.synced && res.folder) {
+            toast.success(`Google Drive folder created: Learnify AI Courses / ${res.folder.folderName}`);
+            qc.invalidateQueries({ queryKey: ["creator-drive-status"] });
+          }
+        })
+        .catch(() => {});
+    }
     onSaved();
     onClose();
   }
@@ -1952,6 +2137,8 @@ function LessonForm({
   const ensureBucketFn = useServerFn(ensureVideoBucketCapacity);
   const getR2UrlFn = useServerFn(getCloudflareR2PresignedUploadUrl);
   const logUploadFn = useServerFn(logVideoUploadEvent);
+  const createDriveSessionFn = useServerFn(createCreatorDriveResumableSession);
+  const finalizeDriveUploadFn = useServerFn(finalizeCreatorDriveVideoUpload);
   const qc = useQueryClient();
   const [searchingVideo, setSearchingVideo] = useState(false);
   const [generatingNotes, setGeneratingNotes] = useState(false);
@@ -1961,6 +2148,96 @@ function LessonForm({
   const [uploadProgress, setUploadProgress] = useState<UploadProgressSnapshot | null>(null);
   const [lastUploadSavings, setLastUploadSavings] = useState<string | null>(null);
   const uploadAbortRef = useRef<AbortController | null>(null);
+
+  async function handleDriveVideoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (e.target) e.target.value = "";
+    if (!f) return;
+
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+    setUploadingVideo(true);
+    setLastUploadSavings(null);
+    setUploadProgress({
+      stage: "uploading",
+      percent: 5,
+      detail: `Syncing Google Drive course folder for "${courseTitle || "Course"}"...`,
+      originalBytes: f.size,
+      currentBytes: f.size,
+    });
+
+    try {
+      const session = await createDriveSessionFn({
+        data: {
+          courseId,
+          courseTitle: courseTitle || "Untitled Course",
+          fileName: f.name,
+          mimeType: f.type || "video/mp4",
+          fileSize: f.size,
+        },
+      });
+
+      const fileId = await new Promise<string>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", session.uploadUrl, true);
+        xhr.setRequestHeader("Content-Type", f.type || "video/mp4");
+
+        controller.signal.addEventListener("abort", () => xhr.abort());
+
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) {
+            const pct = Math.min(96, Math.max(8, Math.round((ev.loaded / ev.total) * 90) + 6));
+            setUploadProgress({
+              stage: "uploading",
+              percent: pct,
+              detail: `Uploading to Drive / ${session.folderName} (${formatBytesCompact(ev.loaded)} / ${formatBytesCompact(ev.total)})`,
+              originalBytes: f.size,
+              currentBytes: f.size,
+            });
+          }
+        };
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              const parsed = JSON.parse(xhr.responseText || "{}");
+              if (parsed.id) return resolve(String(parsed.id));
+            } catch {
+              /* fall through */
+            }
+            reject(new Error("Google Drive upload finished without file ID."));
+          } else {
+            reject(new Error(`Google Drive upload error (${xhr.status})`));
+          }
+        };
+        xhr.onerror = () => reject(new Error("Network error uploading to Google Drive."));
+        xhr.onabort = () => reject(new Error("Upload cancelled"));
+        xhr.send(f);
+      });
+
+      setUploadProgress({
+        stage: "uploading",
+        percent: 98,
+        detail: "Enabling read-only student playback link...",
+        originalBytes: f.size,
+        currentBytes: f.size,
+      });
+
+      const fin = await finalizeDriveUploadFn({ data: { fileId } });
+      updateField("videoUrl", fin.previewUrl);
+      setLastUploadSavings(`Saved directly to Drive / Learnify AI Courses / ${session.folderName}`);
+      toast.success(`Uploaded to your Google Drive folder (${session.folderName})!`);
+      qc.invalidateQueries({ queryKey: ["creator-drive-status"] });
+    } catch (err: any) {
+      if (err?.message !== "Upload cancelled") {
+        toast.error(err?.message || "Google Drive upload failed.");
+      }
+    } finally {
+      setUploadingVideo(false);
+      setUploadProgress(null);
+      uploadAbortRef.current = null;
+    }
+  }
   const [transcriptStatus, setTranscriptStatus] = useState<
     "idle" | "working" | "ready" | "unavailable" | "too-large"
   >("idle");
@@ -2423,6 +2700,25 @@ function LessonForm({
                   accept="video/*,.mp4,.mov,.webm,.m4v,.mkv"
                   className="hidden"
                   onChange={handleVideoUpload}
+                  disabled={uploadingVideo}
+                />
+              </label>
+              <label
+                title="Upload directly into your isolated Google Drive / Learnify AI Courses / <Course> folder"
+                className={cn(
+                  "h-10 px-3 text-xs shrink-0 flex items-center gap-1.5 border border-[#347A3D]/40 bg-[#347A3D]/10 text-[#245F30] dark:text-[#84D892] rounded-md font-semibold cursor-pointer transition",
+                  uploadingVideo
+                    ? "opacity-50 cursor-not-allowed bg-muted"
+                    : "hover:bg-[#347A3D]/20",
+                )}
+              >
+                <FolderSync className="h-3.5 w-3.5 shrink-0" />
+                Upload to My Drive
+                <input
+                  type="file"
+                  accept="video/*,.mp4,.mov,.webm,.m4v,.mkv"
+                  className="hidden"
+                  onChange={handleDriveVideoUpload}
                   disabled={uploadingVideo}
                 />
               </label>

@@ -21,6 +21,7 @@ import {
   Clock,
 } from "lucide-react";
 import { MenuItem, ProductItem, HoveredLink } from "@/components/ui/navbar-menu";
+import { PlatedTabBar, type PlatedTabItem } from "@/components/ui/plated-tab-bar";
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
@@ -83,22 +84,22 @@ export function SiteHeader() {
 
   const isSupportVisible = siteSettings?.support_us_enabled === "true";
 
-  // Streamlined, high-impact primary navigation to avoid navbar clutter
+  // Streamlined primary top navigation: Creators, Coaches, Projects, Blog, Pricing (Admin-controllable via Menu Manager)
   const fallbackNav = [
-    { label: tr("nav.courses", "Courses"), url: "/courses" },
-    { label: tr("nav.studio", "Studio IDE"), url: "/studio" },
-    { label: tr("nav.certificates", "Certificates"), url: "/verified-certificates" },
-    { label: tr("nav.pricing", "Pricing"), url: "/pricing" },
-    { label: tr("nav.updates", "Updates"), url: "/updates" },
-  ];
-
-  // Secondary items cleanly organized inside the "More" dropdown (distinct routes only)
-  const secondaryNav = [
-    { label: tr("nav.features", "Features"), url: "/features" },
-    { label: tr("nav.projects", "Projects"), url: "/projects" },
     { label: tr("nav.creators", "Creators"), url: "/creators" },
     { label: tr("nav.coaches", "Coaches"), url: "/coaches" },
+    { label: tr("nav.projects", "Projects"), url: "/projects" },
     { label: tr("nav.blog", "Blog"), url: "/blog" },
+    { label: tr("nav.pricing", "Pricing"), url: "/pricing" },
+  ];
+
+  // Secondary discovery items inside "More" (admin can still control main/footer visibility in Menu Manager)
+  const secondaryNav = [
+    { label: tr("nav.features", "Features"), url: "/features" },
+    { label: tr("nav.certificates", "Certificates"), url: "/verified-certificates" },
+    { label: tr("nav.updates", "What's New"), url: "/updates" },
+    { label: tr("nav.roadmap", "Roadmap"), url: "/roadmap" },
+    { label: tr("nav.faq", "FAQ"), url: "/faq" },
     ...(isSupportVisible ? [{ label: tr("nav.supportUs", "Support Us"), url: "/support-us" }] : []),
   ];
 
@@ -110,7 +111,11 @@ export function SiteHeader() {
       const url = (item.url || "").toLowerCase().trim();
       const label = (item.label || "").toLowerCase().trim();
 
-      if (url === "/system-design" || label.includes("system design")) {
+      if (
+        url === "/system-design" ||
+        label.includes("system design") ||
+        (menuItems.length === 0 && (url === "/studio" || url === "/courses"))
+      ) {
         return false;
       }
 
@@ -134,6 +139,17 @@ export function SiteHeader() {
     }
   );
 
+  const platedItems: PlatedTabItem<string>[] = navItems.map((item: any) => ({
+    id: item.url || item.label,
+    label: item.label,
+    href: item.url || "/",
+    openNewTab: Boolean(item.open_new_tab),
+  }));
+  const activeNavId =
+    platedItems.find((i) =>
+      i.href === "/" ? pathname === "/" : pathname === i.href || pathname.startsWith(i.href + "/"),
+    )?.id ?? (platedItems[0]?.id || "");
+
   return (
     <header className="sticky top-0 z-50 backdrop-blur-xl bg-background/80 border-b border-border/60">
       <div className="container mx-auto px-6 h-16 flex items-center justify-between">
@@ -143,54 +159,18 @@ export function SiteHeader() {
             <Logo height="h-9" />
           </Link>
 
-          <nav className="hidden md:flex items-center gap-3 lg:gap-4 text-sm font-medium text-muted-foreground">
+          <nav className="hidden md:flex items-center gap-3 lg:gap-4 text-sm font-medium text-muted-foreground min-w-0">
             {menuLoading && menuItems.length === 0 ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <div
-                className="flex items-center gap-1 p-1 rounded-full bg-muted/40 border border-border/50 backdrop-blur-md"
-                onMouseLeave={() => setHoveredNav(null)}
-              >
-                {navItems.map((item: any) => {
-                  const key = item.id || item.label;
-                  const isHovered = hoveredNav === key;
-                  const isActive =
-                    item.url === "/"
-                      ? pathname === "/"
-                      : pathname === item.url || (item.url !== "/" && pathname.startsWith(item.url));
-                  return (
-                    <Link
-                      key={key}
-                      to={item.url || "/"}
-                      preload="intent"
-                      onMouseEnter={() => setHoveredNav(key)}
-                      className={cn(
-                        "relative px-3.5 py-1.5 rounded-full text-xs lg:text-sm font-medium transition-colors inline-flex items-center gap-1.5 z-10",
-                        isActive
-                          ? "text-foreground font-semibold"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {isHovered && (
-                        <motion.div
-                          layoutId="navbar-pill-hover"
-                          transition={{ type: "spring", bounce: 0.2, duration: 0.35 }}
-                          className="absolute inset-0 rounded-full bg-background/90 dark:bg-white/10 shadow-xs border border-border/70 -z-10"
-                        />
-                      )}
-                      {!isHovered && isActive && (
-                        <motion.div
-                          layoutId="navbar-pill-active"
-                          transition={{ type: "spring", bounce: 0.2, duration: 0.35 }}
-                          className="absolute inset-0 rounded-full bg-primary/10 border border-primary/25 -z-10"
-                        />
-                      )}
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
+            ) : platedItems.length > 0 ? (
+              <PlatedTabBar
+                items={platedItems}
+                value={activeNavId}
+                hoveredValue={hoveredNav}
+                onHover={setHoveredNav}
+                ariaLabel="Main Navigation"
+              />
+            ) : null}
 
             {/* Rich Projects & More Dropdowns with navbar-menu spring morph animation */}
             <div

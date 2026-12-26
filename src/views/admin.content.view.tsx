@@ -4084,6 +4084,102 @@ const COLOR_PALETTES: { name: string; accent: string; bg: string; text: string }
 
 const EXTRA_PRESETS = [
   {
+    name: "Guilloche · Royal Parchment",
+    title_text: "Certificate of Excellence",
+    subtitle: "Banknote-Grade Intaglio Rosette · This honors",
+    body_template: "for mastering {course} on {date} with verified cryptographic attestation.",
+    signatory_name: "Vishwajeet",
+    signatory_title: "Founder & Chief AI Architect, Learnify AI",
+    accent_color: "#B45309",
+    bg_color: "#FDFBF5",
+    text_color: "#0A1128",
+    font_family: "Playfair Display",
+    logo_url: SITE_LOGO_URL,
+    signature_url: null,
+    stamp_url: null,
+    is_default: false,
+  },
+  {
+    name: "Guilloche · Learnify Classic",
+    title_text: "Official Certificate of Mastery",
+    subtitle: "Harmonic Guilloche Edition · Presented to",
+    body_template: "for completing {course} on {date} with live QR credential verification.",
+    signatory_name: "Vishwajeet",
+    signatory_title: "Founder & Chief AI Architect, Learnify AI",
+    accent_color: "#347A3D",
+    bg_color: "#FFFCF8",
+    text_color: "#174422",
+    font_family: "Cinzel",
+    logo_url: SITE_LOGO_URL,
+    signature_url: null,
+    stamp_url: null,
+    is_default: false,
+  },
+  {
+    name: "Guilloche · Obsidian Sovereign",
+    title_text: "Distinguished Credential",
+    subtitle: "Micro-Lathe Security Seal · Awarded to",
+    body_template: "for exceptional achievement in {course}, verified on {date}.",
+    signatory_name: "Vishwajeet",
+    signatory_title: "Founder & Chief AI Architect, Learnify AI",
+    accent_color: "#D4AF37",
+    bg_color: "#0F172A",
+    text_color: "#F8FAFC",
+    font_family: "Cinzel",
+    logo_url: SITE_LOGO_URL,
+    signature_url: null,
+    stamp_url: null,
+    is_default: false,
+  },
+  {
+    name: "Guilloche · Emerald Sovereign",
+    title_text: "Certificate of Technical Mastery",
+    subtitle: "Emerald Guilloche Rosette · Conferred upon",
+    body_template: "for rigorous completion of {course} on {date}.",
+    signatory_name: "Vishwajeet",
+    signatory_title: "Founder & Chief AI Architect, Learnify AI",
+    accent_color: "#34D399",
+    bg_color: "#064E3B",
+    text_color: "#ECFDF5",
+    font_family: "Playfair Display",
+    logo_url: SITE_LOGO_URL,
+    signature_url: null,
+    stamp_url: null,
+    is_default: false,
+  },
+  {
+    name: "Guilloche · Sapphire Prestige",
+    title_text: "Executive Certificate",
+    subtitle: "Sapphire Engraved Rosette · This certifies",
+    body_template: "successfully graduated from {course} on {date}.",
+    signatory_name: "Vishwajeet",
+    signatory_title: "Founder & Chief AI Architect, Learnify AI",
+    accent_color: "#60A5FA",
+    bg_color: "#0F294A",
+    text_color: "#F1F5F9",
+    font_family: "Montserrat",
+    logo_url: SITE_LOGO_URL,
+    signature_url: null,
+    stamp_url: null,
+    is_default: false,
+  },
+  {
+    name: "Guilloche · Platinum Executive",
+    title_text: "Certificate of Distinction",
+    subtitle: "Platinum Intaglio Rosette · Awarded to",
+    body_template: "for top percentile performance in {course} on {date}.",
+    signatory_name: "Vishwajeet",
+    signatory_title: "Founder & Chief AI Architect, Learnify AI",
+    accent_color: "#475569",
+    bg_color: "#F8FAFC",
+    text_color: "#0F172A",
+    font_family: "Cormorant Garamond",
+    logo_url: SITE_LOGO_URL,
+    signature_url: null,
+    stamp_url: null,
+    is_default: false,
+  },
+  {
     name: "Emerald Prestige",
     title_text: "Certificate of Achievement",
     subtitle: "Awarded to",
@@ -4615,21 +4711,130 @@ function FaqsManager() {
     }
   };
 
+  const toggleFaqPublished = async (f: FaqRow) => {
+    try {
+      await doAdminAction({
+        data: {
+          table: "faqs",
+          action: "update",
+          id: f.id,
+          data: { published: !f.published },
+        },
+      });
+      toast.success(f.published ? "FAQ hidden from public pages" : "FAQ published live");
+      qc.invalidateQueries({ queryKey: ["admin-faqs"] });
+      qc.invalidateQueries({ queryKey: ["public-faqs"] });
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to update FAQ visibility");
+    }
+  };
+
+  const seedPricingFaqs = async () => {
+    const pricingCards = [
+      {
+        question: "How does the ₹99 course pricing work?",
+        answer:
+          "Individual courses and website templates can be purchased ala-carte for just ₹99 with lifetime access, free future updates, and a verifiable digital certificate of technical mastery.",
+        category: "Pricing",
+        order_index: 5,
+        published: true,
+      },
+      {
+        question: "What is included with Career Pro?",
+        answer:
+          "Career Pro provides all-access entry to 50+ production website templates with full source-code ZIP export, AI interview simulations, interactive Scrimba workshops, and high-DPI verified credentials.",
+        category: "Plans & Pricing",
+        order_index: 15,
+        published: true,
+      },
+      {
+        question: "What payment methods are supported in India?",
+        answer:
+          "We support instant UPI (Google Pay, PhonePe, Paytm, BHIM), all major Credit/Debit Cards (Visa, Mastercard, RuPay), NetBanking from 50+ Indian banks, and supported international credit cards via Razorpay.",
+        category: "Billing",
+        order_index: 25,
+        published: true,
+      },
+      {
+        question: "Do you issue official GST tax invoices?",
+        answer:
+          "Yes. All transactions include 18% GST (CGST 9% + SGST 9% or IGST 18%) with complete HSN/SAC codes (998431). You can input your business GSTIN during checkout for input tax credit.",
+        category: "Billing",
+        order_index: 35,
+        published: true,
+      },
+      {
+        question: "Can I cancel my subscription at any time?",
+        answer:
+          "Yes, you can cancel your subscription with one click from your billing dashboard. You will continue to have full Pro access until the end of your current billing cycle with zero renewal charges.",
+        category: "Plans & Pricing",
+        order_index: 45,
+        published: true,
+      },
+      {
+        question: "What is the 7-day money-back guarantee?",
+        answer:
+          "If you are unsatisfied with Career Pro for any reason, request a refund within 7 days. If you have exported fewer than 2 source ZIPs, you receive a 100% full refund with an official GST credit note.",
+        category: "Billing",
+        order_index: 55,
+        published: true,
+      },
+      {
+        question: "How do creator payouts and commissions work?",
+        answer:
+          "Educators and UI designers earn 80% on all course and template sales. Payouts are transferred automatically to your verified Indian bank account or UPI VPA via Razorpay.",
+        category: "Creators",
+        order_index: 65,
+        published: true,
+      },
+    ];
+    setSaving(true);
+    try {
+      const existingQs = new Set(faqs.map((f) => f.question.trim().toLowerCase()));
+      const toInsert = pricingCards.filter((d) => !existingQs.has(d.question.trim().toLowerCase()));
+      if (toInsert.length === 0) {
+        toast.info("All 7 Pricing Knowledge Base FAQs already exist in your list");
+      } else {
+        await doAdminAction({ data: { table: "faqs", action: "insert", data: toInsert } });
+        toast.success(`Added ${toInsert.length} Pricing Knowledge Base FAQ(s) — live on /pricing`);
+        qc.invalidateQueries({ queryKey: ["admin-faqs"] });
+        qc.invalidateQueries({ queryKey: ["public-faqs"] });
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to seed pricing FAQs");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
-      <div className="flex justify-end gap-2">
-        <Button size="sm" variant="outline" onClick={seedDefaultFaqs} disabled={saving}>
-          {saving ? (
-            <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-          ) : (
-            <Sparkles className="h-3.5 w-3.5 mr-1.5" />
-          )}
-          Seed Default FAQs
-        </Button>
-        <Button onClick={newFaq}>
-          <Plus className="h-4 w-4 mr-2" />
-          New FAQ
-        </Button>
+      <div className="flex flex-wrap justify-between items-center gap-2">
+        <p className="text-xs text-muted-foreground">
+          FAQs under <strong>Pricing</strong>, <strong>Plans & Pricing</strong>, <strong>Billing</strong>, <strong>Certificates</strong> &amp; <strong>Creators</strong> automatically sync to the live <code>/pricing</code> Knowledge Base.
+        </p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button size="sm" variant="outline" onClick={seedPricingFaqs} disabled={saving}>
+            {saving ? (
+              <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5 mr-1.5 text-[#347A3D]" />
+            )}
+            Seed Pricing FAQs (7)
+          </Button>
+          <Button size="sm" variant="outline" onClick={seedDefaultFaqs} disabled={saving}>
+            {saving ? (
+              <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+            )}
+            Seed All Default FAQs
+          </Button>
+          <Button onClick={newFaq}>
+            <Plus className="h-4 w-4 mr-2" />
+            New FAQ
+          </Button>
+        </div>
       </div>
       {isLoading ? (
         <div className="flex justify-center py-10">
@@ -4651,7 +4856,7 @@ function FaqsManager() {
                     {f.category}
                   </span>
                   {!f.published && (
-                    <span className="text-[10px] rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
+                    <span className="text-[10px] rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-600 dark:text-amber-400">
                       Hidden
                     </span>
                   )}
@@ -4659,6 +4864,14 @@ function FaqsManager() {
                 <div className="text-xs text-muted-foreground truncate mt-1">{f.answer}</div>
               </div>
               <div className="flex gap-2 shrink-0">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => toggleFaqPublished(f)}
+                  title={f.published ? "Hide FAQ" : "Show FAQ"}
+                >
+                  {f.published ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                </Button>
                 <Button
                   size="sm"
                   variant="outline"

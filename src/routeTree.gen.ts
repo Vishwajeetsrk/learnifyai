@@ -119,6 +119,7 @@ import { Route as ApiCronCheckSubscriptionsRouteImport } from './routes/api/cron
 import { Route as ApiCronPublishScheduledRouteImport } from './routes/api/cron/publish-scheduled'
 import { Route as ApiCronRenewalDunningRouteImport } from './routes/api/cron/renewal-dunning'
 import { Route as ApiCronRetryCertEmailsRouteImport } from './routes/api/cron/retry-cert-emails'
+import { Route as ApiGoogleDriveCallbackRouteImport } from './routes/api/google-drive/callback'
 import { Route as ApiWebhooksCashfreeRouteImport } from './routes/api/webhooks/cashfree'
 import { Route as ApiWebhooksCashfreeSubscriptionRouteImport } from './routes/api/webhooks/cashfree-subscription'
 import { Route as ApiWebhooksRazorpayRouteImport } from './routes/api/webhooks/razorpay'
@@ -714,6 +715,11 @@ const ApiCronRetryCertEmailsRoute = ApiCronRetryCertEmailsRouteImport.update({
   path: '/api/cron/retry-cert-emails',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGoogleDriveCallbackRoute = ApiGoogleDriveCallbackRouteImport.update({
+  id: '/api/google-drive/callback',
+  path: '/api/google-drive/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWebhooksCashfreeRoute = ApiWebhooksCashfreeRouteImport.update({
   id: '/api/webhooks/cashfree',
   path: '/api/webhooks/cashfree',
@@ -849,6 +855,7 @@ export interface FileRoutesByFullPath {
   '/api/cron/publish-scheduled': typeof ApiCronPublishScheduledRoute
   '/api/cron/renewal-dunning': typeof ApiCronRenewalDunningRoute
   '/api/cron/retry-cert-emails': typeof ApiCronRetryCertEmailsRoute
+  '/api/google-drive/callback': typeof ApiGoogleDriveCallbackRoute
   '/api/webhooks/cashfree': typeof ApiWebhooksCashfreeRoute
   '/api/webhooks/cashfree-subscription': typeof ApiWebhooksCashfreeSubscriptionRoute
   '/api/webhooks/razorpay': typeof ApiWebhooksRazorpayRoute
@@ -963,6 +970,7 @@ export interface FileRoutesByTo {
   '/api/cron/publish-scheduled': typeof ApiCronPublishScheduledRoute
   '/api/cron/renewal-dunning': typeof ApiCronRenewalDunningRoute
   '/api/cron/retry-cert-emails': typeof ApiCronRetryCertEmailsRoute
+  '/api/google-drive/callback': typeof ApiGoogleDriveCallbackRoute
   '/api/webhooks/cashfree': typeof ApiWebhooksCashfreeRoute
   '/api/webhooks/cashfree-subscription': typeof ApiWebhooksCashfreeSubscriptionRoute
   '/api/webhooks/razorpay': typeof ApiWebhooksRazorpayRoute
@@ -1081,6 +1089,7 @@ export interface FileRoutesById {
   '/api/cron/publish-scheduled': typeof ApiCronPublishScheduledRoute
   '/api/cron/renewal-dunning': typeof ApiCronRenewalDunningRoute
   '/api/cron/retry-cert-emails': typeof ApiCronRetryCertEmailsRoute
+  '/api/google-drive/callback': typeof ApiGoogleDriveCallbackRoute
   '/api/webhooks/cashfree': typeof ApiWebhooksCashfreeRoute
   '/api/webhooks/cashfree-subscription': typeof ApiWebhooksCashfreeSubscriptionRoute
   '/api/webhooks/razorpay': typeof ApiWebhooksRazorpayRoute
@@ -1199,6 +1208,7 @@ export interface FileRouteTypes {
     | '/api/cron/publish-scheduled'
     | '/api/cron/renewal-dunning'
     | '/api/cron/retry-cert-emails'
+    | '/api/google-drive/callback'
     | '/api/webhooks/cashfree'
     | '/api/webhooks/cashfree-subscription'
     | '/api/webhooks/razorpay'
@@ -1313,6 +1323,7 @@ export interface FileRouteTypes {
     | '/api/cron/publish-scheduled'
     | '/api/cron/renewal-dunning'
     | '/api/cron/retry-cert-emails'
+    | '/api/google-drive/callback'
     | '/api/webhooks/cashfree'
     | '/api/webhooks/cashfree-subscription'
     | '/api/webhooks/razorpay'
@@ -1430,6 +1441,7 @@ export interface FileRouteTypes {
     | '/api/cron/publish-scheduled'
     | '/api/cron/renewal-dunning'
     | '/api/cron/retry-cert-emails'
+    | '/api/google-drive/callback'
     | '/api/webhooks/cashfree'
     | '/api/webhooks/cashfree-subscription'
     | '/api/webhooks/razorpay'
@@ -1487,6 +1499,7 @@ export interface RootRouteChildren {
   ApiCronPublishScheduledRoute: typeof ApiCronPublishScheduledRoute
   ApiCronRenewalDunningRoute: typeof ApiCronRenewalDunningRoute
   ApiCronRetryCertEmailsRoute: typeof ApiCronRetryCertEmailsRoute
+  ApiGoogleDriveCallbackRoute: typeof ApiGoogleDriveCallbackRoute
   ApiWebhooksCashfreeRoute: typeof ApiWebhooksCashfreeRoute
   ApiWebhooksCashfreeSubscriptionRoute: typeof ApiWebhooksCashfreeSubscriptionRoute
   ApiWebhooksRazorpayRoute: typeof ApiWebhooksRazorpayRoute
@@ -2266,6 +2279,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronRetryCertEmailsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/google-drive/callback': {
+      id: '/api/google-drive/callback'
+      path: '/api/google-drive/callback'
+      fullPath: '/api/google-drive/callback'
+      preLoaderRoute: typeof ApiGoogleDriveCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/webhooks/cashfree': {
       id: '/api/webhooks/cashfree'
       path: '/api/webhooks/cashfree'
@@ -2543,6 +2563,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronPublishScheduledRoute: ApiCronPublishScheduledRoute,
   ApiCronRenewalDunningRoute: ApiCronRenewalDunningRoute,
   ApiCronRetryCertEmailsRoute: ApiCronRetryCertEmailsRoute,
+  ApiGoogleDriveCallbackRoute: ApiGoogleDriveCallbackRoute,
   ApiWebhooksCashfreeRoute: ApiWebhooksCashfreeRoute,
   ApiWebhooksCashfreeSubscriptionRoute: ApiWebhooksCashfreeSubscriptionRoute,
   ApiWebhooksRazorpayRoute: ApiWebhooksRazorpayRoute,

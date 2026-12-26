@@ -29,8 +29,7 @@ const APPROVED_SECTIONS: WcmsFooterSection[] = [
     title: "Product",
     links: [
       { label: "What's New (Updates)", url: "/updates" },
-      { label: "Learnify Studio (Watch & Code)", url: "/studio" },
-      { label: "AI Explainer Engine", url: "/ai-tools" },
+      { label: "AI Tools & Explainers", url: "/ai-tools" },
       { label: "Courses & Masteries", url: "/courses" },
       { label: "Verified Certificates", url: "/verified-certificates" },
       { label: "Pricing & Plans", url: "/pricing" },
@@ -45,7 +44,7 @@ const APPROVED_SECTIONS: WcmsFooterSection[] = [
       { label: "Interactive Code Playground", url: "/playground" },
       { label: "Developer Documentation", url: "/docs" },
       { label: "Engineering Blog", url: "/blog" },
-      { label: "System Design Guide", url: "/system-design" },
+      { label: "Career Studio", url: "/career-studio" },
     ],
   },
   {

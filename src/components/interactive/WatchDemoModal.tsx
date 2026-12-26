@@ -188,24 +188,23 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
           onPointerDownOutside={(e) => e.preventDefault()}
         >
           {/* Header */}
-          <div className="bg-gradient-to-r from-indigo-900 via-purple-900 to-slate-900 p-3 sm:p-4 md:p-5 text-white relative shrink-0">
-            <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iLjAzIj48cGF0aCBkPSJNMzYgMzRoLTJ2LTRoMnYtMmgtNnY2aDJ2Mmgydi0yem0wLThoLTJ2LTJoMnYyek0yNCAyNGgtMnYtMmgydjJ6bTAtNGgtMnYtMmgydjJ6Ii8+PC9nPjwvZz48L3N2Zz4=')] opacity-30" />
+          <div className="bg-gradient-to-r from-[#174422] via-[#245F30] to-[#347A3D] p-3.5 sm:p-4 md:p-5 text-[#FFFCF8] relative shrink-0 border-b border-white/10">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_90%_20%,rgba(255,138,69,0.22),transparent_48%)] pointer-events-none" />
             <div className="relative flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-indigo-300 mb-1">
-                  <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
+                <div className="flex items-center gap-2 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[#FF8A45] mb-1">
+                  <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FF8A45] shrink-0" />
                   <span>Learnify AI Interactive Tour</span>
                 </div>
-                <h2 className="text-base sm:text-lg md:text-2xl font-bold font-display leading-tight">
+                <h2 className="text-base sm:text-lg md:text-2xl font-bold font-display leading-tight text-white">
                   Watch & Experience Learnify AI
                 </h2>
-                <p className="text-[11px] sm:text-sm text-indigo-200/90 mt-0.5 leading-relaxed">
-                  Discover how intelligent tutoring, 100+ career courses, and the creator economy
-                  work together.
+                <p className="text-[11px] sm:text-sm text-[#DDE8DC]/90 mt-0.5 leading-relaxed">
+                  Discover how intelligent tutoring, verified courses, and the creator economy work together.
                 </p>
               </div>
               <DialogPrimitive.Close
-                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors shrink-0"
+                className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors shrink-0 min-h-[36px] min-w-[36px] flex items-center justify-center"
                 aria-label="Close"
               >
                 <X className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -213,49 +212,49 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
             </div>
           </div>
 
-          {/* Video */}
-          <div className="w-full bg-slate-950 relative shrink-0 aspect-video max-h-[36vh] sm:max-h-[360px]">
-            <CustomVideoPlayer src={videoUrl} autoPlay onVideoError={handleVideoPlaybackError} />
-          </div>
-
-          {playablePlaylist.length > 1 && (
-            <div className="px-3 sm:px-4 py-2.5 border-b bg-muted/30 shrink-0 space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-muted-foreground">
-                  All Demos ({playablePlaylist.length})
-                </span>
-                <span className="text-[10px] text-muted-foreground truncate max-w-[200px] sm:max-w-xs">
-                  {playablePlaylist.find((d) => d.videoUrl === videoUrl)?.title || "Walkthrough"}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap pb-0.5 scrollbar-none">
-                {playablePlaylist.map((item) => {
-                  const isSelected = videoUrl === item.videoUrl;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setVideoUrl(item.videoUrl)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap max-w-[220px] sm:max-w-[280px] truncate transition-colors cursor-pointer shrink-0 ${
-                        isSelected
-                          ? "bg-primary text-primary-foreground shadow-xs"
-                          : "bg-background border border-border text-muted-foreground hover:text-foreground"
-                      }`}
-                      title={item.title}
-                    >
-                      {item.title}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Scrollable Content */}
+          {/* Unified Scrollable Body for Mobile + Desktop */}
           <div className="flex-1 overflow-y-auto min-h-0 overscroll-contain">
-            <div className="p-3 sm:p-4 md:p-5 pb-6">
-              {/* Step Indicators */}
-              <div className="flex items-center gap-1 sm:gap-2 mb-3 sm:mb-4">
+            {/* Video */}
+            <div className="w-full bg-slate-950 relative aspect-video max-h-[28dvh] sm:max-h-[340px]">
+              <CustomVideoPlayer src={videoUrl} autoPlay onVideoError={handleVideoPlaybackError} />
+            </div>
+
+            {playablePlaylist.length > 1 && (
+              <div className="px-3 sm:px-4 py-2.5 border-b bg-muted/30 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-muted-foreground">
+                    All Demos ({playablePlaylist.length})
+                  </span>
+                  <span className="text-[10px] text-muted-foreground truncate max-w-[190px] sm:max-w-xs">
+                    {playablePlaylist.find((d) => d.videoUrl === videoUrl)?.title || "Walkthrough"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap pb-1 no-scrollbar">
+                  {playablePlaylist.map((item) => {
+                    const isSelected = videoUrl === item.videoUrl;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setVideoUrl(item.videoUrl)}
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-medium whitespace-nowrap max-w-[240px] sm:max-w-[280px] truncate transition-colors cursor-pointer shrink-0 ${
+                          isSelected
+                            ? "bg-[#347A3D] text-white shadow-xs"
+                            : "bg-background border border-border text-muted-foreground hover:text-foreground hover:border-[#347A3D]/40"
+                        }`}
+                        title={item.title}
+                      >
+                        {item.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="p-3.5 sm:p-5 pb-6 space-y-4">
+              {/* Step Indicators — never truncate labels */}
+              <div className="grid grid-cols-1 xs:grid-cols-3 sm:grid-cols-3 gap-2">
                 {TOUR_STEPS.map((step, i) => {
                   const StepIcon = step.icon;
                   const isActive = i === activeStep;
@@ -263,27 +262,28 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
                   return (
                     <button
                       key={step.id}
+                      type="button"
                       onClick={() => {
                         setDirection(i > activeStep ? 1 : -1);
                         setActiveStep(i);
                       }}
-                      className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-medium transition-all ${
+                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-[13px] font-semibold transition-all cursor-pointer ${
                         isActive
-                          ? "bg-primary text-primary-foreground shadow-md"
+                          ? "bg-[#347A3D] text-white shadow-md shadow-[#347A3D]/20"
                           : isDone
-                            ? "bg-primary/10 text-primary hover:bg-primary/20"
+                            ? "bg-[#347A3D]/12 text-[#245F30] dark:text-[#84D892] hover:bg-[#347A3D]/20"
                             : "bg-muted text-muted-foreground hover:bg-muted/80"
                       }`}
                     >
-                      <StepIcon className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{step.label}</span>
+                      <StepIcon className="w-4 h-4 shrink-0" />
+                      <span className="whitespace-nowrap">{step.label}</span>
                     </button>
                   );
                 })}
               </div>
 
-              {/* Animated Content */}
-              <div className="relative min-h-[180px] overflow-hidden">
+              {/* Animated Content with Scroll-Reveal Cards */}
+              <div className="relative overflow-x-hidden">
                 <AnimatePresence mode="wait" custom={direction}>
                   <motion.div
                     key={current.id}
@@ -292,25 +292,27 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
                     initial="enter"
                     animate="center"
                     exit="exit"
-                    transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                    transition={{ type: "spring", stiffness: 280, damping: 28 }}
                     className="w-full"
                   >
                     {current.id === "overview" && (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                         {current.features!.map((f, i) => (
                           <motion.div
                             key={f.num}
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: i * 0.1 }}
-                            className="p-4 rounded-xl border border-border bg-muted/30 hover:shadow-md transition-all group cursor-default"
+                            initial={{ opacity: 0, y: 18, scale: 0.98 }}
+                            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                            viewport={{ once: false, amount: 0.15 }}
+                            transition={{ duration: 0.35, delay: i * 0.08 }}
+                            whileHover={{ y: -3 }}
+                            className="p-4 rounded-xl border border-border bg-muted/30 hover:border-[#347A3D]/40 hover:shadow-md transition-all group cursor-default"
                           >
                             <div
                               className={`w-9 h-9 rounded-lg ${f.bg} ${f.color} flex items-center justify-center mb-2.5 font-bold text-sm`}
                             >
                               {f.num}
                             </div>
-                            <h4 className="font-semibold text-sm mb-1 group-hover:text-primary transition-colors">
+                            <h4 className="font-semibold text-sm mb-1.5 group-hover:text-[#347A3D] dark:group-hover:text-[#84D892] transition-colors">
                               {f.title}
                             </h4>
                             <p className="text-xs text-muted-foreground leading-relaxed">
@@ -321,20 +323,22 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
                       </div>
                     )}
                     {current.id === "usage" && (
-                      <div className="space-y-2.5">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                         {current.steps!.map((s, i) => (
                           <motion.div
                             key={s.step}
-                            initial={{ opacity: 0, x: -20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: i * 0.08 }}
-                            className="p-3 rounded-xl border bg-card flex items-center gap-3 hover:border-primary/30 transition-all"
+                            initial={{ opacity: 0, x: -16 }}
+                            whileInView={{ opacity: 1, x: 0 }}
+                            viewport={{ once: false, amount: 0.15 }}
+                            transition={{ duration: 0.32, delay: i * 0.07 }}
+                            whileHover={{ scale: 1.01 }}
+                            className="p-3.5 rounded-xl border border-border bg-card flex items-start gap-3 hover:border-[#347A3D]/40 transition-all"
                           >
-                            <span className="text-[10px] font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-md shrink-0">
+                            <span className="text-[11px] font-bold text-[#245F30] dark:text-[#84D892] bg-[#347A3D]/12 px-2.5 py-1 rounded-md shrink-0 whitespace-nowrap">
                               {s.step}
                             </span>
                             <div className="min-w-0">
-                              <h5 className="text-sm font-semibold">{s.title}</h5>
+                              <h5 className="text-sm font-semibold mb-0.5">{s.title}</h5>
                               <p className="text-xs text-muted-foreground leading-relaxed">
                                 {s.desc}
                               </p>
@@ -348,24 +352,38 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
                         {current.earnCards!.map((card, i) => (
                           <motion.div
                             key={card.title}
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: i * 0.12 }}
-                            className={`p-4 rounded-xl border bg-gradient-to-br ${card.color === "emerald" ? "from-emerald-500/10 to-teal-500/5 border-emerald-500/20" : "from-purple-500/10 to-indigo-500/5 border-purple-500/20"}`}
+                            initial={{ opacity: 0, y: 18 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: false, amount: 0.15 }}
+                            transition={{ duration: 0.35, delay: i * 0.1 }}
+                            className={`p-4 rounded-xl border bg-gradient-to-br ${
+                              card.color === "emerald"
+                                ? "from-[#347A3D]/12 to-[#174422]/5 border-[#347A3D]/25"
+                                : "from-[#FF8A45]/12 to-amber-500/5 border-[#FF8A45]/30"
+                            }`}
                           >
                             <div
-                              className={`flex items-center gap-2 ${card.color === "emerald" ? "text-emerald-600" : "text-purple-600"} font-bold text-xs mb-2`}
+                              className={`flex items-center gap-2 font-bold text-xs mb-2 ${
+                                card.color === "emerald"
+                                  ? "text-[#245F30] dark:text-[#84D892]"
+                                  : "text-[#D9601A] dark:text-[#FF8A45]"
+                              }`}
                             >
-                              <card.icon className="w-4 h-4" /> {card.title} ({card.subtitle})
+                              <card.icon className="w-4 h-4 shrink-0" />
+                              <span>
+                                {card.title} ({card.subtitle})
+                              </span>
                             </div>
                             <p className="text-xs text-muted-foreground leading-relaxed mb-2.5">
                               {card.desc}
                             </p>
                             <ul className="text-xs space-y-1.5">
                               {card.items.map((item) => (
-                                <li key={item} className="flex items-center gap-2">
+                                <li key={item} className="flex items-start gap-2">
                                   <CheckCircle2
-                                    className={`w-3.5 h-3.5 shrink-0 ${card.color === "emerald" ? "text-emerald-500" : "text-purple-500"}`}
+                                    className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                                      card.color === "emerald" ? "text-[#347A3D]" : "text-[#FF8A45]"
+                                    }`}
                                   />
                                   <span>{item}</span>
                                 </li>
@@ -380,36 +398,36 @@ export function WatchDemoModal({ open, onOpenChange }: WatchDemoModalProps) {
               </div>
 
               {/* Navigation Footer */}
-              <div className="mt-3 pt-3 border-t flex flex-col sm:flex-row gap-2 items-stretch sm:items-center justify-between">
+              <div className="pt-3 border-t flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
                 <div className="flex items-center gap-1.5 justify-center sm:justify-start">
                   {TOUR_STEPS.map((_, i) => (
                     <div
                       key={i}
-                      className={`h-1.5 rounded-full transition-all duration-300 ${i === activeStep ? "w-5 bg-primary" : i < activeStep ? "w-1.5 bg-primary/40" : "w-1.5 bg-muted"}`}
+                      className={`h-1.5 rounded-full transition-all duration-300 ${i === activeStep ? "w-5 bg-[#347A3D]" : i < activeStep ? "w-1.5 bg-[#347A3D]/40" : "w-1.5 bg-muted"}`}
                     />
                   ))}
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] sm:text-xs text-muted-foreground flex-1 text-center sm:text-left">
+                <div className="flex flex-col xs:flex-row items-center gap-2">
+                  <span className="text-[11px] sm:text-xs text-muted-foreground flex-1 text-center sm:text-left">
                     Ready to elevate your tech & career journey?
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-2">
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={goPrev}
                       disabled={activeStep === 0}
-                      className="h-7 w-7 p-0"
+                      className="h-8 w-8 p-0"
                       aria-label="Previous"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </Button>
                     {activeStep < TOUR_STEPS.length - 1 ? (
-                      <Button size="sm" onClick={goNext} className="h-7 text-xs">
+                      <Button size="sm" onClick={goNext} className="h-8 text-xs bg-[#347A3D] hover:bg-[#245F30] text-white">
                         Next <ChevronRight className="h-3.5 w-3.5 ml-1" />
                       </Button>
                     ) : (
-                      <Button size="sm" onClick={() => onOpenChange(false)} className="h-7 text-xs">
+                      <Button size="sm" onClick={() => onOpenChange(false)} className="h-8 text-xs bg-[#347A3D] hover:bg-[#245F30] text-white">
                         Close Tour <ArrowRight className="h-3.5 w-3.5 ml-1" />
                       </Button>
                     )}

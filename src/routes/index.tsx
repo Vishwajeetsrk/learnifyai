@@ -421,30 +421,7 @@ function Index() {
           </Reveal>
           <Reveal variant="right" delay={0.1}>
             <div className="relative">
-              <StaggerGroup
-                className="aspect-square rounded-3xl border border-border bg-card shadow-card p-6 sm:p-8 grid grid-cols-2 gap-3 sm:gap-4"
-                stagger={0.1}
-              >
-                {[Trophy, Wallet, Users, BarChart3].map((Icon, i) => (
-                  <StaggerItem key={i} variant="scale">
-                    <motion.div
-                      whileHover={{ y: -4, scale: 1.02 }}
-                      transition={{ type: "spring", stiffness: 300, damping: 18 }}
-                      className="rounded-2xl bg-secondary p-6 flex flex-col justify-between h-full hover:bg-secondary/80 transition cursor-default"
-                    >
-                      <Icon className="h-6 w-6 text-primary" />
-                      <div>
-                        <div className="font-display text-2xl font-semibold">
-                          {["1,284", "$12.4K", "892", "+38%"][i]}
-                        </div>
-                        <div className="text-xs text-muted-foreground mt-1">
-                          {["Streak XP", "This month", "Members", "Engagement"][i]}
-                        </div>
-                      </div>
-                    </motion.div>
-                  </StaggerItem>
-                ))}
-              </StaggerGroup>
+              <CreatorShowcaseMetrics />
               <motion.div
                 className="absolute -inset-4 -z-10 rounded-[2rem]"
                 style={{ background: "var(--gradient-glow)" }}
@@ -486,6 +463,66 @@ function Index() {
 
       <SiteFooter />
     </div>
+  );
+}
+
+function CreatorShowcaseMetrics() {
+  const { data } = useQuery({
+    queryKey: ["platform-stats"],
+    queryFn: () => getPlatformStats(),
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+  });
+
+  if (data && data.creatorShowcaseVisible === false) {
+    return null;
+  }
+
+  const realCards =
+    data?.creatorShowcaseCards ?? [
+      {
+        value: data ? data.totalXp.toLocaleString("en-IN") : "—",
+        label: "Community XP",
+      },
+      {
+        value: data ? `₹${data.monthlyRevenueInr.toLocaleString("en-IN")}` : "—",
+        label: "Revenue (This Mo)",
+      },
+      {
+        value: data ? data.learners.toLocaleString("en-IN") : "—",
+        label: "Verified Members",
+      },
+      {
+        value: data ? data.enrollments.toLocaleString("en-IN") : "—",
+        label: "Course Enrollments",
+      },
+    ];
+
+  return (
+    <StaggerGroup
+      className="aspect-square rounded-3xl border border-border bg-card shadow-card p-5 sm:p-8 grid grid-cols-2 gap-3 sm:gap-4"
+      stagger={0.1}
+    >
+      {[Trophy, Wallet, Users, BarChart3].map((Icon, i) => (
+        <StaggerItem key={i} variant="scale">
+          <motion.div
+            whileHover={{ y: -4, scale: 1.02 }}
+            transition={{ type: "spring", stiffness: 300, damping: 18 }}
+            className="rounded-2xl bg-secondary p-4 sm:p-6 flex flex-col justify-between h-full hover:bg-secondary/80 transition cursor-default"
+          >
+            <Icon className="h-5 w-5 sm:h-6 sm:w-6 text-primary" />
+            <div>
+              <div className="font-display text-xl sm:text-2xl font-semibold tabular-nums">
+                {realCards[i]?.value ?? "—"}
+              </div>
+              <div className="text-[11px] sm:text-xs text-muted-foreground mt-1">
+                {realCards[i]?.label ?? ""}
+              </div>
+            </div>
+          </motion.div>
+        </StaggerItem>
+      ))}
+    </StaggerGroup>
   );
 }
 

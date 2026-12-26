@@ -532,6 +532,7 @@ function CertificateVerificationPage() {
                 onDownloadPdf={handleDownloadPdf}
                 onDownloadImage={handleDownloadImage}
                 downloading={downloading}
+                allowCustomize={false}
               />
             </div>
 

@@ -35,6 +35,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EngravedCertificateTemplate } from "@/components/certificate/EngravedCertificateTemplate";
+import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/verified-certificates")({
@@ -880,6 +881,7 @@ function RealCertificateCard({
 }
 
 function VerifiedCertificatesPage() {
+  const { isAdmin } = useAuth();
   const [selectedFilter, setSelectedFilter] = useState<string>("all");
 
   const filteredCerts =
@@ -1174,6 +1176,8 @@ function VerifiedCertificatesPage() {
             initialIssueDate="October 2026"
             initialCredentialId="LRNAI-2026-8821V"
             logoUrl="/logo.png"
+            allowCustomize={isAdmin}
+            allowDownload={isAdmin}
           />
         </div>
       </section>

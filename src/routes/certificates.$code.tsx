@@ -561,6 +561,7 @@ function CertificatePage() {
             onDownloadPdf={handleDownloadPdf}
             onDownloadImage={handleDownloadImage}
             downloading={downloading}
+            allowCustomize={false}
           />
         ) : (
           <AppleCertificateStage

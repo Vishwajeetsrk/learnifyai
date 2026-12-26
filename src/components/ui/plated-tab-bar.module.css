@@ -1,0 +1,139 @@
+.navWrap {
+  display: inline-flex;
+  justify-content: center;
+  max-width: 100%;
+}
+
+.trayShell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #174422 0%, #103219 65%, #0c2613 100%);
+  border: 1px solid rgba(52, 122, 61, 0.45);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.14) inset,
+    0 -2px 8px rgba(0, 0, 0, 0.4) inset,
+    0 10px 26px -12px rgba(23, 68, 34, 0.5);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.trayShell::-webkit-scrollbar {
+  display: none;
+}
+
+.trayGrain {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0.05;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+}
+
+/* Learnify signature emerald/forest sliding plate with warm coral sheen */
+.plate {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.04) 50%, rgba(255, 138, 69, 0.18) 100%),
+    linear-gradient(180deg, #347a3d 0%, #245f30 100%);
+  box-shadow:
+    0 0 0 1px rgba(221, 232, 220, 0.45) inset,
+    0 2px 0 rgba(255, 255, 255, 0.3) inset,
+    0 4px 12px rgba(0, 0, 0, 0.35),
+    0 0 16px rgba(52, 122, 61, 0.42);
+  transition: box-shadow 0.24s ease;
+}
+
+.plateSpectral {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.65) inset,
+    0 2px 0 rgba(255, 255, 255, 0.48) inset,
+    0 0 20px rgba(255, 138, 69, 0.48),
+    0 0 16px rgba(52, 122, 61, 0.6),
+    0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.tabBtn {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 13px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 252, 248, 0.72);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.18s ease, transform 0.11s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tabBtn:hover {
+  color: #ffffff;
+}
+
+.tabBtn:active {
+  transform: scale(0.96);
+}
+
+.tabBtn:focus-visible {
+  outline: 2px solid #ff8a45;
+  outline-offset: -3px;
+}
+
+.tabBtnActive {
+  color: #ffffff;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.iconWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.unreadDot {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #ff8a45;
+  box-shadow: 0 0 6px rgba(255, 138, 69, 0.9);
+}
+
+@media (max-width: 640px) {
+  .tabBtn {
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+}

@@ -170,6 +170,55 @@ export default function MenuManager() {
     setSaving(false);
   };
 
+  const seedDefaults = async () => {
+    setSaving(true);
+    try {
+      const defaultMain: MenuItem[] = [
+        { menu_key: "main", label: "Creators", url: "/creators", icon: "Users", parent_id: null, sort_order: 0, visible: true, open_new_tab: false },
+        { menu_key: "main", label: "Coaches", url: "/coaches", icon: "Compass", parent_id: null, sort_order: 1, visible: true, open_new_tab: false },
+        { menu_key: "main", label: "Projects", url: "/projects", icon: "Folder", parent_id: null, sort_order: 2, visible: true, open_new_tab: false },
+        { menu_key: "main", label: "Blog", url: "/blog", icon: "BookOpen", parent_id: null, sort_order: 3, visible: true, open_new_tab: false },
+        { menu_key: "main", label: "Pricing", url: "/pricing", icon: "Sparkles", parent_id: null, sort_order: 4, visible: true, open_new_tab: false },
+        { menu_key: "main", label: "Courses", url: "/courses", icon: "GraduationCap", parent_id: null, sort_order: 5, visible: false, open_new_tab: false },
+        { menu_key: "main", label: "Studio IDE", url: "/studio", icon: "Code", parent_id: null, sort_order: 6, visible: false, open_new_tab: false },
+      ];
+      const defaultFooter: MenuItem[] = [
+        { menu_key: "footer", label: "Product", url: "/features", icon: null, parent_id: null, sort_order: 0, visible: true, open_new_tab: false },
+        { menu_key: "footer", label: "What's New (Updates)", url: "/updates", icon: null, parent_id: "Product", sort_order: 1, visible: true, open_new_tab: false },
+        { menu_key: "footer", label: "AI Tools & Explainers", url: "/ai-tools", icon: null, parent_id: "Product", sort_order: 2, visible: true, open_new_tab: false },
+        { menu_key: "footer", label: "Verified Certificates", url: "/verified-certificates", icon: null, parent_id: "Product", sort_order: 3, visible: true, open_new_tab: false },
+        { menu_key: "footer", label: "Pricing & Plans", url: "/pricing", icon: null, parent_id: "Product", sort_order: 4, visible: true, open_new_tab: false },
+        { menu_key: "footer", label: "Platform Roadmap", url: "/roadmap", icon: null, parent_id: "Product", sort_order: 5, visible: true, open_new_tab: false },
+        { menu_key: "footer", label: "Ecosystem", url: "/creators", icon: null, parent_id: null, sort_order: 6, visible: true, open_new_tab: false },
+        { menu_key: "footer", label: "Course Creators Program", url: "/creators", icon: null, parent_id: "Ecosystem", sort_order: 7, visible: true, open_new_tab: false },
+        { menu_key: "footer", label: "Verified Coaches & Mentors", url: "/coaches", icon: null, parent_id: "Ecosystem", sort_order: 8, visible: true, open_new_tab: false },
+        { menu_key: "footer", label: "Projects", url: "/projects", icon: null, parent_id: "Ecosystem", sort_order: 9, visible: true, open_new_tab: false },
+        { menu_key: "footer", label: "Community Hub & AMAs", url: "/community", icon: null, parent_id: "Ecosystem", sort_order: 10, visible: true, open_new_tab: false },
+        { menu_key: "footer", label: "Company", url: "/about", icon: null, parent_id: null, sort_order: 11, visible: true, open_new_tab: false },
+        { menu_key: "footer", label: "About Learnify AI", url: "/about", icon: null, parent_id: "Company", sort_order: 12, visible: true, open_new_tab: false },
+        { menu_key: "footer", label: "Frequently Asked Questions", url: "/faq", icon: null, parent_id: "Company", sort_order: 13, visible: true, open_new_tab: false },
+        { menu_key: "footer", label: "Legal Center & Policies", url: "/legal", icon: null, parent_id: "Company", sort_order: 14, visible: true, open_new_tab: false },
+      ];
+      if (menuKey === "main") {
+        setItems(defaultMain);
+        await saveMenusFn({ data: { menuKey: "main", items: defaultMain } });
+      } else if (menuKey === "footer") {
+        setItems(defaultFooter);
+        await saveMenusFn({ data: { menuKey: "footer", items: defaultFooter } });
+      } else {
+        toast.info("Switch to Main or Footer tab to load default website navigation.");
+        setSaving(false);
+        return;
+      }
+      toast.success(`Loaded default ${menuKey} items — use switches to hide/unhide anytime!`);
+      qc.invalidateQueries({ queryKey: ["wcms-menu", menuKey] });
+      qc.invalidateQueries({ queryKey: ["wcms-public-menu"] });
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to load defaults");
+    }
+    setSaving(false);
+  };
+
   const rootItems = items.filter((i) => !i.parent_id);
   const childItems = (parentId: string) => items.filter((i) => i.parent_id === parentId);
 
@@ -181,10 +230,15 @@ export default function MenuManager() {
             <MenuIcon className="h-5 w-5 text-primary" /> Menu / Navigation Manager
           </h2>
           <p className="text-sm text-muted-foreground">
-            <strong>Main</strong> updates the public top header; <strong>Footer</strong> updates the footer columns. (AppSidebar/Mobile nav use role-gated routes in AppShell.)
+            <strong>Main</strong> controls top bar (Creators, Coaches, Projects, Blog, Pricing) with hide/unhide toggles; <strong>Footer</strong> controls footer links.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {(menuKey === "main" || menuKey === "footer") && (
+            <Button variant="outline" onClick={seedDefaults} disabled={saving}>
+              Load Defaults
+            </Button>
+          )}
           <Button onClick={() => setAddOpen(true)}>
             <Plus className="h-4 w-4 mr-2" /> Add Item
           </Button>

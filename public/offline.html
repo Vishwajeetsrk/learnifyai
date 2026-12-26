@@ -1,86 +1,627 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Offline — Learnify AI</title>
-    <style>
-      * {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Offline · Learnify AI Arcade</title>
+  <style>
+    :root {
+      --green: #347A3D;
+      --dark-green: #245F30;
+      --deep-green: #174422;
+      --secondary: #426448;
+      --border: #DDE8DC;
+      --orange: #FF8A45;
+      --warm: #FFFCF8;
+      --bg: #0E1F13;
+      --card: #132B1A;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "DM Sans", "Manrope", "Segoe UI", Roboto, sans-serif;
+      min-height: 100dvh;
+      background:
+        radial-gradient(circle at 18% 15%, rgba(52, 122, 61, 0.28), transparent 45%),
+        radial-gradient(circle at 85% 82%, rgba(255, 138, 69, 0.16), transparent 42%),
+        var(--bg);
+      color: var(--warm);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 580px;
+      background: linear-gradient(165deg, rgba(23, 68, 34, 0.88), rgba(14, 31, 19, 0.96));
+      border: 1px solid rgba(221, 232, 220, 0.16);
+      border-radius: 1.5rem;
+      padding: 1.5rem;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-size: 1rem;
+      color: var(--warm);
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 0.75rem;
+      background: linear-gradient(135deg, var(--green), var(--deep-green));
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 18px rgba(52, 122, 61, 0.35);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(255, 138, 69, 0.14);
+      border: 1px solid rgba(255, 138, 69, 0.35);
+      color: #FFD1B3;
+      transition: all 0.25s ease;
+    }
+
+    .status-pill.online {
+      background: rgba(52, 122, 61, 0.25);
+      border-color: rgba(110, 231, 140, 0.45);
+      color: #B7F4C6;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--orange);
+      box-shadow: 0 0 8px var(--orange);
+      animation: pulse 1.6s infinite;
+    }
+
+    .status-pill.online .dot {
+      background: #4ADE80;
+      box-shadow: 0 0 8px #4ADE80;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.55; }
+    }
+
+    h1 {
+      font-size: clamp(1.35rem, 3.2vw, 1.75rem);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      margin-bottom: 0.4rem;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: rgba(255, 252, 248, 0.72);
+      margin-bottom: 1.15rem;
+    }
+
+    .game-card {
+      position: relative;
+      border-radius: 1rem;
+      overflow: hidden;
+      background: #0A170E;
+      border: 1px solid rgba(221, 232, 220, 0.18);
+      margin-bottom: 1rem;
+    }
+
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.6rem 0.9rem;
+      background: rgba(23, 68, 34, 0.55);
+      border-bottom: 1px solid rgba(221, 232, 220, 0.1);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+    }
+
+    .xp-val {
+      color: var(--orange);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .best-val {
+      color: #A6D9AE;
+      font-variant-numeric: tabular-nums;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 210px;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+
+    .game-overlay {
+      position: absolute;
+      inset: 38px 0 0 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+      background: rgba(10, 23, 14, 0.74);
+      backdrop-filter: blur(4px);
+      text-align: center;
+      padding: 1rem;
+      transition: opacity 0.2s ease;
+    }
+
+    .game-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .overlay-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--warm);
+    }
+
+    .overlay-hint {
+      font-size: 0.8rem;
+      color: rgba(255, 252, 248, 0.74);
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .controls-hint {
+      font-size: 0.76rem;
+      color: rgba(255, 252, 248, 0.62);
+    }
+
+    .btn-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin-left: auto;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.65rem 1.15rem;
+      border-radius: 0.75rem;
+      font-size: 0.86rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--green), var(--dark-green));
+      color: var(--warm);
+      box-shadow: 0 8px 20px rgba(52, 122, 61, 0.35);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #3D8C47, var(--green));
+    }
+
+    .btn-accent {
+      background: rgba(255, 138, 69, 0.16);
+      color: #FFD1B3;
+      border: 1px solid rgba(255, 138, 69, 0.38);
+    }
+
+    .btn-accent:hover {
+      background: rgba(255, 138, 69, 0.25);
+    }
+
+    @media (max-width: 480px) {
+      .shell {
+        padding: 1.1rem;
+        border-radius: 1.15rem;
       }
-      body {
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        background: #0f0f23;
-        color: #e2e8f0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 100vh;
-        padding: 20px;
+      canvas {
+        height: 185px;
       }
-      .container {
-        text-align: center;
-        max-width: 420px;
+      .actions {
+        flex-direction: column;
+        align-items: stretch;
       }
-      .icon {
-        width: 80px;
-        height: 80px;
-        margin: 0 auto 24px;
-        border-radius: 50%;
-        background: #1e1e3f;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-      .icon svg {
-        width: 40px;
-        height: 40px;
-        fill: none;
-        stroke: #6366f1;
-        stroke-width: 2;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-      }
-      h1 {
-        font-size: 1.5rem;
-        font-weight: 700;
-        margin-bottom: 8px;
-      }
-      p {
-        color: #94a3b8;
-        line-height: 1.6;
-        margin-bottom: 24px;
+      .btn-row {
+        width: 100%;
+        margin-left: 0;
       }
       .btn {
-        display: inline-block;
-        padding: 10px 24px;
-        border-radius: 8px;
-        background: #6366f1;
-        color: #fff;
-        text-decoration: none;
-        font-size: 0.875rem;
-        font-weight: 600;
-        transition: background 0.2s;
+        flex: 1;
       }
-      .btn:hover {
-        background: #4f46e5;
-      }
-    </style>
-  </head>
-  <body>
-    <div class="container">
-      <div class="icon">
-        <svg viewBox="0 0 24 24">
-          <path d="M12 2L2 7l10 5 10-5-10-5z" />
-          <path d="M2 17l10 5 10-5" />
-          <path d="M2 12l10 5 10-5" />
-        </svg>
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <div class="top-bar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3L2 8l10 5 10-5-10-5Z" fill="#FFFCF8" />
+            <path d="M6 11.5V16c0 1.9 2.7 3.5 6 3.5s6-1.6 6-3.5v-4.5" stroke="#FF8A45" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <span>Learnify AI</span>
       </div>
-      <h1>You're offline</h1>
-      <p>It looks like you've lost your internet connection. Check your network and try again.</p>
-      <a href="/" class="btn">Try again</a>
+      <div id="netStatus" class="status-pill" role="status">
+        <span class="dot"></span>
+        <span id="netLabel">No internet connection</span>
+      </div>
     </div>
-  </body>
+
+    <h1>You're offline — Practice your reflexes!</h1>
+    <p class="subtitle">
+      Waiting for Wi-Fi or mobile data to return. Dodge syntax bugs and collect XP sparks below — we'll reload automatically once you're back online.
+    </p>
+
+    <section class="game-card" aria-label="Learnify Code Runner offline mini-game">
+      <div class="hud">
+        <span>Code Runner Mini-Game</span>
+        <div class="hud-group">
+          <span>XP: <strong id="scoreEl" class="xp-val">0</strong></span>
+          <span>Best: <strong id="bestEl" class="best-val">0</strong></span>
+        </div>
+      </div>
+
+      <canvas id="gameCanvas" width="540" height="210"></canvas>
+
+      <div id="overlay" class="game-overlay">
+        <svg width="42" height="42" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <rect x="6" y="10" width="36" height="28" rx="8" fill="#174422" stroke="#347A3D" stroke-width="2.5" />
+          <path d="M19 19l11 5-11 5V19Z" fill="#FF8A45" />
+        </svg>
+        <div id="overlayTitle" class="overlay-title">Learnify Code Runner</div>
+        <div id="overlayHint" class="overlay-hint">Press Space / Up Arrow or Tap to Jump</div>
+        <button id="startBtn" type="button" class="btn btn-accent">Start Run</button>
+      </div>
+    </section>
+
+    <div class="actions">
+      <span class="controls-hint">Tip: Space / Tap jumps · Collect orange XP orbs (+15 XP)</span>
+      <div class="btn-row">
+        <button id="jumpBtn" type="button" class="btn btn-accent">Jump</button>
+        <button id="retryBtn" type="button" class="btn btn-primary">Reconnect Now</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const overlay = document.getElementById("overlay");
+      const overlayTitle = document.getElementById("overlayTitle");
+      const overlayHint = document.getElementById("overlayHint");
+      const startBtn = document.getElementById("startBtn");
+      const jumpBtn = document.getElementById("jumpBtn");
+      const retryBtn = document.getElementById("retryBtn");
+      const scoreEl = document.getElementById("scoreEl");
+      const bestEl = document.getElementById("bestEl");
+      const netStatus = document.getElementById("netStatus");
+      const netLabel = document.getElementById("netLabel");
+
+      const BEST_KEY = "learnify_offline_best_xp";
+      let best = Number(localStorage.getItem(BEST_KEY) || "0");
+      bestEl.textContent = String(best);
+
+      const W = 540;
+      const H = 210;
+      const GROUND_Y = 172;
+
+      let state = "idle"; // idle | running | over
+      let score = 0;
+      let speed = 4.2;
+      let frame = 0;
+      let stars = Array.from({ length: 22 }, (_, i) => ({
+        x: (i * 29) % W,
+        y: 16 + ((i * 37) % 105),
+        r: (i % 3) * 0.6 + 0.8,
+        s: 0.3 + (i % 3) * 0.25,
+      }));
+
+      const player = {
+        x: 56,
+        y: GROUND_Y - 30,
+        w: 28,
+        h: 30,
+        vy: 0,
+        gravity: 0.64,
+        jumpForce: -11.4,
+        grounded: true,
+      };
+
+      let bugs = [];
+      let orbs = [];
+
+      function resetGame() {
+        score = 0;
+        speed = 4.3;
+        frame = 0;
+        bugs = [];
+        orbs = [];
+        player.y = GROUND_Y - player.h;
+        player.vy = 0;
+        player.grounded = true;
+        scoreEl.textContent = "0";
+      }
+
+      function startGame() {
+        resetGame();
+        state = "running";
+        overlay.classList.add("hidden");
+      }
+
+      function jump() {
+        if (state === "idle" || state === "over") {
+          startGame();
+          return;
+        }
+        if (player.grounded) {
+          player.vy = player.jumpForce;
+          player.grounded = false;
+        }
+      }
+
+      function spawnEntities() {
+        if (frame % Math.max(48, Math.floor(86 - speed * 3.2)) === 0) {
+          const tall = Math.random() > 0.55;
+          bugs.push({
+            x: W + 20,
+            w: tall ? 22 : 26,
+            h: tall ? 32 : 22,
+            label: tall ? "ERR" : "BUG",
+          });
+        }
+        if (frame % 95 === 42) {
+          orbs.push({
+            x: W + 20,
+            y: GROUND_Y - (Math.random() > 0.5 ? 74 : 44),
+            r: 8,
+            taken: false,
+          });
+        }
+      }
+
+      function update() {
+        frame++;
+        for (const s of stars) {
+          s.x -= s.s;
+          if (s.x < 0) s.x = W;
+        }
+        if (state !== "running") return;
+
+        speed = Math.min(8.6, 4.3 + score * 0.004);
+        player.vy += player.gravity;
+        player.y += player.vy;
+        if (player.y >= GROUND_Y - player.h) {
+          player.y = GROUND_Y - player.h;
+          player.vy = 0;
+          player.grounded = true;
+        }
+
+        spawnEntities();
+
+        for (let i = bugs.length - 1; i >= 0; i--) {
+          const b = bugs[i];
+          b.x -= speed;
+          const bx = b.x + 3;
+          const by = GROUND_Y - b.h + 3;
+          const bw = b.w - 6;
+          const bh = b.h - 4;
+          if (
+            player.x + 4 < bx + bw &&
+            player.x + player.w - 4 > bx &&
+            player.y + 4 < by + bh &&
+            player.y + player.h > by
+          ) {
+            state = "over";
+            if (score > best) {
+              best = score;
+              localStorage.setItem(BEST_KEY, String(best));
+              bestEl.textContent = String(best);
+            }
+            overlayTitle.textContent = "Bug Hit! Final Score: " + score + " XP";
+            overlayHint.textContent = "Best: " + best + " XP · Tap or Press Space to retry";
+            startBtn.textContent = "Play Again";
+            overlay.classList.remove("hidden");
+          }
+          if (b.x + b.w < -10) {
+            bugs.splice(i, 1);
+            score += 5;
+            scoreEl.textContent = String(score);
+          }
+        }
+
+        for (let i = orbs.length - 1; i >= 0; i--) {
+          const o = orbs[i];
+          o.x -= speed;
+          const dx = player.x + player.w / 2 - o.x;
+          const dy = player.y + player.h / 2 - o.y;
+          if (!o.taken && Math.hypot(dx, dy) < 22) {
+            o.taken = true;
+            score += 15;
+            scoreEl.textContent = String(score);
+          }
+          if (o.taken || o.x < -15) orbs.splice(i, 1);
+        }
+
+        if (frame % 18 === 0) {
+          score += 1;
+          scoreEl.textContent = String(score);
+        }
+      }
+
+      function draw() {
+        ctx.fillStyle = "#0A170E";
+        ctx.fillRect(0, 0, W, H);
+
+        // Background grid & stars
+        ctx.fillStyle = "rgba(221, 232, 220, 0.25)";
+        for (const s of stars) {
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Horizon glow
+        const grad = ctx.createLinearGradient(0, GROUND_Y - 30, 0, GROUND_Y);
+        grad.addColorStop(0, "rgba(52, 122, 61, 0)");
+        grad.addColorStop(1, "rgba(52, 122, 61, 0.24)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, GROUND_Y - 30, W, 30);
+
+        // Ground track
+        ctx.strokeStyle = "#347A3D";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, GROUND_Y);
+        ctx.lineTo(W, GROUND_Y);
+        ctx.stroke();
+
+        // Moving dashes
+        ctx.fillStyle = "rgba(166, 217, 174, 0.28)";
+        const offset = (frame * speed) % 36;
+        for (let x = -offset; x < W; x += 36) {
+          ctx.fillRect(x, GROUND_Y + 9, 16, 3);
+        }
+
+        // XP Orbs
+        for (const o of orbs) {
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, o.r + 4, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 138, 69, 0.22)";
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+          ctx.fillStyle = "#FF8A45";
+          ctx.fill();
+        }
+
+        // Bugs / Obstacles
+        for (const b of bugs) {
+          const y = GROUND_Y - b.h;
+          ctx.fillStyle = "#D9483B";
+          ctx.beginPath();
+          ctx.roundRect(b.x, y, b.w, b.h, 5);
+          ctx.fill();
+          ctx.fillStyle = "#FFFCF8";
+          ctx.font = "bold 8px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(b.label, b.x + b.w / 2, y + b.h / 2 + 3);
+        }
+
+        // Player (Learnify Scholar Bot)
+        ctx.fillStyle = "#347A3D";
+        ctx.beginPath();
+        ctx.roundRect(player.x, player.y, player.w, player.h, 7);
+        ctx.fill();
+        ctx.strokeStyle = "#A6D9AE";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        // Graduation cap visor
+        ctx.fillStyle = "#FF8A45";
+        ctx.fillRect(player.x - 2, player.y - 3, player.w + 4, 5);
+        // Eyes
+        ctx.fillStyle = "#FFFCF8";
+        ctx.fillRect(player.x + 15, player.y + 8, 5, 5);
+
+        requestAnimationFrame(() => {
+          update();
+          draw();
+        });
+      }
+
+      startBtn.addEventListener("click", startGame);
+      jumpBtn.addEventListener("click", jump);
+      canvas.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        jump();
+      });
+
+      window.addEventListener("keydown", function (e) {
+        if (e.code === "Space" || e.code === "ArrowUp") {
+          e.preventDefault();
+          jump();
+        }
+      });
+
+      retryBtn.addEventListener("click", function () {
+        window.location.reload();
+      });
+
+      function updateNetworkState() {
+        if (navigator.onLine) {
+          netStatus.classList.add("online");
+          netLabel.textContent = "Back online — reloading…";
+          setTimeout(() => window.location.reload(), 900);
+        } else {
+          netStatus.classList.remove("online");
+          netLabel.textContent = "No internet connection";
+        }
+      }
+
+      window.addEventListener("online", updateNetworkState);
+      window.addEventListener("offline", updateNetworkState);
+
+      draw();
+    })();
+  </script>
+</body>
 </html>

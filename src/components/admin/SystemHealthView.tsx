@@ -39,6 +39,11 @@ import {
   type CreatorStorageRequest,
   type VideoUploadDiagnostic,
 } from "@/lib/creator-storage.functions";
+import {
+  adminListCreatorDrives,
+  adminSetCreatorDriveAccess,
+  type CreatorDriveRegistryEntry,
+} from "@/lib/creator-drive.functions";
 import { formatBytesCompact } from "@/lib/video-upload-pipeline";
 import { cn } from "@/lib/utils";
 
@@ -120,6 +125,37 @@ export function SystemHealthView() {
     queryFn: () => storageOverviewFn({}),
     refetchInterval: 30000,
   });
+
+  const listDrivesFn = useServerFn(adminListCreatorDrives);
+  const setDriveAccessFn = useServerFn(adminSetCreatorDriveAccess);
+  const [driveActingId, setDriveActingId] = useState<string | null>(null);
+  const { data: driveOverview } = useQuery({
+    queryKey: ["admin-creator-drives"],
+    queryFn: () => listDrivesFn({}),
+    refetchInterval: 30000,
+  });
+
+  async function handleDriveAccessAction(
+    entry: CreatorDriveRegistryEntry,
+    action: "approve" | "suspend" | "revoke",
+  ) {
+    setDriveActingId(entry.userId);
+    try {
+      await setDriveAccessFn({ data: { targetUserId: entry.userId, action } });
+      toast.success(
+        action === "approve"
+          ? `Restored Google Drive access for ${entry.creatorName}`
+          : action === "suspend"
+            ? `Suspended Google Drive sync for ${entry.creatorName}`
+            : `Revoked Google Drive tokens for ${entry.creatorName}`,
+      );
+      qc.invalidateQueries({ queryKey: ["admin-creator-drives"] });
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to update creator Drive permission");
+    } finally {
+      setDriveActingId(null);
+    }
+  }
 
   async function handleReviewRequest(req: CreatorStorageRequest, decision: "approved" | "declined") {
     setReviewingId(req.id);
@@ -613,6 +649,99 @@ export function SystemHealthView() {
               </div>
             )}
           </div>
+        </Card>
+      )}
+
+      {/* Creator & Coach Google Drive Access Control */}
+      {driveOverview && (
+        <Card className="p-4 sm:p-5 rounded-xl border shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-sm font-bold flex items-center gap-2">
+                <Share2 className="h-4 w-4 text-[#347A3D]" /> Creator &amp; Coach Google Drive Access Control
+              </h4>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Approve, suspend, or revoke isolated Creator/Coach Google Drive accounts. Creators only ever access their own <code className="font-mono">drive.file</code> course folders.
+              </p>
+            </div>
+            <Badge
+              variant={driveOverview.configured ? "default" : "secondary"}
+              className="text-[10px]"
+            >
+              {driveOverview.configured ? "OAuth Configured" : "OAuth Keys Missing"}
+            </Badge>
+          </div>
+
+          {driveOverview.entries.length === 0 ? (
+            <p className="text-xs text-muted-foreground py-2">
+              No Creators or Coaches have linked a Google Drive vault yet.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {driveOverview.entries.map((entry: CreatorDriveRegistryEntry) => (
+                <div
+                  key={entry.userId}
+                  className="rounded-xl border border-border/60 bg-muted/20 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                      <span>{entry.creatorName || entry.creatorEmail || entry.userId.slice(0, 8)}</span>
+                      <Badge variant="outline" className="text-[10px] uppercase">
+                        {entry.role}
+                      </Badge>
+                      {entry.suspended ? (
+                        <Badge variant="destructive" className="text-[10px]">
+                          Suspended
+                        </Badge>
+                      ) : entry.connected ? (
+                        <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[10px]">
+                          Connected · {entry.googleEmail}
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px]">
+                          Disconnected
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Course Folders Synced: <strong>{entry.folderCount}</strong> · Account: {entry.creatorEmail || "N/A"}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    {entry.suspended ? (
+                      <Button
+                        size="sm"
+                        className="h-8 text-xs bg-[#347A3D] hover:bg-[#245F30] text-white"
+                        disabled={driveActingId === entry.userId}
+                        onClick={() => handleDriveAccessAction(entry, "approve")}
+                      >
+                        <Check className="h-3.5 w-3.5 mr-1" /> Approve / Restore
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs"
+                        disabled={driveActingId === entry.userId}
+                        onClick={() => handleDriveAccessAction(entry, "suspend")}
+                      >
+                        Suspend Sync
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 text-xs text-destructive hover:text-destructive"
+                      disabled={driveActingId === entry.userId}
+                      onClick={() => handleDriveAccessAction(entry, "revoke")}
+                    >
+                      <X className="h-3.5 w-3.5 mr-1" /> Revoke Tokens
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </Card>
       )}
 
