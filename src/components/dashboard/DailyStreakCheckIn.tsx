@@ -307,28 +307,28 @@ export function DailyStreakCheckIn({
 
       <div className="relative z-10 flex flex-col gap-4">
         {/* Header: Title & Status Badge */}
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <h3 className="font-display font-bold text-base text-foreground tracking-tight">
+            <h3 className="font-display font-bold text-sm sm:text-base text-foreground tracking-tight whitespace-nowrap">
               Daily Streak Check-In
             </h3>
           </div>
 
           {hasCheckedIn ? (
-            <Badge className="bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 text-[11px] font-semibold py-0.5 px-2.5">
-              <CheckCircle2 className="h-3 w-3 mr-1 text-emerald-500" />
+            <Badge className="bg-[#347A3D]/15 text-[#245F30] dark:text-emerald-300 border border-[#347A3D]/30 text-[11px] font-semibold py-0.5 px-2.5 whitespace-nowrap shrink-0">
+              <CheckCircle2 className="h-3 w-3 mr-1 text-[#347A3D]" />
               Completed Today
             </Badge>
           ) : (
-            <Badge className="bg-orange-500/15 text-orange-500 border border-orange-500/30 text-[11px] font-semibold py-0.5 px-2.5 animate-pulse">
-              <Sparkles className="h-3 w-3 mr-1 text-orange-400" />
+            <Badge className="bg-[#FF8A45]/15 text-orange-700 dark:text-orange-300 border border-[#FF8A45]/35 text-[11px] font-semibold py-0.5 px-2.5 whitespace-nowrap shrink-0 animate-pulse">
+              <Sparkles className="h-3 w-3 mr-1 text-[#FF8A45]" />
               +10 XP Ready
             </Badge>
           )}
         </div>
 
         {/* ── Centerpiece: Interactive Flame Reactor & Days Ring ── */}
-        <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-2xl bg-muted/20 border border-border/60">
+        <div className="flex flex-col sm:flex-row items-center gap-4 p-3.5 sm:p-4 rounded-2xl bg-muted/20 border border-border/60">
           {/* Animated Living Flame Orb */}
           <button
             type="button"
@@ -336,10 +336,10 @@ export function DailyStreakCheckIn({
             disabled={hasCheckedIn || isSubmitting}
             title={hasCheckedIn ? "Streak locked for today!" : "Click to check in now"}
             className={cn(
-              "group relative shrink-0 w-24 h-24 rounded-2xl flex flex-col items-center justify-center p-2 transition-all duration-300 shadow-md",
+              "group relative shrink-0 w-20 h-20 rounded-2xl flex flex-col items-center justify-center p-2 transition-all duration-300 shadow-sm",
               hasCheckedIn
-                ? "bg-gradient-to-b from-emerald-500/15 via-emerald-500/5 to-transparent border border-emerald-500/30 cursor-default"
-                : "bg-gradient-to-b from-orange-500/20 via-red-500/10 to-amber-500/5 border border-orange-500/40 cursor-pointer hover:scale-105 active:scale-95 hover:shadow-orange-500/20"
+                ? "bg-gradient-to-b from-[#347A3D]/15 via-[#347A3D]/5 to-transparent border border-[#347A3D]/35 cursor-default"
+                : "bg-gradient-to-b from-[#FF8A45]/20 via-orange-500/10 to-amber-500/5 border border-[#FF8A45]/45 cursor-pointer hover:scale-105 active:scale-95"
             )}
           >
             {/* Pulsing Aura Rings */}
@@ -347,8 +347,8 @@ export function DailyStreakCheckIn({
               className={cn(
                 "absolute inset-0 rounded-2xl transition-opacity",
                 hasCheckedIn
-                  ? "bg-emerald-500/10 opacity-50"
-                  : "bg-orange-500/15 group-hover:opacity-100 opacity-60 animate-pulse"
+                  ? "bg-[#347A3D]/10 opacity-50"
+                  : "bg-[#FF8A45]/15 group-hover:opacity-100 opacity-60 animate-pulse"
               )}
             />
 
@@ -356,28 +356,28 @@ export function DailyStreakCheckIn({
             <div className="relative z-10 flex flex-col items-center">
               <Flame
                 className={cn(
-                  "h-10 w-10 transition-all duration-300 drop-shadow-md",
+                  "h-8 w-8 transition-all duration-300 drop-shadow-md",
                   hasCheckedIn
-                    ? "text-emerald-500 fill-emerald-500/80 scale-100"
-                    : "text-orange-500 fill-orange-500 group-hover:scale-110 group-hover:text-amber-400",
-                  flamePulsing && "scale-125 text-amber-300 fill-amber-400"
+                    ? "text-[#347A3D] fill-[#347A3D]/80 scale-100"
+                    : "text-[#FF8A45] fill-[#FF8A45] group-hover:scale-110",
+                  flamePulsing && "scale-125 text-amber-400 fill-amber-400"
                 )}
               />
-              <span className="font-display font-extrabold text-xs mt-1 text-foreground">
+              <span className="font-display font-extrabold text-xs mt-1 text-foreground whitespace-nowrap">
                 {streakCount} {streakCount === 1 ? "Day" : "Days"}
               </span>
             </div>
           </button>
 
           {/* Interactive 7-Day Week Calendar */}
-          <div className="flex-1 w-full space-y-2.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-muted-foreground font-medium flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5 text-indigo-400" />
+          <div className="flex-1 w-full min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+              <span className="text-muted-foreground font-medium flex items-center gap-1.5 whitespace-nowrap">
+                <Calendar className="h-3.5 w-3.5 text-[#347A3D] shrink-0" />
                 <span>This Week's Track</span>
               </span>
-              <span className="text-[11px] font-mono text-muted-foreground">
-                {hasCheckedIn ? "Streak Active" : "Check-in required"}
+              <span className="text-[11px] font-mono text-muted-foreground whitespace-nowrap">
+                {hasCheckedIn ? "Streak Active" : "Check-in ready"}
               </span>
             </div>
 
@@ -437,19 +437,19 @@ export function DailyStreakCheckIn({
 
         {/* Milestone Progress Bar */}
         <div className="space-y-1.5 pt-1">
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
-              <TrendingUp className="h-3.5 w-3.5 text-amber-500" />
+              <TrendingUp className="h-3.5 w-3.5 text-[#FF8A45] shrink-0" />
               <span>Next Reward: {nextMilestone}-Day Milestone (+{nextMilestoneBonus} Bonus XP)</span>
             </span>
-            <span className="text-[11px] font-mono text-muted-foreground">
+            <span className="text-[11px] font-mono font-semibold text-foreground whitespace-nowrap shrink-0">
               {streakCount}/{nextMilestone} Days
             </span>
           </div>
 
           <div className="h-2 w-full bg-muted/60 rounded-full overflow-hidden p-0.5 border border-border/50">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-orange-500 via-amber-400 to-emerald-400 transition-all duration-700"
+              className="h-full rounded-full bg-gradient-to-r from-[#FF8A45] via-amber-400 to-[#347A3D] transition-all duration-700"
               style={{ width: `${milestoneProgress}%` }}
             />
           </div>

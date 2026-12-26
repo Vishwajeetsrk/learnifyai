@@ -41,6 +41,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { Logo } from "@/components/Logo";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { useServerFn } from "@tanstack/react-start";
 import { ScrimbaWorkspace, PracticeChallenge } from "@/components/courses/ScrimbaWorkspace";
 import { ScrimbaLearningHub } from "./ScrimbaLearningHub";
@@ -130,6 +138,7 @@ export interface UploadedFile {
   name: string;
   size: string;
   type: "pdf" | "word" | "video" | "image" | "code";
+  previewUrl?: string;
 }
 
 // Preset Prompts for instant exploration
@@ -165,6 +174,7 @@ export function UnpackAnythingStudio() {
   const [sizeFormat, setSizeFormat] = useState<SizeFormat>("custom");
   const [isPlaylistMode, setIsPlaylistMode] = useState<boolean>(false);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
+  const [previewUpload, setPreviewUpload] = useState<UploadedFile | null>(null);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [generationStep, setGenerationStep] = useState<string>("");
 
@@ -217,7 +227,12 @@ export function UnpackAnythingStudio() {
         ? `${(f.size / (1024 * 1024)).toFixed(1)} MB`
         : `${Math.round(f.size / 1024)} KB`;
 
-      newFiles.push({ name: f.name, size: sizeStr, type });
+      const previewUrl =
+        type === "image" || type === "pdf" || type === "video"
+          ? URL.createObjectURL(f)
+          : undefined;
+
+      newFiles.push({ name: f.name, size: sizeStr, type, previewUrl });
     }
 
     setUploadedFiles((prev) => [...prev, ...newFiles]);
@@ -226,7 +241,15 @@ export function UnpackAnythingStudio() {
   };
 
   const removeFile = (index: number) => {
-    setUploadedFiles((prev) => prev.filter((_, i) => i !== index));
+    setUploadedFiles((prev) => {
+      const target = prev[index];
+      if (target?.previewUrl) {
+        try {
+          URL.revokeObjectURL(target.previewUrl);
+        } catch {}
+      }
+      return prev.filter((_, i) => i !== index);
+    });
   };
 
   const handleGenerate = async () => {
@@ -376,17 +399,22 @@ export function UnpackAnythingStudio() {
         <div className="absolute bottom-0 left-0 -mb-8 -ml-8 w-96 h-96 bg-[#FF8A45]/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 space-y-6">
-          {/* Badge & Title */}
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#347A3D]/15 border border-[#347A3D]/35 text-[#245F30] dark:text-[#84D892] text-xs font-semibold tracking-wide uppercase">
-              <Sparkles className="h-3.5 w-3.5 text-[#FF8A45]" />
-              <span>AI Explainer Engine · Learnify AI Split</span>
+          {/* Badge, Official Learnify AI Logo & Title */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-[#347A3D]/15 border border-[#347A3D]/35 text-[#245F30] dark:text-[#84D892] text-xs font-semibold tracking-wide uppercase">
+                <Sparkles className="h-3.5 w-3.5 text-[#FF8A45]" />
+                <span>AI Explainer Engine · Learnify AI Split</span>
+              </div>
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/95 border border-[#DDE8DC] dark:border-border shadow-xs">
+                <Logo height="h-6" />
+              </div>
             </div>
-            <h2 className="mt-3 text-3xl sm:text-4xl md:text-5xl font-extrabold font-display tracking-tight text-foreground">
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold font-display tracking-tight text-foreground">
               Unpack anything
             </h2>
-            <p className="mt-2 text-sm sm:text-base text-muted-foreground max-w-2xl leading-relaxed">
-              Type a question and get an explainer video back in Learnify AI (Watch &amp; Code) format. Share it with the community to help others learn.
+            <p className="text-sm sm:text-base text-muted-foreground max-w-2xl leading-relaxed">
+              Type a question or attach PDF, Word, or Image notes — get a synchronized Learnify AI explainer formatted for 16:9 Desktop, 9:16 Mobile Reels, or Watch &amp; Code Split.
             </p>
           </div>
 
@@ -417,36 +445,76 @@ export function UnpackAnythingStudio() {
                 className="w-full resize-none border-0 bg-transparent p-4 sm:p-5 text-sm sm:text-base focus-visible:ring-0 focus-visible:outline-none min-h-[110px]"
               />
 
-              {/* Uploaded File Chips */}
+              {/* Uploaded File Preview Cards */}
               {uploadedFiles.length > 0 && (
-                <div className="px-4 pb-3 flex flex-wrap gap-2">
+                <div className="px-4 pb-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   {uploadedFiles.map((f, i) => (
-                    <div
-                      key={i}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted text-xs font-mono border border-border"
+                    <motion.div
+                      key={`${f.name}-${i}`}
+                      initial={{ opacity: 0, scale: 0.96 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      className="flex items-center justify-between gap-2.5 p-2 rounded-xl bg-muted/60 border border-border hover:border-[#347A3D]/40 transition-colors"
                     >
-                      {f.type === "pdf" && <FileText className="h-3.5 w-3.5 text-red-400" />}
-                      {f.type === "word" && <File className="h-3.5 w-3.5 text-blue-400" />}
-                      {f.type === "video" && <Film className="h-3.5 w-3.5 text-emerald-400" />}
-                      {f.type === "image" && <ImageIcon className="h-3.5 w-3.5 text-amber-400" />}
-                      {f.type === "code" && <FileCode className="h-3.5 w-3.5 text-sky-400" />}
-                      <span className="max-w-[160px] truncate">{f.name}</span>
-                      <span className="text-[10px] text-muted-foreground">({f.size})</span>
-                      <button
-                        type="button"
-                        onClick={() => removeFile(i)}
-                        className="text-muted-foreground hover:text-red-400 ml-1 cursor-pointer"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {f.type === "image" && f.previewUrl ? (
+                          <img
+                            src={f.previewUrl}
+                            alt={f.name}
+                            className="h-10 w-10 rounded-lg object-cover border border-border shrink-0"
+                          />
+                        ) : (
+                          <div
+                            className={cn(
+                              "h-10 w-10 rounded-lg flex items-center justify-center border shrink-0",
+                              f.type === "pdf"
+                                ? "bg-rose-500/12 text-rose-500 border-rose-500/25"
+                                : f.type === "word"
+                                  ? "bg-sky-500/12 text-sky-500 border-sky-500/25"
+                                  : f.type === "video"
+                                    ? "bg-[#347A3D]/12 text-[#347A3D] border-[#347A3D]/25"
+                                    : "bg-amber-500/12 text-amber-500 border-amber-500/25",
+                            )}
+                          >
+                            {f.type === "pdf" && <FileText className="h-4 w-4" />}
+                            {f.type === "word" && <File className="h-4 w-4" />}
+                            {f.type === "video" && <Film className="h-4 w-4" />}
+                            {f.type === "image" && <ImageIcon className="h-4 w-4" />}
+                            {f.type === "code" && <FileCode className="h-4 w-4" />}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-foreground truncate">{f.name}</p>
+                          <p className="text-[10px] font-mono text-muted-foreground uppercase">
+                            {f.type} · {f.size}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewUpload(f)}
+                          title="Preview attachment"
+                          className="p-1.5 rounded-lg hover:bg-background text-muted-foreground hover:text-[#347A3D] cursor-pointer"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeFile(i)}
+                          title="Remove attachment"
+                          className="p-1.5 rounded-lg hover:bg-background text-muted-foreground hover:text-rose-500 cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </motion.div>
                   ))}
                 </div>
               )}
 
               {/* Toolbar Inside Prompt Box */}
               <div className="flex flex-wrap items-center justify-between gap-3 p-3 border-t border-border/50 bg-muted/20">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="file"
                     ref={fileInputRef}
@@ -461,9 +529,9 @@ export function UnpackAnythingStudio() {
                     variant="outline"
                     size="sm"
                     onClick={() => fileInputRef.current?.click()}
-                    className="h-8 text-xs gap-1.5 border-border hover:bg-muted font-medium cursor-pointer"
+                    className="h-9 text-xs gap-1.5 border-[#347A3D]/35 hover:bg-[#347A3D]/10 font-semibold cursor-pointer"
                   >
-                    <Upload className="h-3.5 w-3.5 text-primary" />
+                    <Upload className="h-3.5 w-3.5 text-[#347A3D]" />
                     <span>Upload [PDF, Word, Video, Image]</span>
                   </Button>
 
@@ -481,8 +549,8 @@ export function UnpackAnythingStudio() {
                       );
                     }}
                     className={cn(
-                      "h-8 text-xs gap-1.5 transition-all cursor-pointer",
-                      isPlaylistMode && "bg-gradient-to-r from-indigo-500 to-sky-500 text-white font-bold"
+                      "h-9 text-xs gap-1.5 transition-all cursor-pointer",
+                      isPlaylistMode && "bg-[#347A3D] hover:bg-[#245F30] text-white font-bold"
                     )}
                     title="Create full playlist with all topics"
                   >
@@ -492,41 +560,41 @@ export function UnpackAnythingStudio() {
                 </div>
 
                 {/* Size Format & Auto Reels Converter Buttons */}
-                <div className="flex flex-wrap items-center gap-1 bg-muted/60 p-1 rounded-lg border border-border/60">
+                <div className="flex flex-wrap items-center gap-1 bg-muted/60 p-1 rounded-xl border border-border/60">
                   <span className="text-[10px] font-bold text-muted-foreground px-1.5 uppercase tracking-wider">
-                    Format:
+                    Screen:
                   </span>
                   <button
                     type="button"
                     onClick={() => setSizeFormat("desktop")}
                     className={cn(
-                      "px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1 transition cursor-pointer",
+                      "px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer",
                       sizeFormat === "desktop"
-                        ? "bg-background text-foreground shadow-sm font-bold"
+                        ? "bg-[#347A3D] text-white shadow-sm font-bold"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
-                    <Monitor className="h-3 w-3" /> 16:9
+                    <Monitor className="h-3 w-3" /> Desktop 16:9
                   </button>
                   <button
                     type="button"
                     onClick={() => setSizeFormat("reels")}
                     className={cn(
-                      "px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1 transition cursor-pointer",
+                      "px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer",
                       sizeFormat === "reels" || sizeFormat === "mobile"
-                        ? "bg-pink-500/15 text-pink-600 dark:text-pink-300 shadow-sm font-bold"
+                        ? "bg-[#FF8A45] text-white shadow-sm font-bold"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
-                    <Smartphone className="h-3 w-3" /> Reels / Shorts (9:16)
+                    <Smartphone className="h-3 w-3" /> Mobile Reels 9:16
                   </button>
                   <button
                     type="button"
                     onClick={() => setSizeFormat("custom")}
                     className={cn(
-                      "px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1 transition cursor-pointer",
+                      "px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer",
                       sizeFormat === "custom"
-                        ? "bg-background text-foreground shadow-sm font-bold"
+                        ? "bg-[#245F30] text-white shadow-sm font-bold"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -655,23 +723,48 @@ export function UnpackAnythingStudio() {
       {activeExplainer && (
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2 px-1">
-            <div className="flex items-center gap-2.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#347A3D] animate-pulse" />
               <h3 className="text-xl font-bold font-display tracking-tight text-foreground">
                 {activeExplainer.title}
               </h3>
-              <Badge variant="outline" className="border-sky-500/30 text-sky-400 bg-sky-500/10 text-xs">
+              <Badge variant="outline" className="border-[#347A3D]/35 text-[#245F30] dark:text-emerald-300 bg-[#347A3D]/10 text-xs">
                 Persona: {activeExplainer.persona.toUpperCase()}
               </Badge>
-              <Badge variant="outline" className="text-xs">
-                {activeExplainer.sizeFormat === "reels"
-                  ? "Reels / Shorts (9:16)"
-                  : activeExplainer.sizeFormat === "mobile"
-                  ? "Mobile Viewport (9:16)"
-                  : activeExplainer.sizeFormat === "desktop"
-                  ? "Widescreen (16:9)"
-                  : "Split Watch & Code"}
-              </Badge>
+              <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setSizeFormat("desktop")}
+                  className={cn(
+                    "px-2 py-0.5 rounded font-semibold cursor-pointer",
+                    sizeFormat === "desktop" ? "bg-[#347A3D] text-white" : "text-muted-foreground",
+                  )}
+                >
+                  YouTube 16:9
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSizeFormat("reels")}
+                  className={cn(
+                    "px-2 py-0.5 rounded font-semibold cursor-pointer",
+                    sizeFormat === "reels" || sizeFormat === "mobile"
+                      ? "bg-[#FF8A45] text-white"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  Reels 9:16
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSizeFormat("custom")}
+                  className={cn(
+                    "px-2 py-0.5 rounded font-semibold cursor-pointer",
+                    sizeFormat === "custom" ? "bg-[#245F30] text-white" : "text-muted-foreground",
+                  )}
+                >
+                  Split View
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center gap-2">
@@ -691,16 +784,16 @@ export function UnpackAnythingStudio() {
 
           {/* ─── Multi-Video Topic Playlist Selector Bar ─── */}
           {activePlaylist && activePlaylist.items.length > 1 && (
-            <div className="p-4 rounded-2xl border border-sky-500/30 bg-sky-500/5 backdrop-blur-md space-y-3 shadow-lg">
+            <div className="p-4 rounded-2xl border border-[#347A3D]/30 bg-[#347A3D]/6 backdrop-blur-md space-y-3 shadow-sm">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
-                  <ListPlus className="h-4 w-4 text-sky-400" />
+                  <ListPlus className="h-4 w-4 text-[#347A3D]" />
                   <span className="font-display font-bold text-sm text-foreground">
                     {activePlaylist.topicTitle} &middot;{" "}
-                    <span className="text-sky-400 font-normal">{activePlaylist.totalVideos} Video Lessons</span>
+                    <span className="text-[#347A3D] dark:text-emerald-300 font-semibold">{activePlaylist.totalVideos} Video Lessons</span>
                   </span>
                 </div>
-                <Badge variant="outline" className="text-[10px] font-mono border-sky-500/30 text-sky-400">
+                <Badge variant="outline" className="text-[10px] font-mono border-[#347A3D]/30 text-[#245F30] dark:text-emerald-300">
                   Continuous Curriculum
                 </Badge>
               </div>
@@ -717,15 +810,15 @@ export function UnpackAnythingStudio() {
                       className={cn(
                         "p-3 rounded-xl border text-left transition-all cursor-pointer space-y-1.5 flex flex-col justify-between group",
                         isSelected
-                          ? "bg-sky-500/20 border-sky-400 shadow-[0_0_15px_rgba(56,189,248,0.25)] ring-1 ring-sky-400/40"
-                          : "bg-card/70 border-border/70 hover:border-sky-500/40 hover:bg-card"
+                          ? "bg-[#347A3D]/15 border-[#347A3D] shadow-sm ring-1 ring-[#347A3D]/40"
+                          : "bg-card/80 border-border/70 hover:border-[#347A3D]/40 hover:bg-card"
                       )}
                     >
                       <div className="flex items-center justify-between">
                         <span
                           className={cn(
                             "text-[10px] font-bold font-mono px-1.5 py-0.5 rounded",
-                            isSelected ? "bg-sky-400 text-slate-950" : "bg-muted text-muted-foreground group-hover:text-foreground"
+                            isSelected ? "bg-[#347A3D] text-white" : "bg-muted text-muted-foreground group-hover:text-foreground"
                           )}
                         >
                           Lesson {idx + 1}
@@ -777,8 +870,8 @@ export function UnpackAnythingStudio() {
       <div className="space-y-4 pt-2">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-400 uppercase tracking-wider font-mono">
-              <Zap className="h-3.5 w-3.5" />
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#347A3D] dark:text-[#84D892] uppercase tracking-wider font-mono">
+              <Zap className="h-3.5 w-3.5 text-[#FF8A45]" />
               <span>Live Explainer &amp; Learnify AI Engine Demo</span>
             </div>
             <h3 className="text-xl sm:text-2xl font-bold font-display tracking-tight text-foreground">
@@ -792,6 +885,51 @@ export function UnpackAnythingStudio() {
 
         <ScrimbaLearningHub initialTopicId="magnetism" defaultMode="watch" />
       </div>
+
+      {/* Attachment File Preview Modal */}
+      <Dialog open={!!previewUpload} onOpenChange={(o) => !o && setPreviewUpload(null)}>
+        <DialogContent className="max-w-3xl w-[95vw] max-h-[88dvh] flex flex-col overflow-hidden">
+          {previewUpload && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-sm sm:text-base truncate">{previewUpload.name}</DialogTitle>
+                <DialogDescription className="text-xs uppercase font-mono">
+                  {previewUpload.type} · {previewUpload.size}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="flex-1 min-h-0 overflow-auto rounded-xl border bg-muted/20 p-3 flex items-center justify-center">
+                {previewUpload.type === "image" && previewUpload.previewUrl ? (
+                  <img
+                    src={previewUpload.previewUrl}
+                    alt={previewUpload.name}
+                    className="max-h-[65dvh] w-auto object-contain rounded-lg"
+                  />
+                ) : previewUpload.type === "pdf" && previewUpload.previewUrl ? (
+                  <iframe
+                    src={`${previewUpload.previewUrl}#view=FitH`}
+                    title={previewUpload.name}
+                    className="w-full h-[65dvh] rounded-lg border-0 bg-white"
+                  />
+                ) : previewUpload.type === "video" && previewUpload.previewUrl ? (
+                  <video
+                    src={previewUpload.previewUrl}
+                    controls
+                    className="max-h-[65dvh] w-full rounded-lg bg-black"
+                  />
+                ) : (
+                  <div className="p-8 text-center space-y-2">
+                    <FileText className="h-10 w-10 text-[#347A3D] mx-auto" />
+                    <p className="text-sm font-semibold text-foreground">{previewUpload.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Ready to extract structure &amp; insights when you click &ldquo;Generate Learnify AI Explainer&rdquo;.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

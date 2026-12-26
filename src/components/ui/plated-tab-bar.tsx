@@ -119,15 +119,15 @@ export function PlatedTabBar<T extends string = string>({
                 initial={false}
                 animate={{ x: plateLeft, width: plateWidth }}
                 transition={{
-                  x: { type: "spring", stiffness: 460, damping: 32, mass: 0.9 },
-                  width: { type: "spring", stiffness: 420, damping: 30 },
+                  x: { type: "spring", stiffness: 580, damping: 36, mass: 0.75 },
+                  width: { type: "spring", stiffness: 540, damping: 34, mass: 0.75 },
                 }}
               />
               <motion.div
                 aria-hidden="true"
                 style={{ position: "absolute", width: 0, height: 0, pointerEvents: "none" }}
                 animate={{ x: leadGeom.left, width: leadGeom.width }}
-                transition={{ type: "spring", stiffness: 520, damping: 34 }}
+                transition={{ type: "spring", stiffness: 620, damping: 36, mass: 0.7 }}
                 onUpdate={(latest) => {
                   if (typeof latest.x === "number" && typeof latest.width === "number") {
                     setLeadGeom((prev) =>
@@ -140,7 +140,7 @@ export function PlatedTabBar<T extends string = string>({
                 aria-hidden="true"
                 style={{ position: "absolute", width: 0, height: 0, pointerEvents: "none" }}
                 animate={{ x: trailGeom?.left ?? leadGeom.left, width: trailGeom?.width ?? leadGeom.width }}
-                transition={{ type: "spring", stiffness: 320, damping: 32 }}
+                transition={{ type: "spring", stiffness: 460, damping: 35, mass: 0.8 }}
                 onUpdate={(latest) => {
                   if (typeof latest.x === "number" && typeof latest.width === "number") {
                     setTrailGeom((prev) =>

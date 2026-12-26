@@ -455,14 +455,14 @@ export function CourseCardVisual({
         />
 
         {/* Subtle cinematic gradient vignette for crisp text/badge readability */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/25 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/15 pointer-events-none" />
 
-        {/* Floating Brand Badge powered by @thesvg/react */}
+        {/* Floating Brand Badge positioned top-right so cover art titles on left remain unobstructed */}
         {brands.length > 0 && (
-          <div className="absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5 p-1 rounded-xl bg-black/70 backdrop-blur-md border border-white/20 shadow-xl transition-all duration-300 group-hover:scale-105">
+          <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1 p-1 rounded-xl bg-black/70 backdrop-blur-md border border-white/20 shadow-lg transition-all duration-300 group-hover:scale-105">
             {brands.map((b) => (
               <div key={b} className="p-1 rounded-lg bg-white/10 flex items-center justify-center shadow-inner">
-                <CourseBrandLogo brand={b} size={20} />
+                <CourseBrandLogo brand={b} size={18} />
               </div>
             ))}
           </div>
@@ -471,10 +471,10 @@ export function CourseCardVisual({
         {/* Clean brand label footer */}
         <div className="absolute bottom-2.5 inset-x-3 z-10 flex items-center justify-between text-[10px] font-semibold text-white/95 tracking-wider uppercase drop-shadow-md">
           <span className="font-display flex items-center gap-1.5">
-            <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#FF8A45] animate-pulse" />
             Learnify AI
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-sm border border-white/20 text-white/90 font-medium">
+          <span className="px-2 py-0.5 rounded-full bg-black/65 backdrop-blur-sm border border-white/20 text-white/95 font-semibold">
             {course.category || "Course"}
           </span>
         </div>

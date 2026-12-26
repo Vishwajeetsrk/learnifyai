@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Loader2,
   Plus,
@@ -11,10 +11,15 @@ import {
   X,
   Zap,
   GraduationCap,
-  BookOpen,
   Layers,
   Calendar,
+  Pin,
+  PinOff,
+  FolderPlus,
+  Folder,
+  FolderInput,
 } from "lucide-react";
+import { ChatGptBadgeLogo } from "@/components/icons/BrandIcons";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
@@ -76,30 +81,79 @@ export const Route = createFileRoute("/_authenticated/ai")({
 
 type Message = { id: string; role: "user" | "assistant"; content: string };
 type Conversation = { id: string; title: string; updated_at: string };
+type ChatFolder = { id: string; name: string };
+type TutorOrgState = {
+  pinnedIds: string[];
+  folders: ChatFolder[];
+  folderMap: Record<string, string>;
+};
 
 const MODELS = [
-  { id: "gemini/gemini-2.5-flash", label: "Gemini 2.5 Flash — Fast & Multimodal", vision: true },
+  {
+    id: "gemini/gemini-2.5-flash",
+    provider: "gemini" as const,
+    label: "Gemini 2.5 Flash — Fast & Multimodal",
+    vision: true,
+  },
   {
     id: "groq/qwen/qwen3.8-27b",
-    label: "Groq — Qwen 3.8 27B (Ultra Fast)",
+    provider: "qwen" as const,
+    label: "Groq · Qwen 3.8 27B (Ultra Fast)",
     vision: false,
   },
   {
     id: "groq/openai/gpt-oss-120b",
-    label: "Groq — GPT-OSS 120B (High Precision)",
+    provider: "openai" as const,
+    label: "Groq · GPT-OSS 120B (High Precision)",
     vision: false,
   },
   {
     id: "groq/openai/gpt-oss-20b",
-    label: "Groq — GPT-OSS 20B (Instant)",
+    provider: "openai" as const,
+    label: "Groq · GPT-OSS 20B (Instant)",
     vision: false,
   },
   {
     id: "openrouter/google/gemini-2.5-flash",
-    label: "OpenRouter — Gemini 2.5 Flash (Fallback)",
+    provider: "openrouter" as const,
+    label: "OpenRouter · Gemini 2.5 Flash",
     vision: true,
   },
 ];
+
+function AiModelIcon({ provider }: { provider: "gemini" | "qwen" | "openai" | "openrouter" }) {
+  if (provider === "gemini") {
+    return (
+      <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-sky-500/12 text-sky-600 dark:text-sky-400 shrink-0">
+        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current" aria-label="Gemini">
+          <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
+        </svg>
+      </span>
+    );
+  }
+  if (provider === "openai") {
+    return (
+      <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-emerald-500/12 shrink-0 overflow-hidden">
+        <ChatGptBadgeLogo size={16} />
+      </span>
+    );
+  }
+  if (provider === "qwen") {
+    return (
+      <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-300 shrink-0">
+        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" aria-label="Qwen">
+          <polygon points="12 2 21 7 21 17 12 22 3 17 3 7" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-purple-500/15 text-purple-600 dark:text-purple-300 shrink-0">
+      <Zap className="h-3.5 w-3.5" />
+    </span>
+  );
+}
 
 function AIPage() {
   const { user } = useAuth();
@@ -118,8 +172,115 @@ function AIPage() {
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const [credits, setCredits] = useState<number | null>(null);
   const [creditLimitModalOpen, setCreditLimitModalOpen] = useState(false);
+  const [activeFolderFilter, setActiveFolderFilter] = useState<string>("all");
+  const [newFolderName, setNewFolderName] = useState("");
+  const [showNewFolderInput, setShowNewFolderInput] = useState(false);
+  const [moveMenuConvoId, setMoveMenuConvoId] = useState<string | null>(null);
+  const [orgState, setOrgState] = useState<TutorOrgState>({
+    pinnedIds: [],
+    folders: [],
+    folderMap: {},
+  });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  const orgStorageKey = user?.id ? `learnify_ai_tutor_org_${user.id}` : null;
+
+  useEffect(() => {
+    if (!orgStorageKey || typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem(orgStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setOrgState({
+          pinnedIds: Array.isArray(parsed.pinnedIds) ? parsed.pinnedIds : [],
+          folders: Array.isArray(parsed.folders) ? parsed.folders : [],
+          folderMap: parsed.folderMap && typeof parsed.folderMap === "object" ? parsed.folderMap : {},
+        });
+      }
+    } catch {}
+  }, [orgStorageKey]);
+
+  const persistOrg = (updater: (prev: TutorOrgState) => TutorOrgState) => {
+    setOrgState((prev) => {
+      const next = updater(prev);
+      if (orgStorageKey && typeof window !== "undefined") {
+        try {
+          localStorage.setItem(orgStorageKey, JSON.stringify(next));
+        } catch {}
+      }
+      return next;
+    });
+  };
+
+  const togglePinChat = (id: string) => {
+    const isPinned = orgState.pinnedIds.includes(id);
+    persistOrg((prev) => ({
+      ...prev,
+      pinnedIds: isPinned
+        ? prev.pinnedIds.filter((x) => x !== id)
+        : [id, ...prev.pinnedIds],
+    }));
+    toast.success(isPinned ? "Unpinned chat" : "Pinned chat to top");
+  };
+
+  const createFolder = () => {
+    const clean = newFolderName.trim();
+    if (!clean) return;
+    const id = `fld_${Date.now()}`;
+    persistOrg((prev) => ({
+      ...prev,
+      folders: [...prev.folders, { id, name: clean }],
+    }));
+    setNewFolderName("");
+    setShowNewFolderInput(false);
+    setActiveFolderFilter(id);
+    toast.success(`Folder "${clean}" created`);
+  };
+
+  const deleteFolder = (folderId: string) => {
+    persistOrg((prev) => {
+      const nextMap = { ...prev.folderMap };
+      Object.keys(nextMap).forEach((cid) => {
+        if (nextMap[cid] === folderId) delete nextMap[cid];
+      });
+      return {
+        ...prev,
+        folders: prev.folders.filter((f) => f.id !== folderId),
+        folderMap: nextMap,
+      };
+    });
+    if (activeFolderFilter === folderId) setActiveFolderFilter("all");
+    toast.success("Folder removed (chats kept)");
+  };
+
+  const moveChatToFolder = (convoId: string, folderId: string | null) => {
+    persistOrg((prev) => {
+      const nextMap = { ...prev.folderMap };
+      if (!folderId) {
+        delete nextMap[convoId];
+      } else {
+        nextMap[convoId] = folderId;
+      }
+      return { ...prev, folderMap: nextMap };
+    });
+    setMoveMenuConvoId(null);
+    toast.success(folderId ? "Moved to folder" : "Removed from folder");
+  };
+
+  const visibleConversations = useMemo(() => {
+    const list = conversations.filter((c) => {
+      if (activeFolderFilter === "all") return true;
+      if (activeFolderFilter === "pinned") return orgState.pinnedIds.includes(c.id);
+      return orgState.folderMap[c.id] === activeFolderFilter;
+    });
+    return [...list].sort((a, b) => {
+      const ap = orgState.pinnedIds.includes(a.id) ? 1 : 0;
+      const bp = orgState.pinnedIds.includes(b.id) ? 1 : 0;
+      if (ap !== bp) return bp - ap;
+      return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+    });
+  }, [conversations, activeFolderFilter, orgState]);
 
   const loadCredits = async () => {
     if (!user) return;
@@ -499,34 +660,57 @@ function AIPage() {
               </div>
               <ScrollArea className="flex-1 px-2 pb-4">
                 <div className="space-y-1">
-                  {conversations.length === 0 ? (
+                  {visibleConversations.length === 0 ? (
                     <p className="text-xs text-muted-foreground px-2 py-4 text-center">
-                      No conversations yet.
+                      No conversations here yet.
                     </p>
                   ) : (
-                    conversations.map((c) => (
-                      <div key={c.id} className="px-2">
-                        <SheetClose asChild>
+                    visibleConversations.map((c) => {
+                      const isPinned = orgState.pinnedIds.includes(c.id);
+                      return (
+                        <div key={c.id} className="px-1.5 flex items-center gap-1">
+                          <SheetClose asChild>
+                            <button
+                              onClick={() => selectConversation(c.id)}
+                              className={cn(
+                                "flex-1 min-w-0 text-left p-2 rounded-lg text-xs transition-colors hover:bg-muted/50 flex items-start gap-2",
+                                activeId === c.id ? "bg-[#347A3D]/12 text-[#245F30] dark:text-emerald-300 font-semibold" : "",
+                              )}
+                            >
+                              {isPinned ? (
+                                <Pin className="h-3.5 w-3.5 mt-0.5 shrink-0 text-[#FF8A45]" />
+                              ) : (
+                                <MessageSquare className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate">
+                                  {c.title || `Chat ${c.id.slice(0, 6)}`}
+                                </div>
+                                <div className="text-[10px] text-muted-foreground mt-0.5">
+                                  {new Date(c.updated_at).toLocaleDateString()}
+                                </div>
+                              </div>
+                            </button>
+                          </SheetClose>
                           <button
-                            onClick={() => selectConversation(c.id)}
-                            className={cn(
-                              "w-full text-left p-2.5 rounded-lg text-xs transition-colors hover:bg-muted/50 flex items-start gap-2",
-                              activeId === c.id ? "bg-primary/10 text-primary font-medium" : "",
-                            )}
+                            type="button"
+                            onClick={() => togglePinChat(c.id)}
+                            className="p-1.5 rounded text-muted-foreground hover:text-[#FF8A45]"
+                            aria-label={isPinned ? "Unpin chat" : "Pin chat"}
                           >
-                            <MessageSquare className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate">
-                                {c.title || `Chat ${c.id.slice(0, 6)}`}
-                              </div>
-                              <div className="text-[10px] text-muted-foreground mt-0.5">
-                                {new Date(c.updated_at).toLocaleDateString()}
-                              </div>
-                            </div>
+                            {isPinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
                           </button>
-                        </SheetClose>
-                      </div>
-                    ))
+                          <button
+                            type="button"
+                            onClick={() => void deleteConversation(c.id)}
+                            className="p-1.5 rounded text-muted-foreground hover:text-destructive"
+                            aria-label="Delete chat"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })
                   )}
                 </div>
               </ScrollArea>
@@ -535,16 +719,101 @@ function AIPage() {
         </div>
 
         {/* Conversations sidebar */}
-        <aside className="hidden lg:flex w-64 flex-col border-r bg-card/30">
-          <div className="p-3 space-y-2">
-            <Button onClick={newChat} className="w-full justify-start gap-2" variant="outline">
-              <Plus className="h-4 w-4" /> New chat
-            </Button>
+        <aside className="hidden lg:flex w-72 flex-col border-r bg-card/30">
+          <div className="p-3 space-y-2 border-b border-border/50">
+            <div className="flex items-center gap-1.5">
+              <Button onClick={newChat} className="flex-1 justify-start gap-2 cursor-pointer" variant="outline">
+                <Plus className="h-4 w-4 text-[#347A3D]" /> New chat
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => setShowNewFolderInput((v) => !v)}
+                title="Create Folder"
+                aria-label="Create Folder"
+                className="shrink-0 cursor-pointer"
+              >
+                <FolderPlus className="h-4 w-4 text-[#FF8A45]" />
+              </Button>
+            </div>
+
+            {showNewFolderInput && (
+              <div className="flex items-center gap-1.5 pt-1">
+                <input
+                  value={newFolderName}
+                  onChange={(e) => setNewFolderName(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && createFolder()}
+                  placeholder="Folder name (e.g. DSA)"
+                  className="flex-1 h-8 rounded-lg border border-input bg-background px-2 text-xs"
+                />
+                <Button type="button" size="sm" onClick={createFolder} className="h-8 px-2.5 text-xs bg-[#347A3D] hover:bg-[#245F30] text-white cursor-pointer">
+                  Add
+                </Button>
+              </div>
+            )}
+
+            {/* Folder & Pin Filter Chips */}
+            <div className="flex flex-wrap gap-1 pt-1">
+              <button
+                type="button"
+                onClick={() => setActiveFolderFilter("all")}
+                className={cn(
+                  "px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer transition-colors",
+                  activeFolderFilter === "all"
+                    ? "bg-[#347A3D] text-white"
+                    : "bg-muted text-muted-foreground hover:text-foreground",
+                )}
+              >
+                All ({conversations.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveFolderFilter("pinned")}
+                className={cn(
+                  "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer transition-colors",
+                  activeFolderFilter === "pinned"
+                    ? "bg-[#FF8A45] text-white"
+                    : "bg-muted text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Pin className="h-2.5 w-2.5" /> Pinned ({orgState.pinnedIds.filter((id) => conversations.some((c) => c.id === id)).length})
+              </button>
+              {orgState.folders.map((fld) => (
+                <span
+                  key={fld.id}
+                  className={cn(
+                    "inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-md text-[11px] font-semibold transition-colors",
+                    activeFolderFilter === fld.id
+                      ? "bg-[#347A3D] text-white"
+                      : "bg-muted text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActiveFolderFilter(fld.id)}
+                    className="inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Folder className="h-2.5 w-2.5" />
+                    <span className="max-w-[78px] truncate">{fld.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteFolder(fld.id)}
+                    aria-label={`Delete folder ${fld.name}`}
+                    className="opacity-70 hover:opacity-100 cursor-pointer"
+                  >
+                    <X className="h-2.5 w-2.5" />
+                  </button>
+                </span>
+              ))}
+            </div>
+
             {conversations.length > 0 && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button
-                    className="w-full justify-start gap-2 text-destructive hover:text-destructive"
+                    className="w-full justify-start gap-2 text-destructive hover:text-destructive h-8 text-xs cursor-pointer"
                     variant="ghost"
                     size="sm"
                   >
@@ -573,36 +842,116 @@ function AIPage() {
               </AlertDialog>
             )}
           </div>
-          <ScrollArea className="flex-1 px-2">
+          <ScrollArea className="flex-1 px-2 pt-2">
             <div className="space-y-1 pb-4">
-              {conversations.length === 0 ? (
+              {visibleConversations.length === 0 ? (
                 <p className="text-xs text-muted-foreground px-2 py-4 text-center">
-                  No conversations yet.
+                  No conversations match this filter.
                 </p>
               ) : (
-                conversations.map((c) => (
-                  <div
-                    key={c.id}
-                    className={cn(
-                      "group flex items-center gap-2 rounded-md px-2 py-1.5 text-sm cursor-pointer hover:bg-accent",
-                      activeId === c.id && "bg-accent",
-                    )}
-                    onClick={() => void selectConversation(c.id)}
-                  >
-                    <MessageSquare className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    <span className="truncate flex-1">{c.title}</span>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void deleteConversation(c.id);
-                      }}
-                      className="opacity-0 group-hover:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 text-muted-foreground hover:text-destructive"
-                      aria-label="Delete conversation"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))
+                visibleConversations.map((c) => {
+                  const isPinned = orgState.pinnedIds.includes(c.id);
+                  const folderId = orgState.folderMap[c.id];
+                  const folderObj = orgState.folders.find((f) => f.id === folderId);
+                  return (
+                    <div key={c.id} className="space-y-1">
+                      <div
+                        className={cn(
+                          "group flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs cursor-pointer transition-colors hover:bg-accent",
+                          activeId === c.id && "bg-[#347A3D]/12 text-[#245F30] dark:text-emerald-300 font-semibold",
+                        )}
+                        onClick={() => void selectConversation(c.id)}
+                      >
+                        {isPinned ? (
+                          <Pin className="h-3.5 w-3.5 shrink-0 text-[#FF8A45]" />
+                        ) : (
+                          <MessageSquare className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <span className="truncate block">{c.title}</span>
+                          {folderObj && (
+                            <span className="text-[10px] text-muted-foreground inline-flex items-center gap-0.5">
+                              <Folder className="h-2.5 w-2.5" /> {folderObj.name}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              togglePinChat(c.id);
+                            }}
+                            title={isPinned ? "Unpin chat" : "Pin chat"}
+                            aria-label={isPinned ? "Unpin chat" : "Pin chat"}
+                            className={cn(
+                              "p-1 rounded hover:bg-background cursor-pointer",
+                              isPinned
+                                ? "text-[#FF8A45]"
+                                : "opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            {isPinned ? <PinOff className="h-3 w-3" /> : <Pin className="h-3 w-3" />}
+                          </button>
+                          {orgState.folders.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setMoveMenuConvoId((cur) => (cur === c.id ? null : c.id));
+                              }}
+                              title="Move to folder"
+                              aria-label="Move conversation to folder"
+                              className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-background text-muted-foreground hover:text-[#347A3D] cursor-pointer"
+                            >
+                              <FolderInput className="h-3 w-3" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void deleteConversation(c.id);
+                            }}
+                            title="Delete conversation"
+                            aria-label="Delete conversation"
+                            className="opacity-70 group-hover:opacity-100 p-1 rounded hover:bg-background text-muted-foreground hover:text-destructive cursor-pointer"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
+                      {moveMenuConvoId === c.id && (
+                        <div className="ml-4 rounded-lg border bg-card p-1.5 shadow-sm flex flex-wrap gap-1">
+                          {orgState.folders.map((fld) => (
+                            <button
+                              key={fld.id}
+                              type="button"
+                              onClick={() => moveChatToFolder(c.id, fld.id)}
+                              className={cn(
+                                "px-2 py-0.5 rounded text-[10px] font-medium cursor-pointer",
+                                folderId === fld.id
+                                  ? "bg-[#347A3D] text-white"
+                                  : "bg-muted hover:bg-muted/80 text-foreground",
+                              )}
+                            >
+                              {fld.name}
+                            </button>
+                          ))}
+                          {folderId && (
+                            <button
+                              type="button"
+                              onClick={() => moveChatToFolder(c.id, null)}
+                              className="px-2 py-0.5 rounded text-[10px] font-medium text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                            >
+                              Unfile
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
               )}
             </div>
           </ScrollArea>
@@ -633,16 +982,17 @@ function AIPage() {
                 {credits === null ? "…" : credits.toLocaleString("en-IN")} credits
               </span>
               <Select value={model} onValueChange={setModel}>
-                <SelectTrigger className="w-[160px] sm:w-[260px] text-xs sm:text-sm">
+                <SelectTrigger className="w-[180px] sm:w-[290px] text-xs sm:text-sm cursor-pointer">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {MODELS.map((m) => (
                     <SelectItem key={m.id} value={m.id}>
                       <span className="flex items-center gap-2">
-                        {m.label}
+                        <AiModelIcon provider={m.provider} />
+                        <span className="truncate">{m.label}</span>
                         {m.vision && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#347A3D]/12 text-[#245F30] dark:text-emerald-300 font-semibold">
                             Vision
                           </span>
                         )}

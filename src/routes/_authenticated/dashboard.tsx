@@ -209,86 +209,98 @@ function DashboardPage() {
   return (
     <AppShell>
       <div className="px-4 sm:px-6 lg:px-10 py-8 max-w-6xl">
-        <div className="flex flex-col lg:flex-row gap-6 mb-8">
+        <div className="flex flex-col lg:flex-row items-start gap-6 mb-8">
           {/* Resume Learning Hero */}
-          <div className="flex-1 bg-gradient-to-br from-slate-900 via-slate-950 to-indigo-950 text-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-indigo-500/20 relative overflow-hidden group">
-            <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/10 to-purple-500/10 transition-opacity group-hover:opacity-100 opacity-60" />
-            <div className="relative z-10 flex flex-col h-full justify-between gap-6">
+          <div className="flex-1 w-full bg-gradient-to-br from-[#174422] via-[#1c5229] to-[#245F30] text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-[#347A3D]/45 relative overflow-hidden group">
+            <div className="absolute inset-0 bg-gradient-to-r from-[#347A3D]/20 via-transparent to-[#FF8A45]/10 transition-opacity group-hover:opacity-100 opacity-70 pointer-events-none" />
+            <div className="relative z-10 flex flex-col justify-between gap-5">
               <div>
-                <h1 className="text-3xl sm:text-4xl font-display font-bold tracking-tight mb-2 text-white">
+                <h1 className="text-2xl sm:text-4xl font-display font-bold tracking-tight mb-1.5 text-white">
                   {greetingText}
                 </h1>
-                <p className="text-slate-300 font-medium">Ready to crush your goals today?</p>
+                <p className="text-emerald-100/85 font-medium text-sm sm:text-base">
+                  Ready to crush your goals today?
+                </p>
               </div>
 
               {/* Daily Momentum & Focus Metrics */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 my-1">
-                <div className="bg-white/5 border border-white/10 rounded-2xl p-3.5 backdrop-blur-sm">
-                  <span className="text-[11px] font-medium text-indigo-300 uppercase tracking-wider block">Daily Target</span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-1">
+                <div className="bg-white/8 border border-white/15 rounded-2xl p-3.5 backdrop-blur-sm">
+                  <span className="text-[11px] font-semibold text-emerald-200 uppercase tracking-wider block">Daily Target</span>
                   <div className="flex items-center gap-1.5 mt-1">
-                    <Target className="h-4 w-4 text-emerald-400 shrink-0" />
+                    <Target className="h-4 w-4 text-emerald-300 shrink-0" />
                     <span className="font-display font-bold text-lg text-white">1 Lesson</span>
                   </div>
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">~15 mins study</span>
+                  <span className="text-[11px] text-emerald-100/70 mt-0.5 block">~15 mins study</span>
                 </div>
 
-                <div className="bg-white/5 border border-white/10 rounded-2xl p-3.5 backdrop-blur-sm">
-                  <span className="text-[11px] font-medium text-indigo-300 uppercase tracking-wider block">Total Earned</span>
+                <div className="bg-white/8 border border-white/15 rounded-2xl p-3.5 backdrop-blur-sm">
+                  <span className="text-[11px] font-semibold text-emerald-200 uppercase tracking-wider block">Total Earned</span>
                   <div className="flex items-center gap-1.5 mt-1">
-                    <Sparkles className="h-4 w-4 text-amber-400 shrink-0" />
-                    <span className="font-display font-bold text-lg text-white">{profileQ.data?.xp ?? 0} XP</span>
+                    <Sparkles className="h-4 w-4 text-[#FF8A45] shrink-0" />
+                    <span className="font-display font-bold text-lg text-white">
+                      {(profileQ.data?.xp ?? 0).toLocaleString()} XP
+                    </span>
                   </div>
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">Keep leveling up</span>
+                  <span className="text-[11px] text-emerald-100/70 mt-0.5 block">Keep leveling up</span>
                 </div>
 
-                <div className="col-span-2 sm:col-span-1 bg-white/5 border border-white/10 rounded-2xl p-3.5 backdrop-blur-sm">
-                  <span className="text-[11px] font-medium text-indigo-300 uppercase tracking-wider block">Active Streak</span>
+                <div className="bg-white/8 border border-white/15 rounded-2xl p-3.5 backdrop-blur-sm">
+                  <span className="text-[11px] font-semibold text-emerald-200 uppercase tracking-wider block">Active Streak</span>
                   <div className="flex items-center gap-1.5 mt-1">
-                    <Flame className="h-4 w-4 text-orange-400 fill-orange-400 shrink-0" />
-                    <span className="font-display font-bold text-lg text-white">{profileQ.data?.current_streak ?? 1} Days</span>
+                    <Flame className="h-4 w-4 text-[#FF8A45] fill-[#FF8A45] shrink-0" />
+                    <span className="font-display font-bold text-lg text-white">
+                      {profileQ.data?.current_streak ?? 1}{" "}
+                      {(profileQ.data?.current_streak ?? 1) === 1 ? "Day" : "Days"}
+                    </span>
                   </div>
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">Flame maintained</span>
+                  <span className="text-[11px] text-emerald-100/70 mt-0.5 block">Flame maintained</span>
                 </div>
               </div>
 
               {/* Fast-Track Action Shortcuts */}
               <div className="flex flex-wrap items-center gap-2">
                 <Link to="/courses" className="inline-block">
-                  <Button size="sm" variant="outline" className="rounded-full text-xs bg-white/10 border-white/20 text-white hover:bg-white/20 h-7 px-3">
-                    <BookOpen className="h-3 w-3 mr-1 text-indigo-300" /> All Courses
+                  <Button size="sm" variant="outline" className="rounded-full text-xs bg-white/10 border-white/20 text-white hover:bg-white/20 h-8 px-3.5 cursor-pointer">
+                    <BookOpen className="h-3.5 w-3.5 mr-1.5 text-emerald-200" /> All Courses
                   </Button>
                 </Link>
                 <Link to="/interview" className="inline-block">
-                  <Button size="sm" variant="outline" className="rounded-full text-xs bg-white/10 border-white/20 text-white hover:bg-white/20 h-7 px-3">
-                    <Brain className="h-3 w-3 mr-1 text-violet-300" /> AI Interview Prep
+                  <Button size="sm" variant="outline" className="rounded-full text-xs bg-white/10 border-white/20 text-white hover:bg-white/20 h-8 px-3.5 cursor-pointer">
+                    <Brain className="h-3.5 w-3.5 mr-1.5 text-[#FF8A45]" /> AI Interview Prep
                   </Button>
                 </Link>
                 <Link to="/certificates" className="inline-block">
-                  <Button size="sm" variant="outline" className="rounded-full text-xs bg-white/10 border-white/20 text-white hover:bg-white/20 h-7 px-3">
-                    <Award className="h-3 w-3 mr-1 text-amber-300" /> Credentials
+                  <Button size="sm" variant="outline" className="rounded-full text-xs bg-white/10 border-white/20 text-white hover:bg-white/20 h-8 px-3.5 cursor-pointer">
+                    <Award className="h-3.5 w-3.5 mr-1.5 text-amber-300" /> Credentials
+                  </Button>
+                </Link>
+                <Link to="/career-studio" className="inline-block">
+                  <Button size="sm" variant="outline" className="rounded-full text-xs bg-white/10 border-white/20 text-white hover:bg-white/20 h-8 px-3.5 cursor-pointer">
+                    <Target className="h-3.5 w-3.5 mr-1.5 text-emerald-300" /> Career Studio
                   </Button>
                 </Link>
               </div>
 
               {latestCourse ? (
-                <div className="bg-black/30 backdrop-blur-md rounded-2xl p-5 border border-white/15 mt-2">
-                  <div className="text-[11px] font-bold uppercase tracking-widest mb-3 text-indigo-300 flex items-center gap-2">
-                    <Sparkles className="h-3.5 w-3.5 text-amber-400 animate-pulse" /> Resume
+                <div className="bg-black/25 backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-white/15 mt-1">
+                  <div className="text-[11px] font-bold uppercase tracking-widest mb-2.5 text-emerald-200 flex items-center gap-2">
+                    <Sparkles className="h-3.5 w-3.5 text-[#FF8A45] animate-pulse" /> Resume
                     Learning
                   </div>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-lg line-clamp-1 text-white">
+                      <h3 className="font-semibold text-base sm:text-lg line-clamp-1 text-white">
                         {latestCourse.courses?.title}
                       </h3>
                       <div className="flex items-center gap-3 mt-2">
-                        <div className="h-2 w-32 bg-white/20 rounded-full overflow-hidden">
+                        <div className="h-2 w-32 sm:w-44 bg-white/20 rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-indigo-400 rounded-full"
+                            className="h-full bg-[#FF8A45] rounded-full transition-all duration-500"
                             style={{ width: `${latestCourse.progress_pct}%` }}
                           />
                         </div>
-                        <span className="text-sm font-medium text-slate-200">
+                        <span className="text-sm font-semibold text-emerald-100">
                           {latestCourse.progress_pct}%
                         </span>
                       </div>
@@ -299,9 +311,9 @@ function DashboardPage() {
                     >
                       <Button
                         variant="secondary"
-                        className="rounded-full shadow-lg gap-2 text-slate-950 font-bold bg-white hover:bg-slate-100 w-full sm:w-auto hover:scale-105 transition duration-200"
+                        className="rounded-full shadow-lg gap-2 text-[#174422] font-bold bg-white hover:bg-emerald-50 w-full sm:w-auto hover:scale-105 transition duration-200 cursor-pointer"
                       >
-                        <PlayCircle className="h-4 w-4 text-indigo-600" /> Continue
+                        <PlayCircle className="h-4 w-4 text-[#347A3D]" /> Continue
                       </Button>
                     </Link>
                   </div>
@@ -417,7 +429,7 @@ function DashboardPage() {
           </div>
 
           {/* Weekly Streak & Stats */}
-          <div className="w-full lg:w-80 flex flex-col gap-4 shrink-0">
+          <div className="w-full lg:w-[360px] flex flex-col gap-4 shrink-0">
             <DailyStreakCheckIn
               currentStreak={profileQ.data?.current_streak || 1}
               highestStreak={profileQ.data?.highest_streak || 1}
@@ -450,7 +462,7 @@ function DashboardPage() {
                       className="w-full max-w-[2rem] bg-muted/50 rounded-t-md relative group flex flex-col justify-end h-full"
                     >
                       <div
-                        className="w-full bg-primary rounded-t-md transition-all duration-500"
+                        className="w-full bg-[#347A3D] rounded-t-md transition-all duration-500"
                         style={{ height: `${Math.max(val, 8)}%` }}
                       />
                       <span className="text-[10px] text-muted-foreground absolute -bottom-5 left-1/2 -translate-x-1/2 font-medium">
@@ -478,11 +490,11 @@ function DashboardPage() {
             </div>
 
             {/* AI Credit Meter Card */}
-            <div className="bg-card border rounded-3xl p-6 shadow-card hover:shadow-md hover:scale-[1.02] transition-all duration-200 relative overflow-hidden group">
-              <div className="absolute inset-0 bg-gradient-to-tr from-indigo-500/5 via-transparent to-transparent opacity-60 pointer-events-none" />
-              <div className="flex items-center justify-between mb-4">
+            <div className="bg-card border border-[#DDE8DC] dark:border-border rounded-3xl p-5 sm:p-6 shadow-card hover:shadow-md transition-all duration-200 relative overflow-hidden group">
+              <div className="absolute inset-0 bg-gradient-to-tr from-[#347A3D]/6 via-transparent to-[#FF8A45]/5 opacity-70 pointer-events-none" />
+              <div className="flex items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-indigo-500 group-hover:animate-bounce" />
+                  <Sparkles className="h-4 w-4 text-[#347A3D]" />
                   <h3 className="font-semibold text-sm text-card-foreground">AI Credits Usage</h3>
                 </div>
                 {creditsQ.data && (creditsQ.data.credits_remaining ?? 500) < 100 && (

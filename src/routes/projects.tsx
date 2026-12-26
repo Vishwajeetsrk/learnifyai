@@ -468,7 +468,7 @@ function ProjectCard({
       {/* Card Content Footer */}
       <div className="flex flex-col flex-1 p-4 gap-3 bg-card">
         <div className="space-y-1">
-          <h3 className="font-display font-semibold text-sm leading-snug text-foreground group-hover:text-primary transition-colors line-clamp-1">
+          <h3 className="font-display font-semibold text-sm leading-snug text-foreground group-hover:text-[#347A3D] transition-colors line-clamp-1">
             {p.title}
           </h3>
           <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
@@ -476,38 +476,95 @@ function ProjectCard({
           </p>
         </div>
 
-        <div className="flex items-center justify-between mt-auto pt-2.5 border-t border-border/60">
-          <div className="flex gap-1 flex-wrap">
-            {tags.map((tag) => (
-              <span
-                key={tag}
-                className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium border border-primary/20"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0 ml-1">
-            {hasCareerPro && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDownloadZip?.(p.id, p.name || p.title);
-                }}
-                disabled={isDownloadingZip}
-                title="Download Source Code (ZIP)"
-                className="p-1 rounded text-muted-foreground hover:text-emerald-500 hover:bg-emerald-500/10 transition-colors cursor-pointer"
-              >
-                {isDownloadingZip ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-500" />
-                ) : (
-                  <Download className="h-3.5 w-3.5" />
-                )}
-              </button>
+        <div className="flex gap-1 flex-wrap">
+          {tags.map((tag) => (
+            <span
+              key={tag}
+              className="text-[10px] px-2 py-0.5 rounded-full bg-[#347A3D]/10 text-[#245F30] dark:text-emerald-300 font-medium border border-[#347A3D]/20"
+            >
+              {tag}
+            </span>
+          ))}
+        </div>
+
+        {/* Unified Responsive Action Bar (visible on both Desktop & Mobile!) */}
+        <div className="mt-auto pt-3 border-t border-border/60 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClick();
+            }}
+            className="flex items-center justify-center gap-1.5 text-xs font-semibold text-white bg-[#347A3D] hover:bg-[#245F30] px-2.5 py-2 rounded-xl shadow-xs transition-all hover:scale-[1.02] cursor-pointer"
+          >
+            <Maximize2 className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">View Live Template</span>
+          </button>
+
+          {hasCareerPro ? (
+            <Link
+              to="/course/$projectId"
+              params={{ projectId: p.id }}
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#174422] dark:text-emerald-200 bg-[#347A3D]/12 hover:bg-[#347A3D]/22 border border-[#347A3D]/30 px-2.5 py-2 rounded-xl transition-all hover:scale-[1.02]"
+            >
+              <GraduationCap className="h-3.5 w-3.5 shrink-0 text-[#347A3D]" />
+              <span className="truncate">Start Building Now</span>
+            </Link>
+          ) : (
+            <Link
+              to="/pricing"
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#174422] dark:text-emerald-200 bg-[#347A3D]/12 hover:bg-[#347A3D]/22 border border-[#347A3D]/30 px-2.5 py-2 rounded-xl transition-all hover:scale-[1.02]"
+            >
+              <Lock className="h-3.5 w-3.5 shrink-0 text-[#347A3D]" />
+              <span className="truncate">Start Building Now</span>
+            </Link>
+          )}
+
+          {hasCareerPro ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDownloadZip?.(p.id, p.name || p.title);
+              }}
+              disabled={isDownloadingZip}
+              className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#245F30] dark:text-emerald-300 bg-muted/60 hover:bg-[#347A3D]/12 border border-border/70 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer"
+              title="Export ZIP Source Code (Career Pro)"
+            >
+              {isDownloadingZip ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              <span>ZIP</span>
+            </button>
+          ) : (
+            <Link
+              to="/pricing"
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center justify-center gap-1.5 text-xs font-semibold text-orange-700 dark:text-orange-300 bg-[#FF8A45]/10 hover:bg-[#FF8A45]/20 border border-[#FF8A45]/30 px-2.5 py-1.5 rounded-xl transition-all"
+              title="Upgrade to Career Pro to export ZIP"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>ZIP</span>
+            </Link>
+          )}
+
+          <button
+            type="button"
+            onClick={handleCopyPrompt}
+            title="Copy prompt for AI tools"
+            className="flex items-center justify-center gap-1.5 text-xs font-semibold text-foreground bg-muted/60 hover:bg-muted border border-border/70 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer"
+          >
+            {copied ? (
+              <CheckCheck className="h-3.5 w-3.5 text-[#347A3D]" />
+            ) : (
+              <ClipboardCopy className="h-3.5 w-3.5 text-[#FF8A45]" />
             )}
-            <ExternalLink className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
-          </div>
+            <span>{copied ? "Copied!" : "Copy Prompt"}</span>
+          </button>
         </div>
       </div>
     </motion.div>

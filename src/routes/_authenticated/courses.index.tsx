@@ -453,7 +453,7 @@ function CoursesPage() {
           <Button
             asChild
             size="sm"
-            className="gap-2 shrink-0 font-semibold rounded-full px-5 cursor-pointer bg-foreground text-background hover:bg-foreground/90 shadow-md"
+            className="gap-2 shrink-0 font-semibold rounded-full px-5 cursor-pointer bg-[#347A3D] hover:bg-[#245F30] text-white shadow-md transition-transform hover:scale-[1.02]"
           >
             <Link to="/system-design" className="inline-flex items-center gap-2">
               <span>Explore Blueprints</span>
@@ -463,7 +463,7 @@ function CoursesPage() {
         </div>
 
         {/* Simplified & Clean Filter Toolbar */}
-        <div className="space-y-3.5 bg-card/60 border border-border/80 rounded-2xl p-4 shadow-xs">
+        <div className="space-y-3.5 bg-card/80 border border-[#DDE8DC] dark:border-border/80 rounded-2xl p-4 shadow-xs">
           {/* Top Curated Category Tabs */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-smooth">
             {CANONICAL_CAREER_PATHS.slice(0, 8).map((p) => {
@@ -475,10 +475,10 @@ function CoursesPage() {
                   key={p.id}
                   onClick={() => setCareerPath(p.id)}
                   className={cn(
-                    "px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer",
+                    "px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer",
                     active
-                      ? "bg-primary text-primary-foreground shadow-xs"
-                      : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground",
+                      ? "bg-[#347A3D] text-white shadow-xs"
+                      : "bg-muted/70 text-muted-foreground hover:bg-[#347A3D]/10 hover:text-foreground",
                   )}
                   aria-pressed={active}
                 >
@@ -515,7 +515,7 @@ function CoursesPage() {
                     className={cn(
                       "px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer",
                       price === p.id
-                        ? "bg-primary text-primary-foreground shadow-xs"
+                        ? "bg-[#347A3D] text-white shadow-xs"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -674,23 +674,23 @@ function CoursesPage() {
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {sorted.map((c) => (
               <Link
                 key={c.id}
                 to="/courses/$slug"
                 params={{ slug: c.slug }}
-                className="group rounded-2xl border border-border/80 bg-card overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between"
+                className="group rounded-2xl border border-[#DDE8DC] dark:border-border/80 bg-card overflow-hidden shadow-sm hover:shadow-xl hover:border-[#347A3D]/45 transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between"
               >
                 <div>
                   {/* Canonical Brand Asset Visual Container */}
                   <CourseCardVisual course={c} />
 
-                  <div className="p-4 space-y-3">
-                    <div className="flex items-center gap-2">
+                  <div className="p-4 space-y-2.5">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <Badge
                         variant="secondary"
-                        className="text-[10px] font-bold bg-primary/10 text-primary border border-primary/20"
+                        className="text-[10px] font-bold bg-[#347A3D]/12 text-[#245F30] dark:text-emerald-300 border border-[#347A3D]/25"
                       >
                         {c.category}
                       </Badge>
@@ -699,44 +699,50 @@ function CoursesPage() {
                         {c.level}
                       </span>
                     </div>
-                    <div>
-                      <h3 className="font-display font-bold text-sm text-foreground leading-snug line-clamp-2 group-hover:text-primary transition-colors">
+                    <div className="min-h-[68px]">
+                      <h3 className="font-display font-bold text-sm text-foreground leading-snug line-clamp-2 group-hover:text-[#347A3D] transition-colors">
                         {c.title}
                       </h3>
                       <p className="mt-1 text-xs text-muted-foreground line-clamp-2 font-medium leading-relaxed">
-                        {c.description}
+                        {c.description || "Structured lessons, interactive notes & verifiable credential."}
                       </p>
                     </div>
                     <CourseCardLearners courseId={c.id} />
                   </div>
                 </div>
 
-                <div className="p-4 pt-0 border-t border-border/40 mt-3 space-y-3">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold pt-3">
+                <div className="p-4 pt-0 border-t border-border/40 mt-2 space-y-3">
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground font-semibold pt-3">
                     {(() => {
                       const durInfo = formatCourseDuration(c.duration_minutes);
                       const lessonCount = statsQuery.data?.courseLessonCounts?.[c.id] ?? 0;
+                      const lessonLabel =
+                        lessonCount > 0
+                          ? `${lessonCount} ${lessonCount === 1 ? "lesson" : "lessons"}`
+                          : "Self-paced";
                       return (
-                        <>
-                          <span className="flex items-center gap-1 text-foreground/80 font-medium">
-                            <Clock className="h-3.5 w-3.5 text-primary shrink-0" /> {durInfo.totalDuration}
+                        <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+                          <span className="inline-flex items-center gap-1 text-foreground/80 font-medium whitespace-nowrap">
+                            <Clock className="h-3.5 w-3.5 text-[#347A3D] shrink-0" />
+                            <span>{durInfo.totalDuration}</span>
                           </span>
-                          <span className="flex items-center gap-1 text-muted-foreground font-medium">
-                            <BookOpen className="h-3.5 w-3.5 text-primary/70 shrink-0" />{" "}
-                            {lessonCount > 0 ? `${lessonCount} lessons` : "Self-paced"}
+                          <span className="text-border">·</span>
+                          <span className="inline-flex items-center gap-1 text-muted-foreground font-medium whitespace-nowrap">
+                            <BookOpen className="h-3.5 w-3.5 text-[#FF8A45] shrink-0" />
+                            <span>{lessonLabel}</span>
                           </span>
-                        </>
+                        </div>
                       );
                     })()}
                     <span
                       className={cn(
-                        "font-extrabold text-sm ml-auto",
+                        "font-extrabold text-sm shrink-0",
                         Number(c.price_inr) === 0
-                          ? "text-emerald-600 dark:text-emerald-400"
+                          ? "text-[#347A3D] dark:text-emerald-400"
                           : "text-foreground",
                       )}
                     >
-                      {enrollmentsQuery.data?.[c.id] ? "Purchased" : inr(Number(c.price_inr))}
+                      {enrollmentsQuery.data?.[c.id] ? "Enrolled" : inr(Number(c.price_inr))}
                     </span>
                   </div>
 
@@ -757,7 +763,10 @@ function CoursesPage() {
                       <Button
                         size="sm"
                         variant={enrolled ? "secondary" : "default"}
-                        className="w-full font-bold cursor-pointer rounded-xl shadow-xs"
+                        className={cn(
+                          "w-full font-bold cursor-pointer rounded-xl shadow-xs min-h-[38px]",
+                          !enrolled && "bg-[#347A3D] hover:bg-[#245F30] text-white",
+                        )}
                         disabled={busy}
                         onClick={(e) => handleCardAction(e, c)}
                       >

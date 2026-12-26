@@ -211,15 +211,15 @@ function AIToolsPage() {
           <TabsContent value="unpack" className="pt-6">
             {/* Admin Access Controls Banner */}
             {isAdmin && (
-              <div className="mb-6 p-4 rounded-2xl border border-primary/30 bg-primary/10 flex items-center justify-between gap-4 flex-wrap">
+              <div className="mb-6 p-4 rounded-2xl border border-[#347A3D]/35 bg-gradient-to-r from-[#347A3D]/12 via-card to-[#FF8A45]/10 flex items-center justify-between gap-4 flex-wrap shadow-xs">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-bold text-xs">
+                  <div className="w-9 h-9 rounded-xl bg-[#347A3D] text-white flex items-center justify-center font-bold text-xs shadow-xs">
                     ADM
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-bold text-foreground">Admin Control: Unpack Anything Studio</span>
-                      <Badge className="bg-primary/20 text-primary border-primary/30 text-[10px] font-bold">
+                      <Badge className="bg-[#347A3D]/15 text-[#245F30] dark:text-emerald-300 border-[#347A3D]/30 text-[10px] font-bold">
                         Super Admin Access
                       </Badge>
                     </div>
@@ -229,7 +229,7 @@ function AIToolsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="text-muted-foreground font-medium">
                     {unpackReleasedToAll ? "Status: Live for all users" : "Status: Admin only (Users see Coming Soon)"}
                   </span>
@@ -237,9 +237,14 @@ function AIToolsPage() {
                     size="sm"
                     variant={unpackReleasedToAll ? "default" : "outline"}
                     onClick={() => handleToggleUnpackRelease(!unpackReleasedToAll)}
-                    className="h-8 text-xs font-semibold gap-1.5"
+                    className={cn(
+                      "h-8 text-xs font-semibold gap-1.5 cursor-pointer",
+                      unpackReleasedToAll
+                        ? "bg-[#347A3D] hover:bg-[#245F30] text-white"
+                        : "border-[#347A3D]/40 text-[#245F30] dark:text-emerald-300 hover:bg-[#347A3D]/10",
+                    )}
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#FF8A45]" />
                     {unpackReleasedToAll ? "Make Admin Only" : "Release to All Users"}
                   </Button>
                 </div>

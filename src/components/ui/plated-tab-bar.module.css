@@ -10,14 +10,14 @@
   display: inline-flex;
   align-items: center;
   max-width: 100%;
-  padding: 5px;
+  padding: 5px 6px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #0a1128 0%, #0e1938 65%, #080f24 100%);
-  border: 1px solid rgba(0, 166, 251, 0.34);
+  background: linear-gradient(180deg, #174422 0%, #1c5029 60%, #13381c 100%);
+  border: 1px solid rgba(52, 122, 61, 0.55);
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.16) inset,
-    0 -2px 8px rgba(0, 0, 0, 0.42) inset,
-    0 10px 26px -12px rgba(29, 78, 216, 0.45);
+    0 -2px 8px rgba(0, 0, 0, 0.35) inset,
+    0 10px 24px -12px rgba(23, 68, 34, 0.55);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -40,11 +40,11 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
   width: max-content;
 }
 
-/* Learnify signature Midnight Navy -> Electric Blue -> Cyan sliding plate with subtle coral rim */
+/* Learnify signature Forest Green -> Emerald sliding plate with subtle warm coral rim */
 .plate {
   position: absolute;
   top: 0;
@@ -54,23 +54,23 @@
   pointer-events: none;
   z-index: 1;
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.24) 0%, rgba(0, 166, 251, 0.14) 55%, rgba(255, 138, 69, 0.22) 100%),
-    linear-gradient(180deg, #1d4ed8 0%, #0b5cff 55%, #0284c7 100%);
+    linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0%, rgba(52, 122, 61, 0.2) 60%, rgba(255, 138, 69, 0.25) 100%),
+    linear-gradient(180deg, #3b8d45 0%, #347a3d 55%, #245f30 100%);
   box-shadow:
-    0 0 0 1px rgba(125, 211, 252, 0.5) inset,
-    0 2px 0 rgba(255, 255, 255, 0.34) inset,
-    0 4px 12px rgba(0, 0, 0, 0.38),
-    0 0 18px rgba(0, 166, 251, 0.42);
-  transition: box-shadow 0.24s ease;
+    0 0 0 1px rgba(221, 232, 220, 0.45) inset,
+    0 2px 0 rgba(255, 255, 255, 0.28) inset,
+    0 4px 12px rgba(0, 0, 0, 0.34),
+    0 0 16px rgba(52, 122, 61, 0.45);
+  transition: box-shadow 0.2s ease;
 }
 
 .plateSpectral {
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.68) inset,
-    0 2px 0 rgba(255, 255, 255, 0.5) inset,
-    0 0 20px rgba(0, 166, 251, 0.55),
-    0 0 14px rgba(255, 138, 69, 0.4),
-    0 6px 16px rgba(0, 0, 0, 0.45);
+    0 0 0 1px rgba(255, 255, 255, 0.65) inset,
+    0 2px 0 rgba(255, 255, 255, 0.45) inset,
+    0 0 18px rgba(52, 122, 61, 0.55),
+    0 0 12px rgba(255, 138, 69, 0.4),
+    0 6px 16px rgba(0, 0, 0, 0.4);
 }
 
 .tabBtn {
@@ -79,20 +79,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-height: 34px;
-  padding: 6px 13px;
+  gap: 6px;
+  min-height: 36px;
+  padding: 7px 16px;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: rgba(241, 245, 249, 0.78);
+  color: rgba(248, 250, 248, 0.84);
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: color 0.18s ease, transform 0.11s ease;
+  transition: color 0.14s ease, transform 0.1s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -105,14 +105,14 @@
 }
 
 .tabBtn:focus-visible {
-  outline: 2px solid #00a6fb;
+  outline: 2px solid #ff8a45;
   outline-offset: -3px;
 }
 
 .tabBtnActive {
   color: #ffffff;
   font-weight: 700;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .iconWrap {
@@ -137,11 +137,11 @@
   top: calc(100% + 10px);
   z-index: 60;
   border-radius: 1rem;
-  border: 1px solid rgba(0, 166, 251, 0.28);
+  border: 1px solid rgba(52, 122, 61, 0.32);
   background: var(--card, #ffffff);
   box-shadow:
-    0 20px 50px -15px rgba(10, 17, 40, 0.35),
-    0 0 0 1px rgba(29, 78, 216, 0.12);
+    0 20px 50px -15px rgba(23, 68, 34, 0.28),
+    0 0 0 1px rgba(52, 122, 61, 0.12);
   padding: 0.75rem;
 }
 
