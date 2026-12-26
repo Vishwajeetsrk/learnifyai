@@ -333,15 +333,15 @@ document.addEventListener("DOMContentLoaded", () => {
         category: "Web Development",
         tagline: "Understand how the browser turns semantic tags into an interactive document object model.",
         author: {
-          name: "Vishwajeet",
-          handle: "vishwajeet",
-          avatar: "V",
-          isFollowed: true,
+          name: "Learnify Web Lab",
+          handle: "@learnify.web",
+          avatar: "L",
+          isFollowed: false,
         },
         durationFormatted: "2:05",
         totalDurationSec: 125,
-        views: 2940,
-        timeAgo: "Just now",
+        views: 0,
+        timeAgo: "Interactive",
         quadrants: {
           q1: {
             title: "Document Skeleton",
@@ -360,7 +360,7 @@ document.addEventListener("DOMContentLoaded", () => {
           },
           q4: {
             title: "Live DOM Tree",
-            subtitle: "The browser compiles HTML markup into live C++ nodes.",
+            subtitle: "The browser parses HTML markup into a live DOM tree.",
             desc: "Any keystroke or CSS class change instantly reflows and repaints in the live execution runner.",
           },
         },

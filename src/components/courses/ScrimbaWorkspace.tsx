@@ -1972,24 +1972,24 @@ export function ScrimbaWorkspace({
           )}
         </div>
 
-        {/* Right: Offer Badge, EXPLAIN Button, Viewport Selectors, Avatar */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right: Lab Status Badge, EXPLAIN Button, Viewport Selectors */}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <Badge
             variant="outline"
-            className="hidden md:inline-flex bg-amber-500/10 text-amber-300 border-amber-500/40 text-[10px] font-mono px-2 py-0.5 font-bold"
+            className="hidden md:inline-flex bg-[#347A3D]/20 text-[#B8F2C0] border-[#347A3D]/50 text-[10px] font-mono px-2 py-0.5 font-bold"
           >
-            <Flame className="h-3 w-3 mr-1 text-amber-400" />
-            35% SALE <span className="ml-1 text-white">00:42:29</span>
+            <CheckCircle2 className="h-3 w-3 mr-1 text-[#84D892]" />
+            Watch &amp; Code Ready
           </Badge>
 
-          {/* (⊙) EXPLAIN Button (Frames 001, 007, 008) */}
+          {/* (⊙) EXPLAIN Button */}
           <Button
             onClick={() => setShowExplainModal(true)}
             size="sm"
             variant="outline"
-            className="h-7 px-2.5 text-[11px] font-bold gap-1 text-sky-400 border-sky-400/30 hover:bg-sky-500/10 hover:text-sky-300 cursor-pointer"
+            className="h-7 px-2.5 text-[11px] font-bold gap-1 bg-slate-900 text-[#84D892] border-[#347A3D]/50 hover:bg-[#347A3D]/20 hover:text-white cursor-pointer"
           >
-            <HelpCircle className="h-3.5 w-3.5" />
+            <HelpCircle className="h-3.5 w-3.5 text-[#FF8A45]" />
             <span>EXPLAIN</span>
           </Button>
 
@@ -1998,7 +1998,7 @@ export function ScrimbaWorkspace({
             onClick={() => setIsMaximized((m) => !m)}
             size="sm"
             variant="outline"
-            className="h-7 px-2 text-[11px] font-bold text-slate-300 border-slate-700 hover:text-white hover:bg-slate-800 cursor-pointer"
+            className="h-7 px-2 text-[11px] font-bold bg-slate-900 text-slate-200 border-slate-700 hover:text-white hover:bg-slate-800 cursor-pointer"
             title={isMaximized ? "Exit Fullscreen (Esc)" : "Fullscreen Workstation"}
           >
             {isMaximized ? (
@@ -2447,19 +2447,19 @@ export function ScrimbaWorkspace({
                       </div>
                     )}
 
-                    {/* Action Buttons Row */}
-                    <div className="mt-3 flex items-center justify-between pt-2 border-t border-indigo-500/20">
+                    {/* Action Buttons Row — wraps cleanly inside card bounds */}
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-indigo-500/20">
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() => setShowChallengeSolution((s) => !s)}
-                        className="h-7 text-xs text-amber-300 hover:text-amber-200 hover:bg-amber-500/10 cursor-pointer"
+                        className="h-7 text-xs text-[#FF8A45] hover:text-amber-200 hover:bg-[#FF8A45]/10 cursor-pointer"
                       >
                         <Sparkles className="h-3.5 w-3.5 mr-1" />
-                        {showChallengeSolution ? "Hide Solution" : "💡 I'm Stuck — Solve & Explain"}
+                        {showChallengeSolution ? "Hide Solution" : "I'm Stuck — Solve & Explain"}
                       </Button>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 ml-auto">
                         <Button
                           size="sm"
                           variant="outline"
@@ -2468,7 +2468,7 @@ export function ScrimbaWorkspace({
                             setIsPlaying(true);
                             toast.info("Resuming video...");
                           }}
-                          className="h-7 text-xs text-slate-300 border-slate-700 cursor-pointer"
+                          className="h-7 text-xs bg-slate-900 text-slate-200 border-slate-700 hover:bg-slate-800 cursor-pointer"
                         >
                           Skip &amp; Resume
                         </Button>
@@ -2478,13 +2478,13 @@ export function ScrimbaWorkspace({
                             setPreviewKey((k) => k + 1);
                             setActivePracticeChallenge(null);
                             setIsPlaying(true);
-                            toast.success("🎉 Great job! Challenge passed! Resuming lesson.");
+                            toast.success("Challenge passed! Resuming lesson.");
                             speakText("Awesome work solving that challenge! Resuming the lesson.");
                           }}
-                          className="h-7 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-md gap-1 cursor-pointer"
+                          className="h-7 text-xs bg-[#347A3D] hover:bg-[#245F30] text-white font-bold shadow-md gap-1 cursor-pointer"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          ✨ I Solved It! (Run &amp; Test)
+                          I Solved It! (Run &amp; Test)
                         </Button>
                       </div>
                     </div>
@@ -2493,31 +2493,31 @@ export function ScrimbaWorkspace({
               </div>
             )}
 
-            {/* Frame 002: Warm Sunset Intro Bumper Card */}
+            {/* Compact Responsive Start Card (Never overflows or clips on split view!) */}
             {showIntroBumper && (
               <div
                 onClick={() => setShowIntroBumper(false)}
-                className="absolute inset-4 z-20 rounded-2xl bg-gradient-to-br from-indigo-700/90 via-sky-700/90 to-purple-800/90 p-8 text-white flex flex-col justify-between shadow-2xl backdrop-blur-md cursor-pointer animate-in fade-in zoom-in-95 duration-300"
+                className="absolute inset-3 sm:inset-4 z-20 rounded-2xl border border-[#84D892]/30 bg-gradient-to-br from-[#174422]/95 via-[#245F30]/95 to-[#0A1910]/95 p-4 sm:p-6 text-white flex flex-col justify-between gap-3 shadow-2xl backdrop-blur-md cursor-pointer animate-in fade-in zoom-in-95 duration-300 overflow-y-auto"
               >
-                <div className="flex justify-between items-center text-xs tracking-widest uppercase font-mono font-bold text-sky-200">
+                <div className="flex flex-wrap justify-between items-center gap-2 text-[10px] tracking-widest uppercase font-mono font-bold text-[#DDE8DC]">
                   <div className="flex items-center gap-2">
-                    <Logo markOnly height="h-5" />
+                    <Logo markOnly height="h-4" />
                     <span className="font-bold text-white tracking-wider font-display">LEARNIFY AI</span>
                   </div>
-                  <span className="text-[10px] text-white/70">Click anywhere to start coding</span>
+                  <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] text-[#FF8A45]">Click to Start Coding</span>
                 </div>
 
-                <div className="my-auto text-center space-y-2">
-                  <h2 className="text-3xl sm:text-4xl font-extrabold font-display tracking-tight text-white drop-shadow-md">
+                <div className="my-auto text-center space-y-1.5 px-2">
+                  <h2 className="text-lg sm:text-2xl font-extrabold font-display tracking-tight text-white drop-shadow-md break-words leading-snug">
                     {lessonTitle}
                   </h2>
-                  <p className="text-sm sm:text-base font-semibold text-sky-100">
+                  <p className="text-xs font-semibold text-[#DDE8DC]/90">
                     Teacher: {instructorName} · Language: {selectedLanguage.toUpperCase()}
                   </p>
                 </div>
 
-                <div className="bg-slate-950/75 border border-white/20 rounded-xl px-4 py-2.5 text-center text-xs sm:text-sm font-medium text-slate-100 backdrop-blur-sm mx-auto max-w-lg shadow-xl">
-                  <span className="font-bold text-sky-400 mr-2">LEARNIFY AI:</span>
+                <div className="bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-center text-xs font-medium text-slate-100 backdrop-blur-sm mx-auto w-full max-w-md shadow-xl">
+                  <span className="font-bold text-[#FF8A45] mr-1.5">LEARNIFY AI:</span>
                   {(INTRO_TRANSLATIONS[selectedLanguage] || INTRO_TRANSLATIONS.en).replace("{instructor}", instructorName)}
                 </div>
               </div>
@@ -2799,9 +2799,9 @@ export function ScrimbaWorkspace({
           })}
         </div>
 
-        {/* Transport Controls Row */}
-        <div className="flex items-center justify-between text-xs pt-0.5">
-          <div className="flex items-center gap-2 sm:gap-2.5">
+        {/* Transport Controls Row (wraps cleanly so Download button never clips) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-0.5">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             {/* Rewind 10s */}
             <button
               onClick={() => setCurrentTime((t) => Math.max(0, t - 10))}
@@ -2814,9 +2814,9 @@ export function ScrimbaWorkspace({
             {/* Play / Pause Toggle */}
             <button
               onClick={togglePlayPause}
-              className="w-8 h-8 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 flex items-center justify-center font-bold transition shadow-sm cursor-pointer"
+              className="w-8 h-8 rounded-lg bg-[#347A3D] hover:bg-[#245F30] text-white flex items-center justify-center font-bold transition shadow-sm cursor-pointer"
             >
-              {isPlaying ? <Pause className="h-4 w-4 fill-slate-950" /> : <Play className="h-4 w-4 fill-slate-950 ml-0.5" />}
+              {isPlaying ? <Pause className="h-4 w-4 fill-white" /> : <Play className="h-4 w-4 fill-white ml-0.5" />}
             </button>
 
             {/* Forward 10s */}
@@ -2829,12 +2829,12 @@ export function ScrimbaWorkspace({
             </button>
 
             {/* Time Indicator */}
-            <span className="font-mono text-[11px] text-slate-300 ml-1">
+            <span className="font-mono text-[11px] text-slate-300 ml-1 whitespace-nowrap">
               {formatTime(currentTime)} <span className="text-slate-500">/</span> {formatTime(totalDuration)}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {/* Volume / Mute Toggle */}
             <button
               onClick={() => setIsMuted((m) => !m)}
@@ -2927,7 +2927,7 @@ export function ScrimbaWorkspace({
               size="sm"
               onClick={handleDownloadMp4}
               disabled={isExportingVideo}
-              className="h-6 px-2.5 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-[10px] gap-1 shadow-sm transition-all hover:scale-105 cursor-pointer ml-1"
+              className="h-7 px-2.5 bg-[#347A3D] hover:bg-[#245F30] text-white font-bold text-[10px] gap-1 shadow-sm transition-all cursor-pointer shrink-0"
               title="Download interactive lesson as MP4 video"
             >
               {isExportingVideo ? (
@@ -2937,8 +2937,8 @@ export function ScrimbaWorkspace({
                 </>
               ) : (
                 <>
-                  <Download className="h-3 w-3" />
-                  <span className="hidden sm:inline">Download MP4</span>
+                  <Download className="h-3 w-3 text-[#FF8A45]" />
+                  <span>MP4</span>
                 </>
               )}
             </Button>

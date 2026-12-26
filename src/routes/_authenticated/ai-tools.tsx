@@ -84,7 +84,7 @@ const TOOLS: {
     title: "Quiz Generator",
     tagline: "Custom MCQs with instant grading.",
     icon: Brain,
-    gradient: "from-indigo-500/15 to-fuchsia-500/10",
+    gradient: "from-[#347A3D]/12 to-emerald-500/5",
     category: "code",
   },
   {
@@ -92,7 +92,7 @@ const TOOLS: {
     title: "Doubt Solver",
     tagline: "Mentor-grade answers with code & pitfalls.",
     icon: HelpCircle,
-    gradient: "from-amber-500/15 to-rose-500/10",
+    gradient: "from-[#FF8A45]/12 to-amber-500/5",
     category: "code",
   },
   {
@@ -100,7 +100,7 @@ const TOOLS: {
     title: "Career Coach",
     tagline: "12-week roadmap, salaries, portfolio plan.",
     icon: Briefcase,
-    gradient: "from-emerald-500/15 to-cyan-500/10",
+    gradient: "from-[#347A3D]/12 to-teal-500/5",
     category: "career",
   },
   {
@@ -108,7 +108,7 @@ const TOOLS: {
     title: "Smart Reminders",
     tagline: "Schedule study reminders with email + inbox.",
     icon: BellRing,
-    gradient: "from-sky-500/15 to-violet-500/10",
+    gradient: "from-[#245F30]/12 to-sky-500/5",
     category: "career",
   },
   {
@@ -116,7 +116,7 @@ const TOOLS: {
     title: "Lesson Synthesizer",
     tagline: "Notes → TL;DR, glossary, practice Qs.",
     icon: BookOpenCheck,
-    gradient: "from-rose-500/15 to-orange-500/10",
+    gradient: "from-[#FF8A45]/12 to-orange-500/5",
     category: "learning",
   },
   {
@@ -124,7 +124,7 @@ const TOOLS: {
     title: "Auto Flashcards",
     tagline: "Active-recall cards on any topic.",
     icon: Layers,
-    gradient: "from-teal-500/15 to-lime-500/10",
+    gradient: "from-[#347A3D]/12 to-lime-500/5",
     category: "learning",
     isNew: true,
   },
@@ -133,7 +133,7 @@ const TOOLS: {
     title: "Cheat Sheet Generator",
     tagline: "Generate topic summaries with key points, comparisons, and quizzes.",
     icon: FileText,
-    gradient: "from-violet-500/15 to-indigo-500/10",
+    gradient: "from-[#174422]/12 to-[#347A3D]/5",
     category: "learning",
     isNew: true,
   },
@@ -350,14 +350,14 @@ function AIToolsPage() {
                     )}
                   >
                     <div className="flex items-start gap-3 w-full">
-                      <div className="h-10 w-10 rounded-xl bg-primary/10 grid place-items-center shrink-0">
-                        <Icon className="h-5 w-5 text-primary" />
+                      <div className="h-10 w-10 rounded-xl bg-[#347A3D]/15 border border-[#347A3D]/25 grid place-items-center shrink-0">
+                        <Icon className="h-5 w-5 text-[#347A3D] dark:text-[#84D892]" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <h3 className="font-display font-semibold leading-snug">{t.title}</h3>
                           {t.isNew && (
-                            <Badge className="text-[9px] bg-indigo-500/20 text-indigo-400 border border-indigo-400/30 hover:bg-indigo-500/20 uppercase font-bold px-1.5 py-0">
+                            <Badge className="text-[9px] bg-[#FF8A45]/20 text-[#FF8A45] border border-[#FF8A45]/40 uppercase font-bold px-1.5 py-0">
                               New
                             </Badge>
                           )}
@@ -366,11 +366,11 @@ function AIToolsPage() {
                           {t.tagline}
                         </p>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition shrink-0" />
+                      <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-[#347A3D] transition shrink-0" />
                     </div>
                     <div className="w-full mt-4 pt-2.5 border-t border-border/20 flex items-center justify-between text-[10px] text-muted-foreground">
                       <span className="capitalize">{t.category} suite</span>
-                      <span>Used {usage} times</span>
+                      <span>{usage} {usage === 1 ? "run" : "runs"}</span>
                     </div>
                   </button>
                 );
@@ -395,10 +395,25 @@ function AIToolsPage() {
 
 /* ---------------- Saved Cheat Sheet Library ---------------- */
 function SavedLibraryPanel() {
+  const { user } = useAuth();
   const [sheets, setSheets] = useState<{ key: string; data: CheatSheetData; savedAt: string }[]>(
     [],
   );
   const [activeSheet, setActiveSheet] = useState<CheatSheetData | null>(null);
+
+  const dbSheetsQ = useQuery({
+    enabled: !!user,
+    queryKey: ["saved-cheatsheets-db", user?.id],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("ai_outputs")
+        .select("id, title, payload, created_at")
+        .eq("tool", "cheatsheet")
+        .order("created_at", { ascending: false })
+        .limit(50);
+      return data ?? [];
+    },
+  });
 
   const loadSheets = () => {
     const list: { key: string; data: CheatSheetData; savedAt: string }[] = [];
@@ -415,6 +430,20 @@ function SavedLibraryPanel() {
           }
         }
       }
+      for (const row of dbSheetsQ.data ?? []) {
+        const rawJson = (row as any).payload?.output?.json;
+        if (!rawJson) continue;
+        try {
+          const parsed = JSON.parse(rawJson);
+          if (parsed?.sections && !list.some((s) => s.data?.topic === parsed.topic)) {
+            list.push({
+              key: `db_${row.id}`,
+              data: parsed,
+              savedAt: row.created_at,
+            });
+          }
+        } catch {}
+      }
     } catch (e) {
       console.error("Error reading saved cheat sheets", e);
     }
@@ -425,7 +454,7 @@ function SavedLibraryPanel() {
     loadSheets();
     window.addEventListener("storage", loadSheets);
     return () => window.removeEventListener("storage", loadSheets);
-  }, []);
+  }, [dbSheetsQ.data]);
 
   const deleteSheet = (key: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -557,6 +586,7 @@ function HistoryPanel() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All tools</SelectItem>
+            <SelectItem value="cheatsheet">Cheat Sheets</SelectItem>
             <SelectItem value="quiz">Quizzes</SelectItem>
             <SelectItem value="flashcards">Flashcards</SelectItem>
             <SelectItem value="reminder">Reminders</SelectItem>
@@ -644,12 +674,62 @@ function HistoryPanel() {
   );
 }
 
+function HistoryFlashcardPreview({ cards }: { cards: Array<{ front: string; back: string }> }) {
+  const [flippedMap, setFlippedMap] = useState<Record<number, boolean>>({});
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {cards.map((card, i) => {
+        const isFlipped = !!flippedMap[i];
+        return (
+          <button
+            key={i}
+            type="button"
+            onClick={() => setFlippedMap((m) => ({ ...m, [i]: !m[i] }))}
+            className={cn(
+              "text-left rounded-xl border p-4 transition-all min-h-[120px] flex flex-col justify-between cursor-pointer shadow-xs",
+              isFlipped
+                ? "border-[#347A3D]/60 bg-[#347A3D]/10"
+                : "border-border bg-card hover:border-[#347A3D]/40",
+            )}
+          >
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <Badge variant="outline" className="text-[10px]">
+                Card {i + 1} · {isFlipped ? "Answer" : "Question"}
+              </Badge>
+              <span className="text-[10px] text-muted-foreground">Click to flip</span>
+            </div>
+            <p className="text-sm font-medium leading-relaxed">
+              {isFlipped ? card.back : card.front}
+            </p>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function HistoryView({ row }: { row: any }) {
   const out = row.payload?.output;
   if (!out) return <p className="text-sm text-muted-foreground">No content.</p>;
   if (out.kind === "markdown") return <MarkdownBlock>{out.content}</MarkdownBlock>;
   try {
     const parsed = JSON.parse(out.json);
+
+    // Visual Cheat Sheet Rendering (fixes raw JSON!)
+    if (row.tool === "cheatsheet" || (parsed?.sections && Array.isArray(parsed.sections))) {
+      return (
+        <CheatSheetRenderer
+          data={parsed as CheatSheetData}
+          rawJson={out.json}
+          onReset={() => {}}
+        />
+      );
+    }
+
+    // Visual Interactive Flashcards Rendering (fixes raw JSON!)
+    if (row.tool === "flashcards" || Array.isArray(parsed?.cards)) {
+      return <HistoryFlashcardPreview cards={parsed.cards || []} />;
+    }
 
     if (row.tool === "quiz" && parsed.questions) {
       return (
@@ -707,12 +787,21 @@ function HistoryView({ row }: { row: any }) {
     }
 
     return (
-      <pre className="text-xs bg-muted p-3 rounded-lg overflow-x-auto">
-        {JSON.stringify(parsed, null, 2)}
-      </pre>
+      <div className="rounded-xl border bg-muted/30 p-4 space-y-2 text-sm">
+        {Object.entries(parsed).map(([k, v]) => (
+          <div key={k} className="border-b border-border/40 pb-2 last:border-0">
+            <span className="text-[11px] uppercase font-bold text-muted-foreground block mb-1">
+              {k.replace(/_/g, " ")}
+            </span>
+            <p className="text-xs leading-relaxed whitespace-pre-wrap">
+              {typeof v === "string" ? v : JSON.stringify(v, null, 2)}
+            </p>
+          </div>
+        ))}
+      </div>
     );
   } catch {
-    return <pre className="text-xs bg-muted p-3 rounded-lg overflow-x-auto">{out.json}</pre>;
+    return <MarkdownBlock>{String(out.json || "")}</MarkdownBlock>;
   }
 }
 
@@ -742,6 +831,15 @@ function ForkDialog({
   });
   const [pushAsMcq, setPushAsMcq] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showRawJson, setShowRawJson] = useState(false);
+
+  const parsedCardsOrQuestions = (() => {
+    try {
+      return JSON.parse(editedJson);
+    } catch {
+      return null;
+    }
+  })();
 
   const cq = useQuery({
     enabled: !!user,
@@ -838,12 +936,94 @@ function ForkDialog({
               placeholder="New title"
             />
           </div>
-          <Textarea
-            rows={12}
-            value={editedJson}
-            onChange={(e) => setEditedJson(e.target.value)}
-            className="font-mono text-xs"
-          />
+          {Array.isArray(parsedCardsOrQuestions?.cards) && !showRawJson ? (
+            <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>{parsedCardsOrQuestions.cards.length} editable flashcards</span>
+                <button
+                  type="button"
+                  onClick={() => setShowRawJson(true)}
+                  className="text-primary hover:underline cursor-pointer"
+                >
+                  Switch to Raw JSON
+                </button>
+              </div>
+              {parsedCardsOrQuestions.cards.map((card: any, idx: number) => (
+                <div key={idx} className="rounded-xl border bg-muted/20 p-3 space-y-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Card {idx + 1}
+                  </span>
+                  <Input
+                    value={card.front || ""}
+                    placeholder="Front question"
+                    onChange={(e) => {
+                      const nextCards = [...parsedCardsOrQuestions.cards];
+                      nextCards[idx] = { ...nextCards[idx], front: e.target.value };
+                      setEditedJson(JSON.stringify({ ...parsedCardsOrQuestions, cards: nextCards }, null, 2));
+                    }}
+                  />
+                  <Textarea
+                    rows={2}
+                    value={card.back || ""}
+                    placeholder="Back answer"
+                    onChange={(e) => {
+                      const nextCards = [...parsedCardsOrQuestions.cards];
+                      nextCards[idx] = { ...nextCards[idx], back: e.target.value };
+                      setEditedJson(JSON.stringify({ ...parsedCardsOrQuestions, cards: nextCards }, null, 2));
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : Array.isArray(parsedCardsOrQuestions?.questions) && !showRawJson ? (
+            <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>{parsedCardsOrQuestions.questions.length} editable quiz questions</span>
+                <button
+                  type="button"
+                  onClick={() => setShowRawJson(true)}
+                  className="text-primary hover:underline cursor-pointer"
+                >
+                  Switch to Raw JSON
+                </button>
+              </div>
+              {parsedCardsOrQuestions.questions.map((qq: any, idx: number) => (
+                <div key={idx} className="rounded-xl border bg-muted/20 p-3 space-y-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Question {idx + 1}
+                  </span>
+                  <Input
+                    value={qq.question || ""}
+                    onChange={(e) => {
+                      const nextQ = [...parsedCardsOrQuestions.questions];
+                      nextQ[idx] = { ...nextQ[idx], question: e.target.value };
+                      setEditedJson(JSON.stringify({ ...parsedCardsOrQuestions, questions: nextQ }, null, 2));
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              {(Array.isArray(parsedCardsOrQuestions?.cards) || Array.isArray(parsedCardsOrQuestions?.questions)) && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowRawJson(false)}
+                    className="text-xs text-primary hover:underline cursor-pointer"
+                  >
+                    Switch to Visual Card Editor
+                  </button>
+                </div>
+              )}
+              <Textarea
+                rows={12}
+                value={editedJson}
+                onChange={(e) => setEditedJson(e.target.value)}
+                className="font-mono text-xs"
+              />
+            </div>
+          )}
           {row.tool === "quiz" && (
             <label className="flex items-center gap-2 text-xs">
               <input

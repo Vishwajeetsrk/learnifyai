@@ -72,7 +72,7 @@ export function ScrimbaLearningHub({
                 className={cn(
                   "px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer",
                   isSelected
-                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                    ? "bg-[#347A3D] text-white border-[#347A3D] shadow-sm"
                     : "bg-muted/40 hover:bg-muted border-border/60 text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -111,11 +111,11 @@ export function ScrimbaLearningHub({
             className={cn(
               "px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer",
               hubMode === "scrimba_split"
-                ? "bg-gradient-to-r from-indigo-500 to-sky-500 text-white shadow-sm"
+                ? "bg-[#347A3D] text-white shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
-            <Zap className="h-3.5 w-3.5 text-amber-300 fill-amber-300" />
+            <Zap className="h-3.5 w-3.5 text-[#FF8A45] fill-[#FF8A45]" />
             <span>Watch &amp; Code (Learnify AI Split)</span>
           </button>
 
@@ -145,9 +145,9 @@ export function ScrimbaLearningHub({
           animate={{ opacity: 1, y: 0 }}
           className="space-y-4"
         >
-          <div className="flex items-center justify-between px-1">
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="border-sky-500/30 text-sky-400 bg-sky-500/10 text-xs font-mono">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="border-[#347A3D]/40 text-[#347A3D] bg-[#347A3D]/10 text-xs font-mono">
                 Explainer Theater Mode
               </Badge>
               <span className="text-xs text-muted-foreground">
@@ -158,7 +158,7 @@ export function ScrimbaLearningHub({
             <Button
               size="sm"
               onClick={() => setHubMode("scrimba_split")}
-              className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs gap-1.5 cursor-pointer shadow-md"
+              className="bg-[#347A3D] hover:bg-[#245F30] text-white font-bold text-xs gap-1.5 shadow-sm cursor-pointer"
             >
               <Zap className="h-3.5 w-3.5" />
               <span>Switch to Watch &amp; Code</span>

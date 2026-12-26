@@ -39,8 +39,23 @@ import {
   Monitor,
   Clapperboard,
   Laugh,
+  Trophy,
+  Languages,
+  FileText,
+  Film,
+  ChevronDown,
+  Loader2,
 } from "lucide-react";
+import confetti from "canvas-confetti";
+import { useServerFn } from "@tanstack/react-start";
+import { translateLessonNotes } from "@/lib/course-builder.functions";
 import { Player } from "@remotion/player";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import { CourseLessonExplainer } from "@/remotion/CourseLessonExplainer";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
@@ -156,10 +171,14 @@ export function ExplainerVideoPlayer({
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLiked, setIsLiked] = useState(false);
-  const [likeCount, setLikeCount] = useState<number>(1842);
+  const [likeCount, setLikeCount] = useState<number>(0);
   const [isSaved, setIsSaved] = useState(false);
   const [isFollowed, setIsFollowed] = useState(topic.author.isFollowed);
   const [selectedLanguage, setSelectedLanguage] = useState<string>("en");
+  const [translatedChapters, setTranslatedChapters] = useState<Record<string, Record<string, { title: string; subtitle: string; spokenWords: string }>>>({});
+  const [isTranslating, setIsTranslating] = useState(false);
+  const [showCompletionCelebration, setShowCompletionCelebration] = useState(false);
+  const translateFn = useServerFn(translateLessonNotes);
   const [captionStyle, setCaptionStyle] = useState<"glass" | "karaoke" | "cinema" | "cyberpunk">("glass");
   const [isExportingVideo, setIsExportingVideo] = useState<boolean>(false);
   const [exportProgress, setExportProgress] = useState<number>(0);
@@ -225,7 +244,88 @@ export function ExplainerVideoPlayer({
   const osc2Ref = useRef<OscillatorNode | null>(null);
   const playTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const activeChapter = topic.chapters[activeChapterIndex] || topic.chapters[0];
+  const rawChapter = topic.chapters[activeChapterIndex] || topic.chapters[0];
+  const translatedForLang = translatedChapters[selectedLanguage];
+  const activeChapter = useMemo(() => {
+    const tChap = translatedForLang?.[rawChapter?.id];
+    if (!tChap || selectedLanguage === "en") return rawChapter;
+    return {
+      ...rawChapter,
+      title: tChap.title || rawChapter.title,
+      subtitle: tChap.subtitle || rawChapter.subtitle,
+      spokenWords: tChap.spokenWords || rawChapter.spokenWords,
+    };
+  }, [rawChapter, translatedForLang, selectedLanguage]);
+
+  const handleLanguageChange = async (langCode: string) => {
+    setSelectedLanguage(langCode);
+    const langLabels: Record<string, string> = {
+      en: "English",
+      hi: "Hindi / Hinglish",
+      bn: "Bengali",
+      ta: "Tamil",
+      te: "Telugu",
+      es: "Spanish",
+      fr: "French",
+      de: "German",
+      ja: "Japanese",
+    };
+    const label = langLabels[langCode] || langCode;
+    if (langCode === "en" || translatedChapters[langCode]) {
+      toast.success(`Language switched to ${label}`);
+      if (isPlaying) {
+        const nextChap = translatedChapters[langCode]?.[rawChapter.id];
+        speakChapter(
+          nextChap
+            ? { ...rawChapter, ...nextChap }
+            : rawChapter,
+        );
+      }
+      return;
+    }
+
+    setIsTranslating(true);
+    try {
+      const joined = topic.chapters
+        .map((c) => `[ID:${c.id}]\nTITLE: ${c.title}\nSUB: ${c.subtitle}\nSPOKEN: ${c.spokenWords}`)
+        .join("\n---\n");
+      const res = await translateFn({
+        data: {
+          content: `Keep every [ID:...], TITLE:, SUB:, SPOKEN: marker untouched and translate the values after the colons into ${label}:\n\n${joined}`,
+          targetLanguage: label,
+          lessonTitle: topic.title,
+        },
+      });
+      const text = res?.translated || "";
+      const map: Record<string, { title: string; subtitle: string; spokenWords: string }> = {};
+      for (const block of text.split("---")) {
+        const idMatch = block.match(/\[ID:([^\]]+)\]/);
+        if (!idMatch) continue;
+        const cid = idMatch[1].trim();
+        const tMatch = block.match(/TITLE:\s*(.+)/);
+        const sMatch = block.match(/SUB:\s*(.+)/);
+        const spMatch = block.match(/SPOKEN:\s*([\s\S]+)/);
+        map[cid] = {
+          title: tMatch?.[1]?.trim() || "",
+          subtitle: sMatch?.[1]?.trim() || "",
+          spokenWords: spMatch?.[1]?.trim() || "",
+        };
+      }
+      if (Object.keys(map).length > 0) {
+        setTranslatedChapters((prev) => ({ ...prev, [langCode]: map }));
+        toast.success(`Translated voice & captions to ${label}!`);
+        if (isPlaying && map[rawChapter.id]) {
+          speakChapter({ ...rawChapter, ...map[rawChapter.id] });
+        }
+      } else {
+        toast.info(`Voice switched to ${label}`);
+      }
+    } catch {
+      toast.info(`Voice locale switched to ${label}`);
+    } finally {
+      setIsTranslating(false);
+    }
+  };
 
   // ─── Web Audio API Ambient Music Synthesizer (MVD 6.0 Audio Spec) ─────────
   const initAmbientAudio = useCallback(() => {
@@ -304,14 +404,17 @@ export function ExplainerVideoPlayer({
       utterance.volume = 0.95;
 
       const localeMap: Record<string, string> = {
-        en: "en-US",
+        en: "en-IN",
         hi: "hi-IN",
+        bn: "bn-IN",
+        ta: "ta-IN",
+        te: "te-IN",
         es: "es-ES",
         fr: "fr-FR",
         de: "de-DE",
         ja: "ja-JP",
       };
-      utterance.lang = localeMap[selectedLanguage] || "en-US";
+      utterance.lang = localeMap[selectedLanguage] || "en-IN";
 
       const voices = window.speechSynthesis.getVoices();
       const matched =
@@ -612,9 +715,58 @@ export function ExplainerVideoPlayer({
     }
   }, [topic, selectedLanguage, activeChapter, captionStyle, stageAspect]);
 
+  // Download Transcript (.txt) & Captions (.srt) helpers
+  const handleDownloadTranscript = () => {
+    const lines = [
+      `${topic.title} — ${topic.category}`,
+      `Author: ${topic.author.name}`,
+      "",
+      ...topic.chapters.map((c, idx) => {
+        const tc = translatedForLang?.[c.id];
+        return `[${c.timestamp}] ${idx + 1}. ${tc?.title || c.title}\n${tc?.spokenWords || c.spokenWords}\n`;
+      }),
+    ].join("\n");
+    const blob = new Blob(["\uFEFF" + lines], { type: "text/plain;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `learnify-${topic.id}-${selectedLanguage}-transcript.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Transcript (.txt) downloaded!");
+  };
+
+  const handleDownloadSrt = () => {
+    const toSrtTime = (sec: number) => {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},000`;
+    };
+    const srt = topic.chapters
+      .map((c, idx) => {
+        const tc = translatedForLang?.[c.id];
+        return `${idx + 1}\n${toSrtTime(c.timeSec)} --> ${toSrtTime(c.timeSec + c.durationSec)}\n${tc?.subtitle || c.subtitle}\n`;
+      })
+      .join("\n");
+    const blob = new Blob(["\uFEFF" + srt], { type: "text/plain;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `learnify-${topic.id}-${selectedLanguage}-captions.srt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Captions (.srt) downloaded!");
+  };
+
   // Play / Pause Cycle
   const handleTogglePlay = () => {
+    setShowCompletionCelebration(false);
     if (!isPlaying) {
+      if (currentTimeSec >= topic.totalDurationSec) {
+        setCurrentTimeSec(0);
+        setActiveChapterIndex(0);
+      }
       initAmbientAudio();
       if (audioCtxRef.current?.state === "suspended") {
         audioCtxRef.current.resume();
@@ -641,7 +793,14 @@ export function ExplainerVideoPlayer({
         const nextTime = prev + 1 * playbackSpeed;
         if (nextTime >= topic.totalDurationSec) {
           setIsPlaying(false);
-          return 0;
+          if (typeof window !== "undefined" && "speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
+          }
+          setShowCompletionCelebration(true);
+          try {
+            confetti({ particleCount: 70, spread: 75, origin: { y: 0.65 } });
+          } catch {}
+          return topic.totalDurationSec;
         }
 
         // Check for practice checkpoints
@@ -808,22 +967,22 @@ export function ExplainerVideoPlayer({
               className={cn(
                 "h-7 px-2 rounded-lg text-[11px] font-bold flex items-center gap-1 border transition cursor-pointer",
                 useRemotionPreview
-                  ? "bg-purple-500/25 text-purple-200 border-purple-400/50"
-                  : "bg-slate-900/70 text-slate-300 border-slate-700 hover:text-white"
+                  ? "bg-[#FF8A45]/20 text-[#FF8A45] border-[#FF8A45]/50"
+                  : "bg-slate-900/80 text-slate-200 border-slate-700 hover:text-white"
               )}
-              title="Preview using @remotion/player motion composition"
+              title="Preview motion composition"
             >
               <Clapperboard className="h-3 w-3" />
-              <span className="hidden sm:inline">Remotion</span>
+              <span className="hidden sm:inline">Motion</span>
             </button>
 
             {/* Top-Right "GO DEEPER" button */}
             <Button
               size="sm"
               onClick={onGoDeeper || onSwitchToWatchAndCode}
-              className="h-7 px-2.5 bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/30 font-bold text-[11px] gap-1 shadow-lg backdrop-blur-sm transition-all hover:scale-105 cursor-pointer"
+              className="h-7 px-2.5 bg-[#347A3D] hover:bg-[#245F30] text-white border border-[#84D892]/40 font-bold text-[11px] gap-1 shadow-lg backdrop-blur-sm transition-all hover:scale-105 cursor-pointer"
             >
-              <Compass className="h-3 w-3 text-sky-400" />
+              <Compass className="h-3 w-3 text-[#FF8A45]" />
               <span>GO DEEPER</span>
             </Button>
 
@@ -832,9 +991,9 @@ export function ExplainerVideoPlayer({
                 size="sm"
                 variant="outline"
                 onClick={onSwitchToWatchAndCode}
-                className="h-7 px-2.5 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-semibold text-[11px] gap-1 backdrop-blur-sm cursor-pointer hidden sm:flex"
+                className="h-7 px-2.5 bg-slate-900 hover:bg-slate-800 text-slate-100 border-slate-700 font-semibold text-[11px] gap-1 backdrop-blur-sm cursor-pointer hidden sm:flex"
               >
-                <Code2 className="h-3 w-3 text-indigo-400" />
+                <Code2 className="h-3 w-3 text-[#FF8A45]" />
                 <span>{isSplitMode ? "Watch Mode" : "Watch & Code"}</span>
               </Button>
             )}
@@ -919,28 +1078,28 @@ export function ExplainerVideoPlayer({
                   </motion.div>
                 )}
 
-                {/* Action Buttons */}
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                {/* Action Buttons — Responsive wrap so nothing overflows right edge */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800">
                   <button
                     type="button"
                     onClick={() => {
                       setShowChallengeSolution(true);
                       toast.info("Revealing solution & step-by-step logic.");
                     }}
-                    className="text-xs text-amber-400 hover:text-amber-300 font-bold flex items-center gap-1 transition cursor-pointer"
+                    className="text-xs text-[#FF8A45] hover:text-amber-300 font-bold flex items-center gap-1 transition cursor-pointer shrink-0"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
-                    <span>💡 I&apos;m Stuck — Solve &amp; Explain</span>
+                    <span>I&apos;m Stuck — Solve &amp; Explain</span>
                   </button>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 ml-auto">
                     <button
                       type="button"
                       onClick={() => {
                         setActivePracticeChallenge(null);
                         setIsPlaying(true);
                       }}
-                      className="px-3 py-1.5 rounded-xl border border-slate-700 text-xs text-slate-400 hover:text-white font-semibold transition cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-900 text-xs text-slate-200 hover:text-white font-semibold transition cursor-pointer whitespace-nowrap"
                     >
                       Skip &amp; Resume
                     </button>
@@ -952,9 +1111,9 @@ export function ExplainerVideoPlayer({
                           setActivePracticeChallenge(null);
                           onSwitchToWatchAndCode();
                         }}
-                        className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs gap-1.5 cursor-pointer"
+                        className="bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 font-bold text-xs gap-1.5 cursor-pointer whitespace-nowrap"
                       >
-                        <Code2 className="h-3.5 w-3.5" />
+                        <Code2 className="h-3.5 w-3.5 text-[#FF8A45]" />
                         <span>Code in IDE</span>
                       </Button>
                     )}
@@ -963,13 +1122,13 @@ export function ExplainerVideoPlayer({
                       size="sm"
                       onClick={() => {
                         setActivePracticeChallenge(null);
-                        toast.success("🎉 Practice verified! Resuming lesson.");
+                        toast.success("Practice verified! Resuming lesson.");
                         setIsPlaying(true);
                       }}
-                      className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs gap-1.5 cursor-pointer"
+                      className="bg-[#347A3D] hover:bg-[#245F30] text-white font-bold text-xs gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       <Check className="h-3.5 w-3.5" />
-                      <span>✨ I Solved It!</span>
+                      <span>I Solved It!</span>
                     </Button>
                   </div>
                 </div>
@@ -978,8 +1137,71 @@ export function ExplainerVideoPlayer({
           )}
         </AnimatePresence>
 
-        {/* ─── Center Visual Presentation Stage ─── */}
-        <div className="relative z-10 my-auto flex flex-col items-center justify-center w-full px-1 sm:px-2 gap-2">
+        {/* ─── Video Completion Celebration & Motivation Overlay ─── */}
+        <AnimatePresence>
+          {showCompletionCelebration && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.94 }}
+              className="absolute inset-0 z-40 bg-gradient-to-br from-[#0F2417]/95 via-[#0A1610]/95 to-[#0A1128]/95 backdrop-blur-md flex items-center justify-center p-4"
+            >
+              <div className="max-w-md w-full rounded-2xl border border-[#347A3D]/60 bg-[#102619] p-6 text-center space-y-4 shadow-2xl">
+                <motion.div
+                  animate={{ rotate: [0, -8, 8, 0], scale: [1, 1.08, 1] }}
+                  transition={{ duration: 1.6, repeat: Infinity }}
+                  className="w-14 h-14 mx-auto rounded-2xl bg-[#347A3D]/25 border border-[#84D892]/40 flex items-center justify-center text-[#FF8A45]"
+                >
+                  <Trophy className="h-7 w-7" />
+                </motion.div>
+                <div className="space-y-1">
+                  <Badge className="bg-[#347A3D]/30 text-[#B8F2C0] border-[#84D892]/30 text-[10px] uppercase tracking-wider">
+                    Lesson Complete · Keep Growing!
+                  </Badge>
+                  <h3 className="text-xl font-bold font-display text-white">
+                    Congrats! You finished {topic.title}
+                  </h3>
+                  <p className="text-xs text-[#DDE8DC]/85 leading-relaxed">
+                    Every concept you unpack compounds your engineering instinct. Jump into live code or replay to lock it in.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setShowCompletionCelebration(false);
+                      setCurrentTimeSec(0);
+                      setActiveChapterIndex(0);
+                      setIsPlaying(true);
+                      speakChapter(topic.chapters[0]);
+                    }}
+                    className="bg-slate-900 border-slate-700 text-slate-100 hover:bg-slate-800 text-xs gap-1.5 cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Replay Explainer
+                  </Button>
+                  {onSwitchToWatchAndCode && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setShowCompletionCelebration(false);
+                        onSwitchToWatchAndCode();
+                      }}
+                      className="bg-[#347A3D] hover:bg-[#245F30] text-white text-xs font-bold gap-1.5 cursor-pointer"
+                    >
+                      <Code2 className="h-3.5 w-3.5 text-[#FF8A45]" /> Practice in Watch &amp; Code
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ─── Center Visual Presentation Stage (pb-12 guarantees captions never cover diagram!) ─── */}
+        <div className="relative z-10 my-auto flex flex-col items-center justify-center w-full px-1 sm:px-2 pb-12 gap-2">
           {/* Optional Remotion Live Composition Preview */}
           {useRemotionPreview ? (
             <div className="w-full max-w-2xl rounded-2xl overflow-hidden border border-purple-400/30 bg-black shadow-2xl">
@@ -1249,10 +1471,10 @@ export function ExplainerVideoPlayer({
                 </div>
               </div>
 
-              {/* Watermark badge from recording */}
+              {/* Visual Diagram Label */}
               <div className="absolute bottom-2 right-3">
-                <span className="text-[9px] font-medium text-slate-400 bg-slate-200/60 px-2 py-0.5 rounded-md">
-                  Generated diagram
+                <span className="text-[9px] font-medium text-slate-500 bg-slate-200/70 px-2 py-0.5 rounded-md">
+                  Learnify Visual Map
                 </span>
               </div>
             </motion.div>
@@ -1491,10 +1713,10 @@ export function ExplainerVideoPlayer({
               <button
                 type="button"
                 onClick={handleTogglePlay}
-                className="h-8 w-8 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 flex items-center justify-center transition cursor-pointer"
+                className="h-8 w-8 rounded-lg bg-[#347A3D] hover:bg-[#245F30] text-white flex items-center justify-center transition cursor-pointer shadow-sm"
                 title={isPlaying ? "Pause" : "Play"}
               >
-                {isPlaying ? <Pause className="h-4 w-4 fill-sky-300" /> : <Play className="h-4 w-4 fill-sky-300 ml-0.5" />}
+                {isPlaying ? <Pause className="h-4 w-4 fill-white" /> : <Play className="h-4 w-4 fill-white ml-0.5" />}
               </button>
 
               {/* Seek -10s */}
@@ -1541,54 +1763,87 @@ export function ExplainerVideoPlayer({
               <span className="text-[11px] text-white tracking-wider">LEARNIFY AI</span>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3">
-              {/* Multi-Language Selector Dropdown */}
-              <div className="flex items-center gap-1 bg-slate-900 border border-slate-700/80 rounded-md px-1.5 py-0.5">
-                <Globe2 className="h-3 w-3 text-sky-400 shrink-0" />
-                <select
-                  value={selectedLanguage}
-                  onChange={(e) => {
-                    setSelectedLanguage(e.target.value);
-                    const langNames: Record<string, string> = {
-                      en: "English 🇬🇧",
-                      hi: "हिंदी / Hinglish 🇮🇳",
-                      es: "Español 🇪🇸",
-                      fr: "Français 🇫🇷",
-                      de: "Deutsch 🇩🇪",
-                      ja: "日本語 🇯🇵",
-                    };
-                    toast.success(`Explainer language set to ${langNames[e.target.value] || e.target.value}`);
-                  }}
-                  className="bg-transparent text-[10px] font-mono font-bold text-slate-300 focus:outline-none cursor-pointer"
-                  title="Select Audio & Caption Language"
-                >
-                  <option value="en" className="bg-slate-900 text-slate-100">🇬🇧 EN</option>
-                  <option value="hi" className="bg-slate-900 text-slate-100">🇮🇳 HI</option>
-                  <option value="es" className="bg-slate-900 text-slate-100">🇪🇸 ES</option>
-                  <option value="fr" className="bg-slate-900 text-slate-100">🇫🇷 FR</option>
-                  <option value="de" className="bg-slate-900 text-slate-100">🇩🇪 DE</option>
-                  <option value="ja" className="bg-slate-900 text-slate-100">🇯🇵 JA</option>
-                </select>
-              </div>
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              {/* Multi-Language Dropdown Menu (Animated Popover) */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    disabled={isTranslating}
+                    className="h-7 flex items-center gap-1 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg px-2 text-[11px] font-mono font-bold text-slate-100 transition cursor-pointer"
+                    title="Translate Voice & Captions"
+                  >
+                    {isTranslating ? (
+                      <Loader2 className="h-3 w-3 animate-spin text-[#FF8A45]" />
+                    ) : (
+                      <Languages className="h-3 w-3 text-[#84D892]" />
+                    )}
+                    <span className="uppercase">{selectedLanguage}</span>
+                    <ChevronDown className="h-3 w-3 text-slate-400" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44 bg-slate-900 border-slate-700 text-slate-100">
+                  {[
+                    { code: "en", label: "English (EN)" },
+                    { code: "hi", label: "हिन्दी / Hinglish (HI)" },
+                    { code: "bn", label: "বাংলা / Bengali (BN)" },
+                    { code: "ta", label: "தமிழ் / Tamil (TA)" },
+                    { code: "te", label: "తెలుగు / Telugu (TE)" },
+                    { code: "es", label: "Español (ES)" },
+                    { code: "fr", label: "Français (FR)" },
+                    { code: "de", label: "Deutsch (DE)" },
+                    { code: "ja", label: "日本語 (JA)" },
+                  ].map((lang) => (
+                    <DropdownMenuItem
+                      key={lang.code}
+                      onClick={() => void handleLanguageChange(lang.code)}
+                      className={cn(
+                        "text-xs cursor-pointer focus:bg-[#347A3D]/30 focus:text-white",
+                        selectedLanguage === lang.code && "bg-[#347A3D]/40 text-white font-bold",
+                      )}
+                    >
+                      {lang.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
 
-              {/* Caption Visual Style Switcher (visible on mobile + desktop) */}
-              <div className="flex items-center gap-1 bg-slate-900 border border-slate-700/80 rounded-md px-1.5 py-0.5">
-                <Palette className="h-3 w-3 text-amber-400 shrink-0" />
-                <select
-                  value={captionStyle}
-                  onChange={(e) => {
-                    setCaptionStyle(e.target.value as any);
-                    toast.info(`Caption Style: ${e.target.value.toUpperCase()}`);
-                  }}
-                  className="bg-transparent text-[10px] font-mono font-bold text-slate-300 focus:outline-none cursor-pointer"
-                  title="Caption Visual Style"
-                >
-                  <option value="glass" className="bg-slate-900 text-slate-100">Glass</option>
-                  <option value="karaoke" className="bg-slate-900 text-slate-100">🔥 Karaoke</option>
-                  <option value="cinema" className="bg-slate-900 text-slate-100">Cinema</option>
-                  <option value="cyberpunk" className="bg-slate-900 text-slate-100">Cyber</option>
-                </select>
-              </div>
+              {/* Caption Visual Style Animated Dropdown */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="h-7 flex items-center gap-1 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg px-2 text-[11px] font-mono font-bold text-slate-100 transition cursor-pointer"
+                    title="Caption Visual Style"
+                  >
+                    <Palette className="h-3 w-3 text-[#FF8A45]" />
+                    <span className="capitalize">{captionStyle}</span>
+                    <ChevronDown className="h-3 w-3 text-slate-400" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-40 bg-slate-900 border-slate-700 text-slate-100">
+                  {[
+                    { id: "glass", label: "Glass Pill" },
+                    { id: "karaoke", label: "Karaoke Pop" },
+                    { id: "cinema", label: "Cinema Serif" },
+                    { id: "cyberpunk", label: "Terminal Mono" },
+                  ].map((st) => (
+                    <DropdownMenuItem
+                      key={st.id}
+                      onClick={() => {
+                        setCaptionStyle(st.id as any);
+                        toast.info(`Caption style: ${st.label}`);
+                      }}
+                      className={cn(
+                        "text-xs cursor-pointer focus:bg-[#347A3D]/30 focus:text-white",
+                        captionStyle === st.id && "bg-[#347A3D]/40 text-white font-bold",
+                      )}
+                    >
+                      {st.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               {/* Playback Speed Switcher */}
               <button
@@ -1646,14 +1901,14 @@ export function ExplainerVideoPlayer({
               <div className="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5 font-mono">
                 <span>⏱ {topic.durationFormatted}</span>
                 <span>•</span>
-                <span>👁 {topic.views} views</span>
+                <span>{topic.views > 0 ? `${topic.views} views` : "Interactive Studio"}</span>
                 <span>•</span>
                 <span>{topic.timeAgo}</span>
               </div>
             </div>
           </div>
 
-          {/* Social Action Buttons with Live Persistence & Screenshot Report */}
+          {/* Social Action Buttons with Explicit High-Contrast Styling + Multi-Format Download */}
           <div className="flex items-center gap-1.5 flex-wrap">
             <Button
               variant="outline"
@@ -1661,15 +1916,15 @@ export function ExplainerVideoPlayer({
               onClick={() => {
                 const nextLiked = !isLiked;
                 setIsLiked(nextLiked);
-                setLikeCount((prev) => (nextLiked ? prev + 1 : prev - 1));
-                toast.success(nextLiked ? "Liked explainer! Added to your recommendations." : "Like removed");
+                setLikeCount((prev) => (nextLiked ? prev + 1 : Math.max(0, prev - 1)));
+                toast.success(nextLiked ? "Liked explainer!" : "Like removed");
               }}
               className={cn(
-                "h-7 px-2.5 text-xs gap-1.5 border-slate-700 text-slate-300 transition-all hover:scale-105 cursor-pointer",
-                isLiked && "text-sky-400 border-sky-500/40 bg-sky-500/10 shadow-[0_0_10px_rgba(56,189,248,0.2)]"
+                "h-8 px-2.5 text-xs gap-1.5 bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-100 transition-all hover:scale-105 cursor-pointer",
+                isLiked && "text-[#84D892] border-[#347A3D] bg-[#347A3D]/25"
               )}
             >
-              <ThumbsUp className={cn("h-3 w-3", isLiked && "fill-sky-400")} />
+              <ThumbsUp className={cn("h-3.5 w-3.5", isLiked && "fill-[#84D892]")} />
               <span>{likeCount}</span>
             </Button>
 
@@ -1682,40 +1937,55 @@ export function ExplainerVideoPlayer({
                 toast.success(nextSaved ? "Saved to your Learnify Library!" : "Removed from library");
               }}
               className={cn(
-                "h-7 px-2.5 text-xs gap-1 border-slate-700 text-slate-300 transition-all hover:scale-105 cursor-pointer",
-                isSaved && "text-amber-400 border-amber-500/40 bg-amber-500/10 shadow-[0_0_10px_rgba(251,191,36,0.2)]"
+                "h-8 px-2.5 text-xs gap-1 bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-100 transition-all hover:scale-105 cursor-pointer",
+                isSaved && "text-[#FF8A45] border-[#FF8A45]/60 bg-[#FF8A45]/20"
               )}
             >
-              <Bookmark className={cn("h-3 w-3", isSaved && "fill-amber-400")} />
+              <Bookmark className={cn("h-3.5 w-3.5", isSaved && "fill-[#FF8A45]")} />
               <span>Save</span>
             </Button>
 
-            <Button
-              size="sm"
-              onClick={handleDownloadMp4}
-              disabled={isExportingVideo}
-              className="h-7 px-3 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-xs gap-1.5 shadow-sm transition-all hover:scale-105 cursor-pointer"
-            >
-              {isExportingVideo ? (
-                <>
-                  <span className="w-2.5 h-2.5 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                  <span>Exporting {exportProgress}%</span>
-                </>
-              ) : (
-                <>
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Download MP4</span>
-                </>
-              )}
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  disabled={isExportingVideo}
+                  className="h-8 px-3 bg-[#347A3D] hover:bg-[#245F30] text-white font-bold text-xs gap-1.5 shadow-sm transition-all hover:scale-105 cursor-pointer"
+                >
+                  {isExportingVideo ? (
+                    <>
+                      <span className="w-2.5 h-2.5 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                      <span>Exporting {exportProgress}%</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download className="h-3.5 w-3.5 text-[#FF8A45]" />
+                      <span>Download</span>
+                      <ChevronDown className="h-3 w-3 opacity-80" />
+                    </>
+                  )}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48 bg-slate-900 border-slate-700 text-slate-100">
+                <DropdownMenuItem onClick={handleDownloadMp4} className="text-xs cursor-pointer focus:bg-[#347A3D]/30">
+                  <Film className="h-3.5 w-3.5 mr-2 text-[#FF8A45]" /> Video MP4 ({stageAspect === "reels" ? "9:16" : "1080p"})
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleDownloadTranscript} className="text-xs cursor-pointer focus:bg-[#347A3D]/30">
+                  <FileText className="h-3.5 w-3.5 mr-2 text-[#84D892]" /> Transcript (.txt)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleDownloadSrt} className="text-xs cursor-pointer focus:bg-[#347A3D]/30">
+                  <Languages className="h-3.5 w-3.5 mr-2 text-sky-400" /> Subtitles (.srt)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             <Button
               variant="outline"
               size="sm"
               onClick={handleOpenReportModal}
-              className="h-7 px-2.5 text-xs gap-1 border-slate-700 text-slate-400 hover:text-rose-400 hover:border-rose-500/40 transition-all cursor-pointer"
+              className="h-8 px-2.5 text-xs gap-1 bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200 hover:text-rose-400 hover:border-rose-500/40 transition-all cursor-pointer"
             >
-              <Flag className="h-3 w-3" />
+              <Flag className="h-3.5 w-3.5" />
               <span>Report</span>
             </Button>
           </div>
@@ -1741,6 +2011,7 @@ export function ExplainerVideoPlayer({
           <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
             {topic.chapters.map((chap, idx) => {
               const isActive = activeChapterIndex === idx;
+              const tChap = translatedForLang?.[chap.id];
               return (
                 <div
                   key={chap.id}
@@ -1748,19 +2019,19 @@ export function ExplainerVideoPlayer({
                   className={cn(
                     "p-2.5 rounded-xl transition text-left cursor-pointer flex flex-col gap-0.5",
                     isActive
-                      ? "bg-sky-500/15 border border-sky-500/30 text-white"
+                      ? "bg-[#347A3D]/20 border border-[#347A3D]/50 text-white"
                       : "hover:bg-slate-800/50 text-slate-400"
                   )}
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-xs text-slate-200 flex items-center gap-1.5">
-                      {isActive && <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />}
-                      {chap.title}
+                      {isActive && <span className="w-1.5 h-1.5 rounded-full bg-[#84D892] animate-pulse" />}
+                      {tChap?.title || chap.title}
                     </span>
                     <span className="font-mono text-[10px] text-slate-500">{chap.timestamp}</span>
                   </div>
                   <p className="text-[11px] text-slate-400 line-clamp-2 leading-relaxed">
-                    {chap.spokenWords}
+                    {tChap?.spokenWords || chap.spokenWords}
                   </p>
                 </div>
               );

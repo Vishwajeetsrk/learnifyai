@@ -161,13 +161,14 @@ export function UnpackAnythingStudio() {
   const [prompt, setPrompt] = useState("");
   const [selectedPersona, setSelectedPersona] = useState<TeachingPersona>("tom");
   const [humorStyle, setHumorStyle] = useState<HumorStyle>("comedy");
+  const [outputLanguage, setOutputLanguage] = useState<string>("English");
   const [sizeFormat, setSizeFormat] = useState<SizeFormat>("custom");
   const [isPlaylistMode, setIsPlaylistMode] = useState<boolean>(false);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [generationStep, setGenerationStep] = useState<string>("");
 
-  // Active Generated Video Session (paired visual Explainer + Watch & Code IDE)
+  // Active Generated Video Session (synchronized HTML Basics bundle)
   const [activeExplainer, setActiveExplainer] = useState<{
     title: string;
     topic: string;
@@ -178,12 +179,18 @@ export function UnpackAnythingStudio() {
     aiGenerated?: boolean;
     explainerData?: ExplainerTopicData;
     practiceChallenges?: PracticeChallenge[];
-  } | null>({
-    title: "Let's Make a Cake! (Interactive Cake Lab)",
-    topic: "Fullstack Introduction & CSS Animations",
-    persona: "tom",
-    sizeFormat: "custom",
-    explainerData: generateTopicBundle("html").explainerData,
+  } | null>(() => {
+    const htmlBundle = generateTopicBundle("html");
+    return {
+      title: htmlBundle.explainerData.title,
+      topic: htmlBundle.explainerData.category,
+      persona: "tom",
+      sizeFormat: "custom",
+      code: htmlBundle.files[htmlBundle.defaultFile],
+      lang: htmlBundle.lang,
+      explainerData: htmlBundle.explainerData,
+      practiceChallenges: htmlBundle.practiceChallenges,
+    };
   });
 
   const [activePlaylist, setActivePlaylist] = useState<TopicPlaylist | null>(null);
@@ -245,7 +252,7 @@ export function UnpackAnythingStudio() {
             query: queryText,
             persona: selectedPersona,
             humorStyle,
-            language: "en",
+            language: outputLanguage,
             attachedFiles: uploadedFiles.map((f) => f.name),
           },
         });
@@ -363,16 +370,16 @@ export function UnpackAnythingStudio() {
 
   return (
     <div className="space-y-8">
-      {/* ─── Hero Creation Card ─── */}
-      <div className="relative overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-b from-primary/10 via-card to-card p-6 sm:p-8 md:p-10 shadow-2xl">
-        <div className="absolute top-0 right-0 -mt-8 -mr-8 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -mb-8 -ml-8 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+      {/* ─── Hero Creation Card (Learnify Signature Green & Orange Palette) ─── */}
+      <div className="relative overflow-hidden rounded-3xl border border-[#347A3D]/25 bg-gradient-to-b from-[#347A3D]/10 via-card to-card p-5 sm:p-8 md:p-10 shadow-2xl">
+        <div className="absolute top-0 right-0 -mt-8 -mr-8 w-96 h-96 bg-[#347A3D]/12 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-0 -mb-8 -ml-8 w-96 h-96 bg-[#FF8A45]/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 space-y-6">
           {/* Badge & Title */}
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/15 border border-primary/30 text-primary text-xs font-semibold tracking-wide uppercase">
-              <Sparkles className="h-3.5 w-3.5" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#347A3D]/15 border border-[#347A3D]/35 text-[#245F30] dark:text-[#84D892] text-xs font-semibold tracking-wide uppercase">
+              <Sparkles className="h-3.5 w-3.5 text-[#FF8A45]" />
               <span>AI Explainer Engine · Learnify AI Split</span>
             </div>
             <h2 className="mt-3 text-3xl sm:text-4xl md:text-5xl font-extrabold font-display tracking-tight text-foreground">
@@ -530,7 +537,7 @@ export function UnpackAnythingStudio() {
             </div>
           </div>
 
-          {/* Explanation Style / Humor + Skills Powered Strip */}
+          {/* Explanation Style / Humor + Language + Skills Powered Strip */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground mr-1">
@@ -550,19 +557,31 @@ export function UnpackAnythingStudio() {
                   className={cn(
                     "px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer",
                     humorStyle === v.id
-                      ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                      ? "bg-[#347A3D] text-white border-[#347A3D] shadow-xs"
                       : "bg-background/80 text-muted-foreground hover:text-foreground border-border/70",
                   )}
                 >
                   {v.label}
                 </button>
               ))}
+              <select
+                value={outputLanguage}
+                onChange={(e) => setOutputLanguage(e.target.value)}
+                aria-label="Output explainer language"
+                className="h-8 rounded-xl border border-border/80 bg-background px-2.5 text-xs font-semibold cursor-pointer"
+              >
+                {["English", "Hindi", "Hinglish", "Bengali", "Tamil", "Telugu", "Spanish"].map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="text-[11px] text-muted-foreground font-mono flex flex-wrap gap-1.5 items-center">
               <span>Skills:</span>
-              <Badge variant="outline" className="text-[10px]">motion-video-director</Badge>
-              <Badge variant="outline" className="text-[10px]">remotion-captions</Badge>
-              <Badge variant="outline" className="text-[10px]">gsap-timeline</Badge>
+              <Badge variant="outline" className="text-[10px] border-[#347A3D]/30 text-[#347A3D] dark:text-[#84D892]">motion-video-director</Badge>
+              <Badge variant="outline" className="text-[10px] border-[#347A3D]/30 text-[#347A3D] dark:text-[#84D892]">remotion-captions</Badge>
+              <Badge variant="outline" className="text-[10px] border-[#FF8A45]/40 text-[#FF8A45]">gsap-timeline</Badge>
             </div>
           </div>
 
@@ -614,7 +633,7 @@ export function UnpackAnythingStudio() {
               size="lg"
               onClick={handleGenerate}
               disabled={isGenerating}
-              className="bg-gradient-to-r from-indigo-600 via-primary to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white font-bold text-sm shadow-xl px-8 h-12 transition-all hover:scale-[1.02] cursor-pointer"
+              className="bg-gradient-to-r from-[#174422] via-[#347A3D] to-[#245F30] hover:from-[#245F30] hover:to-[#347A3D] text-white font-bold text-sm shadow-xl px-8 h-12 transition-all hover:scale-[1.02] cursor-pointer"
             >
               {isGenerating ? (
                 <>

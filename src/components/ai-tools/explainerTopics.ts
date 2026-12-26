@@ -8,15 +8,15 @@ export const EXPLAINER_TOPIC_PRESETS: Record<string, ExplainerTopicData> = {
     category: "Physics & Science",
     tagline: "Magnetism is a force that can attract or repel objects without touching them.",
     author: {
-      name: "Joe Goldberg",
-      handle: "joegoldberg1055",
-      avatar: "J",
-      isFollowed: true,
+      name: "Learnify Science",
+      handle: "@learnify.science",
+      avatar: "L",
+      isFollowed: false,
     },
     durationFormatted: "2:17",
     totalDurationSec: 137,
-    views: 1842,
-    timeAgo: "1 hour ago",
+    views: 0,
+    timeAgo: "Interactive",
     quadrants: {
       q1: {
         title: "The Two Poles",
