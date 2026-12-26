@@ -38,6 +38,159 @@ import { Label } from "@/components/ui/label";
 
 const FONT_SIZES = ["12", "14", "16", "18", "20", "24", "28", "32", "36", "48", "64"];
 
+const FontSizeTextStyle = TextStyle.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      fontSize: {
+        default: null,
+        parseHTML: (element) => element.style.fontSize || null,
+        renderHTML: (attributes) => {
+          if (!attributes.fontSize) return {};
+          return { style: `font-size: ${attributes.fontSize}` };
+        },
+      },
+    };
+  },
+});
+
+function escapeHtmlText(str: string): string {
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function inlineMarkdownToHtml(text: string): string {
+  let s = text;
+  // Code spans first
+  s = s.replace(/`([^`]+)`/g, (_m, c) => `<code>${escapeHtmlText(c)}</code>`);
+  // Images ![alt](url)
+  s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, `<img src="$2" alt="$1" />`);
+  // Markdown links [text](url)
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]+)\)/g, `<a href="$2">$1</a>`);
+  // Bare URLs not already inside href="..."
+  s = s.replace(/(^|[\s>(])(https?:\/\/[^\s<)]+)/g, `$1<a href="$2">$2</a>`);
+  // Bold & italic
+  s = s.replace(/\*\*([^*]+)\*\*/g, `<strong>$1</strong>`);
+  s = s.replace(/__([^_]+)__/g, `<strong>$1</strong>`);
+  s = s.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, `$1<em>$2</em>`);
+  return s;
+}
+
+export function ensureVisualHtml(raw: string): string {
+  if (!raw || !raw.trim()) return "";
+
+  const trimmed = raw.trim();
+  const hasRealHtmlStructure =
+    /<(h[1-6]|ul|ol|blockquote|pre|table|iframe)\b/i.test(trimmed) ||
+    (/^<p[\s>]/i.test(trimmed) && !/(##\s|\*\*[^*]+\*\*|\s---\s|^#\s)/m.test(trimmed.replace(/<[^>]+>/g, "")));
+
+  if (hasRealHtmlStructure) return raw;
+
+  // Recover raw Markdown even if pasted flat inside single-line <p> wrappers
+  let md = trimmed
+    .replace(/<\/p>\s*<p[^>]*>/gi, "\n\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/^<p[^>]*>/i, "")
+    .replace(/<\/p>$/i, "");
+
+  // Normalize flat pasted Markdown where headings/dividers/blockquotes lacked newlines
+  md = md
+    .replace(/\s+(#{1,4}\s+)/g, "\n\n$1")
+    .replace(/\s+(---\s+)/g, "\n\n---\n\n")
+    .replace(/\s+(>\s+\*\*)/g, "\n\n$1");
+
+  const lines = md.split(/\r?\n/);
+  const out: string[] = [];
+  let inUl = false;
+  let inOl = false;
+  let inCode = false;
+  let codeBuf: string[] = [];
+
+  const closeLists = () => {
+    if (inUl) {
+      out.push("</ul>");
+      inUl = false;
+    }
+    if (inOl) {
+      out.push("</ol>");
+      inOl = false;
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (line.startsWith("```")) {
+      closeLists();
+      if (!inCode) {
+        inCode = true;
+        codeBuf = [];
+      } else {
+        out.push(`<pre><code>${escapeHtmlText(codeBuf.join("\n"))}</code></pre>`);
+        inCode = false;
+      }
+      continue;
+    }
+    if (inCode) {
+      codeBuf.push(rawLine);
+      continue;
+    }
+    if (!line) {
+      closeLists();
+      continue;
+    }
+    if (/^---+$/.test(line)) {
+      closeLists();
+      out.push("<hr />");
+      continue;
+    }
+    const hMatch = line.match(/^(#{1,4})\s+(.+)$/);
+    if (hMatch) {
+      closeLists();
+      const lvl = hMatch[1].length;
+      out.push(`<h${lvl}>${inlineMarkdownToHtml(hMatch[2])}</h${lvl}>`);
+      continue;
+    }
+    if (line.startsWith("> ")) {
+      closeLists();
+      out.push(`<blockquote><p>${inlineMarkdownToHtml(line.slice(2))}</p></blockquote>`);
+      continue;
+    }
+    const ulMatch = line.match(/^[-*]\s+(.+)$/);
+    if (ulMatch) {
+      if (inOl) {
+        out.push("</ol>");
+        inOl = false;
+      }
+      if (!inUl) {
+        out.push("<ul>");
+        inUl = true;
+      }
+      out.push(`<li>${inlineMarkdownToHtml(ulMatch[1])}</li>`);
+      continue;
+    }
+    const olMatch = line.match(/^\d+\.\s+(.+)$/);
+    if (olMatch) {
+      if (inUl) {
+        out.push("</ul>");
+        inUl = false;
+      }
+      if (!inOl) {
+        out.push("<ol>");
+        inOl = true;
+      }
+      out.push(`<li>${inlineMarkdownToHtml(olMatch[1])}</li>`);
+      continue;
+    }
+    closeLists();
+    out.push(`<p>${inlineMarkdownToHtml(line)}</p>`);
+  }
+
+  closeLists();
+  if (inCode) {
+    out.push(`<pre><code>${escapeHtmlText(codeBuf.join("\n"))}</code></pre>`);
+  }
+  return out.join("");
+}
+
 interface RichTextEditorProps {
   content: string;
   onChange: (html: string) => void;
@@ -50,6 +203,7 @@ export default function RichTextEditor({ content, onChange, placeholder }: RichT
   const [fontSize, setFontSize] = useState("16");
   const [dialogMode, setDialogMode] = useState<DialogMode>(null);
   const [dialogUrl, setDialogUrl] = useState("");
+  const parsedInitial = ensureVisualHtml(content);
 
   const editor = useEditor({
     extensions: [
@@ -62,21 +216,25 @@ export default function RichTextEditor({ content, onChange, placeholder }: RichT
       Link.configure({ openOnClick: false }),
       Image.configure({ inline: false }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
-      TextStyle,
+      FontSizeTextStyle,
       Color,
       FontFamily,
       Highlight.configure({ multicolor: true }),
       Placeholder.configure({ placeholder: placeholder || "Start writing..." }),
     ],
-    content,
+    content: parsedInitial,
     onUpdate: ({ editor }) => {
       onChange(editor.getHTML());
     },
   });
 
   useEffect(() => {
-    if (editor && !editor.isFocused && content !== editor.getHTML()) {
-      editor.commands.setContent(content);
+    if (!editor || editor.isFocused) return;
+    const nextHtml = ensureVisualHtml(content);
+    if (nextHtml && nextHtml !== editor.getHTML()) {
+      editor.commands.setContent(nextHtml);
+    } else if (!content && editor.getHTML() !== "<p></p>") {
+      editor.commands.setContent("");
     }
   }, [content, editor]);
 
@@ -152,7 +310,7 @@ export default function RichTextEditor({ content, onChange, placeholder }: RichT
 
   return (
     <div className="border rounded-xl overflow-hidden bg-card">
-      <div className="flex flex-wrap items-center gap-0.5 p-1.5 border-b bg-muted/30 sticky top-0 z-10">
+      <div className="flex flex-wrap items-center gap-1 p-2 border-b bg-muted/40 sticky top-0 z-10">
         <select
           value={fontSize}
           onChange={(e) => {

@@ -60,6 +60,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 const RichTextEditor = lazy(() => import("./RichTextEditor"));
+import { ensureVisualHtml } from "./RichTextEditor";
 
 export type BlogPost = {
   id: string;
@@ -115,11 +116,15 @@ function BlogEditorModal({
     };
   }, [editing, initialOverride]);
 
-  const [editorMode, setEditorMode] = useState<"rich" | "markdown">(() => {
-    const c = initialValues.content || "";
-    return c.trim().startsWith("#") || c.includes("## ") ? "markdown" : "rich";
-  });
+  const [editorMode, setEditorMode] = useState<"rich" | "markdown">("rich");
   const [showMarkdownPreview, setShowMarkdownPreview] = useState(false);
+
+  // Ensure switching between Visual Editor & Markdown / Raw HTML always renders clean rich formatting
+  useEffect(() => {
+    if (open) {
+      setEditorMode("rich");
+    }
+  }, [open, editing?.id]);
 
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -529,7 +534,13 @@ function BlogEditorModal({
                 <div className="flex items-center rounded-lg border bg-muted/40 p-0.5 text-xs">
                   <button
                     type="button"
-                    onClick={() => setEditorMode("rich")}
+                    onClick={() => {
+                      const converted = ensureVisualHtml(formData.content || "");
+                      if (converted && converted !== (formData.content || "")) {
+                        updateField("content", converted);
+                      }
+                      setEditorMode("rich");
+                    }}
                     className={cn(
                       "px-3 py-1 rounded-md transition-all font-medium flex items-center gap-1.5 cursor-pointer",
                       editorMode === "rich"
@@ -537,7 +548,7 @@ function BlogEditorModal({
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
-                    <Sparkles className="h-3 w-3 text-indigo-400" /> Visual Editor
+                    <Sparkles className="h-3 w-3 text-[#1D4ED8]" /> Visual Editor
                   </button>
                   <button
                     type="button"
@@ -549,7 +560,7 @@ function BlogEditorModal({
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
-                    <Code2 className="h-3 w-3 text-sky-400" /> Markdown / Raw HTML
+                    <Code2 className="h-3 w-3 text-[#00A6FB]" /> Markdown / Raw HTML
                   </button>
                 </div>
               </div>
@@ -1016,6 +1027,7 @@ export default function BlogManager() {
 
       {/* Editor Modal with Draft Persistence & Autosave */}
       <BlogEditorModal
+        key={editing?.id || "new"}
         open={open}
         onOpenChange={handleModalClose}
         editing={editing}

@@ -98,15 +98,14 @@ export const DOC_CONTENTS: Record<string, string> = {
 `,
 
   "cookie-policy": `
-<h3>1. Use of Cookies</h3>
-<p>Learnify AI uses essential session cookies and local storage tokens strictly necessary to maintain authenticated login sessions, preserve dark/light theme preferences, and track contextual policy acknowledgements.</p>
+<h3>1. Essential vs Analytics Cookies</h3>
+<p>Learnify AI uses strictly necessary cookies and local storage tokens for authenticated login sessions, theme preferences, and Razorpay payment verification. Non-essential analytics telemetry defaults to <strong>denied</strong> under Consent Mode v2 until you click "Accept all" or enable Analytics inside <a href="/settings">Account Settings</a>.</p>
 
-<h3>2. Essential vs Analytics Cookies</h3>
+<h3>2. Categories &amp; Retention</h3>
 <ul>
-  <li><strong>Essential Cookies:</strong> Required for secure session persistence, CSRF security, and route authorization.</li>
-  <li><strong>Analytics Telemetry:</strong> Anonymized performance telemetry used to optimize course loading speeds and UI responsiveness.</li>
+  <li><strong>Essential Cookies (Always Active):</strong> Session tokens (<code class="font-mono">sb-access-token</code>), CSRF protections, and policy acknowledgment records.</li>
+  <li><strong>Optional Analytics Telemetry:</strong> Page performance and navigation flow metrics (<code class="font-mono">learnify_cookie_consent</code>). You can switch to <em>Reject non-essential</em> at any time from Settings.</li>
 </ul>
-<p>You can adjust cookie settings via browser preferences, though disabling essential cookies will prevent platform sign-in.</p>
 `,
 
   "acceptable-use": `

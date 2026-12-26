@@ -154,30 +154,30 @@ export const STUDENT_TOUR: Tour = {
     },
     {
       id: "leaderboard",
-      target: '[data-tour="nav-leaderboard"]',
-      title: "Leaderboard",
+      target: '[data-tour="nav-community-hub"]',
+      title: "Leaderboard & Community",
       content:
-        "Compete with other learners! Earn XP for completing courses, exercises, and daily challenges.",
+        "Compete on weekly XP leaderboards, post code discussions, and unlock milestone badges.",
       icon: Award,
       placement: "right",
     },
     {
       id: "community",
-      target: '[data-tour="nav-community"]',
-      title: "Community",
+      target: '[data-tour="nav-career-studio"]',
+      title: "Career Studio OS",
       content:
-        "Connect with other learners, share projects, and get feedback. Learning is better together!",
+        "Build your canonical career profile, inspect skill gaps, scan resumes, and practice mock interviews.",
       icon: Users,
       placement: "right",
     },
     {
       id: "profile",
-      target: '[data-tour="user-menu"]',
-      title: "Your Profile",
+      target: '[data-tour="nav-settings"]',
+      title: "Account, Privacy & Billing",
       content:
-        "Customize your profile, set your avatar, add social links, and track your learning streak.",
+        "Manage profile visibility, cookie preferences, subscriptions, 18% GST invoices, and XP streaks.",
       icon: Star,
-      placement: "bottom",
+      placement: "right",
     },
   ],
 };
@@ -192,43 +192,35 @@ export const CREATOR_TOUR: Tour = {
   steps: [
     {
       id: "creator-dashboard",
-      target: '[data-tour="nav-dashboard"]',
-      title: "Creator Dashboard",
-      content: "View your earnings, subscriber count, and course performance at a glance.",
+      target: '[data-tour="nav-creator"]',
+      title: "Creator Hub",
+      content: "View your course enrollments, subscribers, comments, and Razorpay earnings at a glance.",
       icon: Target,
       placement: "right",
     },
     {
       id: "courses-manage",
-      target: '[data-tour="nav-courses"]',
-      title: "Manage Courses",
+      target: '[data-tour="nav-studio"]',
+      title: "Creator Studio & Google Drive",
       content:
-        "Create, edit, and publish courses. Add lessons, exercises, and track student progress.",
+        "Build courses, sync isolated Learnify AI Courses Drive folders, upload HD lessons, and publish MCQs.",
       icon: GraduationCap,
       placement: "right",
     },
     {
       id: "coaching",
       target: '[data-tour="nav-coaching"]',
-      title: "Coaching Hub",
-      content: "Offer 1-on-1 coaching sessions, create learning roadmaps, and manage your cohorts.",
+      title: "Coaching Console",
+      content: "Offer 1-on-1 coaching sessions, build client learning roadmaps, and set Meet/Zoom availability.",
       icon: Compass,
       placement: "right",
     },
     {
       id: "earnings",
       target: '[data-tour="nav-wallet"]',
-      title: "Earnings & Wallet",
-      content: "Track your earnings, request withdrawals, and manage your payout settings.",
+      title: "Earnings & Payout Wallet",
+      content: "Track course/coaching commissions (70%–80% split) and manage verified bank/UPI payouts.",
       icon: Zap,
-      placement: "right",
-    },
-    {
-      id: "subscribers",
-      target: '[data-tour="nav-inbox"]',
-      title: "Subscriber Inbox",
-      content: "Communicate with your subscribers, answer questions, and build your community.",
-      icon: Users,
       placement: "right",
     },
   ],
@@ -245,9 +237,9 @@ export const ADMIN_TOUR: Tour = {
     {
       id: "admin-overview",
       target: '[data-tour="nav-admin"]',
-      title: "Admin Dashboard",
+      title: "Admin Dashboard & Health",
       content:
-        "Platform-wide analytics, user management, and system health — all at your fingertips.",
+        "Monitor AI Gateway health, Razorpay webhooks, Creator Drive access control, and platform telemetry.",
       icon: Shield,
       placement: "right",
     },
@@ -256,25 +248,17 @@ export const ADMIN_TOUR: Tour = {
       target: '[data-tour="nav-admin"]',
       title: "Content Manager",
       content:
-        "Manage events, jobs, pricing, FAQs, pages, roadmaps, coupons, community groups, certificate templates, feature visibility, page builder, media library, features catalog, and navigation menus — all in one place.",
+        "Edit pricing plans, FAQs, legal docs, certificate templates, navigation menus, blog posts, and demos in one place.",
       icon: Eye,
       placement: "right",
     },
     {
       id: "wcms",
       target: '[data-tour="nav-admin"]',
-      title: "WCMS Pages",
+      title: "Certificates & Invoices",
       content:
-        "Build pages with drag-drop blocks, manage media, and edit navigation menus — no coding required.",
+        "Customize 6 Guilloche certificate editions, inspect GST invoices (SAC 998431), and approve user reviews.",
       icon: Rocket,
-      placement: "right",
-    },
-    {
-      id: "features",
-      target: '[data-tour="nav-admin"]',
-      title: "Feature Flags",
-      content: "Toggle features on/off, enable maintenance mode, and manage role-based access.",
-      icon: Zap,
       placement: "right",
     },
   ],
@@ -289,10 +273,10 @@ export const FEATURES_TOUR: Tour = {
   steps: [
     {
       id: "playground",
-      target: '[data-tour="nav-courses"]',
-      title: "Code Playground",
+      target: '[data-tour="nav-projects"]',
+      title: "Template Mastery & Projects",
       content:
-        "Write and run code directly in your browser. Supports JavaScript, Python, React, and more.",
+        "Explore interactive full-stack websites, preview live builds, and practice real architectures.",
       icon: Rocket,
       placement: "right",
     },
@@ -301,7 +285,7 @@ export const FEATURES_TOUR: Tour = {
       target: '[data-tour="nav-ai-tools"]',
       title: "AI Tools",
       content:
-        "AI-powered thumbnail generation, code review, interview prep, and learning path creation.",
+        "Explainers, AI debugging, code review, interview prep, and learning path tools metered transparently.",
       icon: Sparkles,
       placement: "right",
     },
@@ -310,15 +294,15 @@ export const FEATURES_TOUR: Tour = {
       target: '[data-tour="nav-certificates"]',
       title: "Certificates",
       content:
-        "Earn verified certificates upon course completion. Share them on LinkedIn or your portfolio.",
+        "Earn QR-verified credentials upon >= 70% assessment mastery and share straight to LinkedIn.",
       icon: Award,
       placement: "right",
     },
     {
       id: "achievements",
-      target: '[data-tour="nav-achievements"]',
-      title: "Achievements & Badges",
-      content: "Collect badges for milestones, daily streaks, and special accomplishments.",
+      target: '[data-tour="nav-dashboard"]',
+      title: "Streaks & Daily XP",
+      content: "Keep your 7-day learning streak active and climb from Bronze to Diamond.",
       icon: Star,
       placement: "right",
     },
@@ -337,52 +321,34 @@ export const AI_TOOLS_TOUR: Tour = {
       target: '[data-tour="nav-ai"]',
       title: "AI Tutor",
       content:
-        "Ask questions, get code explanations, generate notes, and create quizzes — your personal AI teacher available 24/7.",
+        "Ask questions, get code explanations, generate notes, and practice interactively — backed by atomic credits.",
       icon: Sparkles,
       placement: "right",
     },
     {
       id: "resume-builder",
-      target: '[data-tour="nav-resume-builder"]',
-      title: "Resume Builder",
+      target: '[data-tour="nav-career-studio"]',
+      title: "Resume Builder & ATS",
       content:
-        "Build ATS-friendly resumes in minutes. AI generates professional content optimized for recruiters.",
+        "Build ATS-friendly resumes and analyze keyword alignment inside Career Studio.",
       icon: Rocket,
       placement: "right",
     },
     {
-      id: "ats-checker",
-      target: '[data-tour="nav-ats-checker"]',
-      title: "ATS Checker",
-      content:
-        "Analyze your resume against ATS systems. Get scores, keyword analysis, and improvement suggestions.",
-      icon: Target,
-      placement: "right",
-    },
-    {
       id: "mock-interview",
-      target: '[data-tour="nav-playground"]',
-      title: "Mock Interview",
+      target: '[data-tour="nav-coaching"]',
+      title: "AI Mentors & Mock Interviews",
       content:
-        "Practice with an AI interviewer. Get real-time feedback on technical and HR questions.",
+        "Practice realistic STAR technical & behavioral interviews with mentor feedback and scoring.",
       icon: Star,
       placement: "right",
     },
     {
-      id: "career-roadmap",
-      target: '[data-tour="nav-career-roadmap"]',
-      title: "Career Roadmap",
-      content:
-        "Get personalized learning paths based on your career goals. Know exactly what to learn next.",
-      icon: Compass,
-      placement: "right",
-    },
-    {
       id: "portfolio-builder",
-      target: '[data-tour="nav-portfolio-builder"]',
-      title: "Portfolio Builder",
+      target: '[data-tour="nav-projects"]',
+      title: "Portfolio & Template Showcase",
       content:
-        "Generate a complete portfolio plan with structure, design, and technical recommendations to showcase your work.",
+        "Ship clean production websites and showcase your projects across Learnify AI.",
       icon: FolderOpen,
       placement: "right",
     },
@@ -686,17 +652,39 @@ function TourOverlay() {
       {/* Backdrop */}
       {!step.disableBackdrop && <div className="absolute inset-0 bg-black/50 transition-opacity" />}
 
-      {/* Spotlight cutout */}
+      {/* Spotlight cutout + Animated Guided Cursor */}
       {highlightRect && !step.disableBackdrop && (
-        <div
-          className="absolute rounded-xl border-2 border-primary shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] transition-all duration-300 pointer-events-none"
-          style={{
-            top: highlightRect.top - (step.highlightPadding ?? 8),
-            left: highlightRect.left - (step.highlightPadding ?? 8),
-            width: highlightRect.width + (step.highlightPadding ?? 8) * 2,
-            height: highlightRect.height + (step.highlightPadding ?? 8) * 2,
-          }}
-        />
+        <>
+          <div
+            className="absolute rounded-xl ring-4 ring-[#00A6FB] shadow-[0_0_0_9999px_rgba(0,0,0,0.5),0_0_24px_rgba(0,166,251,0.55)] transition-all duration-300 pointer-events-none"
+            style={{
+              top: highlightRect.top - (step.highlightPadding ?? 8),
+              left: highlightRect.left - (step.highlightPadding ?? 8),
+              width: highlightRect.width + (step.highlightPadding ?? 8) * 2,
+              height: highlightRect.height + (step.highlightPadding ?? 8) * 2,
+            }}
+          />
+          <div
+            className="absolute z-[10001] pointer-events-none transition-all duration-500 ease-out"
+            style={{
+              top: highlightRect.top + highlightRect.height * 0.55,
+              left: highlightRect.left + highlightRect.width - 10,
+            }}
+          >
+            <span className="relative flex h-7 w-7 items-center justify-center">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00A6FB]/60 opacity-75" />
+              <svg
+                viewBox="0 0 24 24"
+                className="relative h-5 w-5 drop-shadow-[0_3px_8px_rgba(10,17,40,0.65)]"
+                fill="#00A6FB"
+                stroke="#FFFFFF"
+                strokeWidth="1.8"
+              >
+                <path d="M4 3l7.2 17 2.4-6.4L20 11.2 4 3z" />
+              </svg>
+            </span>
+          </div>
+        </>
       )}
 
       {/* Tooltip */}
@@ -1127,83 +1115,152 @@ export function Hotspot({
 export function TourChecklist() {
   const { startTour, isTourCompleted } = useTour();
   const { isCreator, isAdmin } = useAuth();
+  const [cursorSpot, setCursorSpot] = useState<{ id: string; x: number; y: number } | null>(null);
 
-  const tours = ALL_TOURS;
-  const completedCount = tours.filter((t) => isTourCompleted(t.id)).length;
+  const visibleTours = ALL_TOURS.filter((tour) => {
+    if (tour.role === "admin" && !isAdmin) return false;
+    if (tour.role === "creator" && !isCreator && !isAdmin) return false;
+    return true;
+  });
+
+  const completedCount = visibleTours.filter((t) => isTourCompleted(t.id)).length;
 
   return (
-    <div className="rounded-2xl border border-border/80 bg-card/90 backdrop-blur-xs p-4 sm:p-5 space-y-3 sm:space-y-4 shadow-sm">
-      <div className="flex items-center justify-between">
+    <div className="rounded-2xl border border-[#1D4ED8]/20 bg-card/95 backdrop-blur-xs p-4 sm:p-6 space-y-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-bold text-sm sm:text-base text-foreground tracking-tight">Platform Tours</h3>
-          <p className="text-xs sm:text-sm text-muted-foreground font-medium">
-            {completedCount}/{tours.length} completed
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#1D4ED8] dark:text-[#00A6FB] mb-0.5">
+            <MousePointerClick className="h-3.5 w-3.5" />
+            <span>Interactive Cursor Walkthroughs</span>
+          </div>
+          <h3 className="font-display font-bold text-base sm:text-lg text-foreground tracking-tight">
+            Available Tours
+          </h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Hover any card and click Start — an animated spotlight cursor highlights every sidebar tool step by step.
           </p>
         </div>
-        <Badge
-          variant={completedCount === tours.length ? "default" : "secondary"}
-          className="text-[10px] sm:text-xs font-bold"
-        >
-          {completedCount === tours.length
-            ? "All Done!"
-            : `${tours.length - completedCount} remaining`}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge
+            variant={completedCount === visibleTours.length ? "default" : "secondary"}
+            className="text-xs font-bold"
+          >
+            {completedCount}/{visibleTours.length} Completed
+          </Badge>
+        </div>
       </div>
-      <Progress value={(completedCount / tours.length) * 100} className="h-1.5 sm:h-2" />
-      <div className="space-y-2">
-        {tours.map((tour) => {
+
+      <Progress value={(completedCount / Math.max(1, visibleTours.length)) * 100} className="h-2" />
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {visibleTours.map((tour) => {
           const completed = isTourCompleted(tour.id);
+          const FirstIcon = tour.steps[0]?.icon ?? Rocket;
+          const isHovered = cursorSpot?.id === tour.id;
+
           return (
             <div
               key={tour.id}
+              onMouseMove={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                setCursorSpot({
+                  id: tour.id,
+                  x: e.clientX - rect.left,
+                  y: e.clientY - rect.top,
+                });
+              }}
+              onMouseLeave={() => setCursorSpot(null)}
               className={cn(
-                "flex items-center justify-between p-2.5 sm:p-3 rounded-xl border transition-all gap-2",
-                completed ? "bg-emerald-500/5 border-emerald-500/20" : "hover:bg-muted/40 border-border/70",
+                "group relative overflow-hidden rounded-2xl border p-4 flex flex-col justify-between gap-3 transition-all duration-200 cursor-pointer",
+                completed
+                  ? "bg-emerald-500/5 border-emerald-500/30 hover:border-emerald-500/50"
+                  : "bg-background/70 border-border/80 hover:border-[#00A6FB]/60 hover:shadow-md hover:-translate-y-0.5",
               )}
+              onClick={() => startTour(tour)}
             >
-              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              {/* Live Cursor Spotlight Glow */}
+              {isHovered && cursorSpot && (
                 <div
-                  className={cn(
-                    "h-8 w-8 rounded-xl flex items-center justify-center shrink-0 border",
-                    completed
-                      ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-500"
-                      : "bg-primary/10 border-primary/20 text-primary",
-                  )}
-                >
-                  {completed ? (
-                    <Check className="h-4 w-4" />
-                  ) : (
-                    <Rocket className="h-4 w-4" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-2 truncate">
-                    <span>{tour.name}</span>
-                    {tour.role && (
-                      <span className="text-[9px] uppercase tracking-wider font-extrabold px-1.5 py-0.2 rounded bg-muted text-muted-foreground border border-border/60">
-                        {tour.role}
-                      </span>
+                  className="pointer-events-none absolute -inset-px opacity-80 transition-opacity duration-200"
+                  style={{
+                    background: `radial-gradient(220px circle at ${cursorSpot.x}px ${cursorSpot.y}px, rgba(0, 166, 251, 0.16), transparent 65%)`,
+                  }}
+                />
+              )}
+
+              <div className="relative space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div
+                    className={cn(
+                      "h-10 w-10 rounded-xl flex items-center justify-center shrink-0 border transition-transform duration-200 group-hover:scale-105",
+                      completed
+                        ? "bg-emerald-500/12 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                        : "bg-[#1D4ED8]/10 border-[#1D4ED8]/25 text-[#1D4ED8] dark:text-[#00A6FB]",
                     )}
+                  >
+                    {completed ? <Check className="h-5 w-5" /> : <FirstIcon className="h-5 w-5" />}
                   </div>
-                  <div className="text-[11px] text-muted-foreground truncate font-medium">
+
+                  <div className="flex items-center gap-1.5">
+                    {tour.role && (
+                      <Badge variant="outline" className="text-[9px] uppercase tracking-wider font-bold">
+                        {tour.role}
+                      </Badge>
+                    )}
+                    <Badge variant="secondary" className="text-[10px] font-mono">
+                      {tour.steps.length} steps
+                    </Badge>
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="text-sm font-display font-bold text-foreground group-hover:text-[#1D4ED8] dark:group-hover:text-[#00A6FB] transition-colors">
+                    {tour.name}
+                  </h4>
+                  <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed line-clamp-2">
                     {tour.description}
-                  </div>
+                  </p>
+                </div>
+
+                {/* Step chips preview */}
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {tour.steps.slice(0, 3).map((st) => (
+                    <span
+                      key={st.id}
+                      className="text-[10px] px-1.5 py-0.5 rounded bg-muted/70 text-muted-foreground border border-border/50 truncate max-w-[110px]"
+                    >
+                      {st.title}
+                    </span>
+                  ))}
+                  {tour.steps.length > 3 && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted/70 text-muted-foreground">
+                      +{tour.steps.length - 3} more
+                    </span>
+                  )}
                 </div>
               </div>
-              {!completed ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => startTour(tour)}
-                  className="h-8 text-xs font-bold shrink-0 rounded-lg cursor-pointer hover:bg-primary hover:text-primary-foreground transition-all"
-                >
-                  Start
-                </Button>
-              ) : (
-                <span className="text-[11px] font-bold text-emerald-500 flex items-center gap-1 shrink-0 px-2 py-1 bg-emerald-500/10 rounded-lg">
-                  <Check className="h-3 w-3" /> Done
+
+              <div className="relative pt-2 border-t border-border/50 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+                  <MousePointerClick className="h-3.5 w-3.5 text-[#00A6FB]" />
+                  {completed ? "Completed · Replay" : "Guided Spotlight"}
                 </span>
-              )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={completed ? "outline" : "default"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    startTour(tour);
+                  }}
+                  className={cn(
+                    "h-7 text-xs font-semibold px-3 rounded-lg",
+                    !completed && "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white",
+                  )}
+                >
+                  {completed ? "Replay" : "Start Tour"}
+                </Button>
+              </div>
             </div>
           );
         })}

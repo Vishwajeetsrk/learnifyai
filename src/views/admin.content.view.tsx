@@ -4392,6 +4392,8 @@ function FaqsManager() {
   const [open, setOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [faqSearch, setFaqSearch] = useState("");
+  const [faqCategoryFilter, setFaqCategoryFilter] = useState<string>("all");
   const doAdminAction = useServerFn(adminContentAction);
   const doQuery = useServerFn(adminContentQuery);
 
@@ -4787,6 +4789,38 @@ function FaqsManager() {
         order_index: 65,
         published: true,
       },
+      {
+        question: "How does the wallet work?",
+        answer:
+          "Top up your Learnify wallet from /wallet, then purchase paid courses from the cart in one click. Balances are held in INR.",
+        category: "Billing",
+        order_index: 70,
+        published: true,
+      },
+      {
+        question: "How do I earn a certificate?",
+        answer:
+          "Complete every lesson in a course and pass the final test with 70% or higher. Your certificate is minted automatically and available under Certificates.",
+        category: "Certificates",
+        order_index: 75,
+        published: true,
+      },
+      {
+        question: "Can I become a creator?",
+        answer:
+          "Yes — apply from Apply as Creator. Once approved you can publish courses, run tests, and earn revenue.",
+        category: "Creators",
+        order_index: 80,
+        published: true,
+      },
+      {
+        question: "Are courses free?",
+        answer:
+          "Many starter courses are completely free. Premium courses are priced in INR; preview lessons stay free for everyone.",
+        category: "Pricing",
+        order_index: 85,
+        published: true,
+      },
     ];
     setSaving(true);
     try {
@@ -4807,20 +4841,41 @@ function FaqsManager() {
     }
   };
 
+  const categories = useMemo(() => {
+    const set = new Set<string>(["Pricing", "Plans & Pricing", "Billing", "Certificates", "Creators"]);
+    faqs.forEach((f) => {
+      if (f.category) set.add(f.category);
+    });
+    return Array.from(set);
+  }, [faqs]);
+
+  const filteredFaqs = useMemo(() => {
+    const q = faqSearch.trim().toLowerCase();
+    return faqs.filter((f) => {
+      if (faqCategoryFilter !== "all" && f.category !== faqCategoryFilter) return false;
+      if (!q) return true;
+      return (
+        f.question.toLowerCase().includes(q) ||
+        f.answer.toLowerCase().includes(q) ||
+        f.category.toLowerCase().includes(q)
+      );
+    });
+  }, [faqs, faqSearch, faqCategoryFilter]);
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap justify-between items-center gap-2">
         <p className="text-xs text-muted-foreground">
-          FAQs under <strong>Pricing</strong>, <strong>Plans & Pricing</strong>, <strong>Billing</strong>, <strong>Certificates</strong> &amp; <strong>Creators</strong> automatically sync to the live <code>/pricing</code> Knowledge Base.
+          FAQs under <strong>Pricing</strong>, <strong>Plans &amp; Pricing</strong>, <strong>Billing</strong>, <strong>Certificates</strong> &amp; <strong>Creators</strong> automatically sync to the live <code>/pricing</code> Knowledge Base and <code>/faq</code>.
         </p>
         <div className="flex flex-wrap justify-end gap-2">
           <Button size="sm" variant="outline" onClick={seedPricingFaqs} disabled={saving}>
             {saving ? (
               <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5 mr-1.5 text-[#347A3D]" />
+              <Sparkles className="h-3.5 w-3.5 mr-1.5 text-[#1D4ED8]" />
             )}
-            Seed Pricing FAQs (7)
+            Seed Pricing FAQs (11)
           </Button>
           <Button size="sm" variant="outline" onClick={seedDefaultFaqs} disabled={saving}>
             {saving ? (
@@ -4836,15 +4891,57 @@ function FaqsManager() {
           </Button>
         </div>
       </div>
+
+      {/* Filter & Search Bar */}
+      <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center justify-between">
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setFaqCategoryFilter("all")}
+            className={cn(
+              "px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer",
+              faqCategoryFilter === "all"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-muted/50 text-muted-foreground border-border hover:text-foreground",
+            )}
+          >
+            All ({faqs.length})
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setFaqCategoryFilter(cat)}
+              className={cn(
+                "px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer",
+                faqCategoryFilter === cat
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-muted/50 text-muted-foreground border-border hover:text-foreground",
+              )}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+        <Input
+          value={faqSearch}
+          onChange={(e) => setFaqSearch(e.target.value)}
+          placeholder="Search questions or answers..."
+          className="h-8 text-xs sm:w-56"
+        />
+      </div>
+
       {isLoading ? (
         <div className="flex justify-center py-10">
           <Loader2 className="h-5 w-5 animate-spin" />
         </div>
-      ) : faqs.length === 0 ? (
-        <p className="text-sm text-muted-foreground text-center py-10">No FAQs yet.</p>
+      ) : filteredFaqs.length === 0 ? (
+        <p className="text-sm text-muted-foreground text-center py-10">
+          {faqs.length === 0 ? "No FAQs yet. Click Seed Pricing FAQs (11) to populate." : "No matching FAQs found."}
+        </p>
       ) : (
         <div className="space-y-2">
-          {faqs.map((f) => (
+          {filteredFaqs.map((f) => (
             <div
               key={f.id}
               className="rounded-xl border border-border/60 bg-card p-4 flex items-center justify-between gap-3"

@@ -50,7 +50,7 @@ function FaqPage() {
 
   const liveCards: readonly FaqCard[] =
     dbFaqs && dbFaqs.length > 0
-      ? dbFaqs.slice(0, 12).map((f) => ({
+      ? dbFaqs.slice(0, 24).map((f) => ({
           id: f.id,
           tab: f.category || "General",
           q: f.question,

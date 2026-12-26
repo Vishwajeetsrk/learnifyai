@@ -79,6 +79,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { applyGtagConsent, COOKIE_CONSENT_KEY } from "@/components/CookieConsent";
 
 const inr = (n: number) =>
   new Intl.NumberFormat("en-IN", {
@@ -2632,6 +2633,9 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
+                {/* Cookie & Analytics Preferences Control */}
+                <CookiePreferencesCard />
+
                 <Field label="Website">
                   <Input
                     value={website}
@@ -3723,6 +3727,74 @@ function Toggle({
     <div className="flex items-center justify-between">
       <span className="text-sm">{label}</span>
       <Switch checked={checked} onCheckedChange={onChange} />
+    </div>
+  );
+}
+
+function CookiePreferencesCard() {
+  const [analyticsAccepted, setAnalyticsAccepted] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return localStorage.getItem(COOKIE_CONSENT_KEY) === "accepted";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const onSync = () => {
+      try {
+        setAnalyticsAccepted(localStorage.getItem(COOKIE_CONSENT_KEY) === "accepted");
+      } catch {
+        /* ignore */
+      }
+    };
+    window.addEventListener("learnify-cookie-consent-changed", onSync);
+    return () => window.removeEventListener("learnify-cookie-consent-changed", onSync);
+  }, []);
+
+  const handleToggle = (checked: boolean) => {
+    setAnalyticsAccepted(checked);
+    applyGtagConsent(checked);
+    toast.success(
+      checked
+        ? "Analytics cookies enabled. Preferences saved."
+        : "Non-essential cookies rejected. Essential session cookies remain active.",
+    );
+  };
+
+  return (
+    <div className="sm:col-span-2 p-4 rounded-xl border border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Shield className="h-4 w-4 text-[#1D4ED8] dark:text-[#00A6FB] shrink-0" />
+          <span className="text-xs font-bold text-foreground">
+            Cookie &amp; Analytics Preferences
+          </span>
+          <Badge
+            variant="outline"
+            className={cn(
+              "text-[10px]",
+              analyticsAccepted
+                ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
+                : "bg-muted text-muted-foreground",
+            )}
+          >
+            {analyticsAccepted ? "Accept All" : "Essential Only"}
+          </Badge>
+        </div>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Manage your cookie consent anytime. Essential session cookies stay active for login &amp; Razorpay security; optional analytics can be toggled on or off here.
+        </p>
+      </div>
+      <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+        <span className="text-xs font-semibold text-muted-foreground">Analytics</span>
+        <Switch
+          checked={analyticsAccepted}
+          onCheckedChange={handleToggle}
+          aria-label="Toggle optional analytics cookies"
+        />
+      </div>
     </div>
   );
 }

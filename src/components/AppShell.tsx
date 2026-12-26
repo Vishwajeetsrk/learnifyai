@@ -272,15 +272,18 @@ function SidebarNavSection({
           isActive: active,
         };
 
+        const tourId = `nav-${item.to.replace(/^\/+/, "").split("/")[0] || "dashboard"}`;
+
         return (
-          <SidebarLink
-            key={item.to}
-            link={linkItem}
-            onClick={onMobileNavigate}
-            trailing={
-              active ? <ChevronRight className="h-3.5 w-3.5 text-primary/60 shrink-0" /> : null
-            }
-          />
+          <div key={item.to} data-tour={tourId}>
+            <SidebarLink
+              link={linkItem}
+              onClick={onMobileNavigate}
+              trailing={
+                active ? <ChevronRight className="h-3.5 w-3.5 text-primary/60 shrink-0" /> : null
+              }
+            />
+          </div>
         );
       })}
     </div>
