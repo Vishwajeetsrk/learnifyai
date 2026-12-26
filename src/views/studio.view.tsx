@@ -390,13 +390,18 @@ export default function StudioPage() {
   };
 
   const coursesQuery = useQuery({
-    enabled: isCreator,
-    queryKey: ["studio-courses"],
+    enabled: isCreator && !!user,
+    queryKey: ["studio-courses", user?.id, isAdmin],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("courses")
         .select("*")
         .order("created_at", { ascending: false });
+      // Strictly isolate Creator Studio catalog: non-admins only see & manage their own courses
+      if (!isAdmin && user?.id) {
+        query = query.eq("created_by", user.id);
+      }
+      const { data, error } = await query;
       if (error) throw error;
       return (data ?? []) as Course[];
     },
@@ -463,8 +468,10 @@ export default function StudioPage() {
   }
 
   async function deleteCourse() {
-    if (!deletingCourse) return;
-    const { error } = await supabase.from("courses").delete().eq("id", deletingCourse.id);
+    if (!deletingCourse || !user) return;
+    let q = supabase.from("courses").delete().eq("id", deletingCourse.id);
+    if (!isAdmin) q = q.eq("created_by", user.id);
+    const { error } = await q;
     if (error) return toast.error(error.message);
     toast.success("Course deleted");
     setDeletingCourse(null);
@@ -472,6 +479,7 @@ export default function StudioPage() {
   }
 
   async function togglePublish(c: Course) {
+    if (!user) return;
     if (!c.published) {
       try {
         const issues = await getCourseVideoIssues(c.id);
@@ -486,10 +494,12 @@ export default function StudioPage() {
         return toast.error(e?.message ?? "Could not validate lesson videos");
       }
     }
-    const { error } = await supabase
+    let q = supabase
       .from("courses")
       .update({ published: !c.published })
       .eq("id", c.id);
+    if (!isAdmin) q = q.eq("created_by", user.id);
+    const { error } = await q;
     if (error) return toast.error(error.message);
     toast.success(c.published ? "Unpublished" : "Published");
     qc.invalidateQueries({ queryKey: ["studio-courses"] });

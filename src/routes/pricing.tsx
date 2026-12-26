@@ -49,6 +49,13 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { FaqDrawer, type FaqCard } from "@/components/ui/faq-drawer";
 import { getPublicFaqs } from "@/lib/admin-content.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -376,6 +383,8 @@ function PricingPage() {
   const [faqCategory, setFaqCategory] = useState<string | null>(null);
   const [couponCode, setCouponCode] = useState("");
   const [legalAccepted, setLegalAccepted] = useState(false);
+  const [confirmPlan, setConfirmPlan] = useState<Plan | null>(null);
+  const [cancellingSub, setCancellingSub] = useState(false);
 
   useEffect(() => {
     if (coupon) {
@@ -530,27 +539,33 @@ function PricingPage() {
         .from("user_subscriptions")
         .select("*, plan:pricing_plans(*)")
         .eq("user_id", user!.id)
-        .eq("status", "active")
+        .in("status", ["active", "cancellation_scheduled"])
         .maybeSingle();
       return data || null;
     },
   });
 
-  const handleSubscribe = async (planId: string) => {
+  const openConfirmModal = (planId: string) => {
+    const matched = (tiers || DEFAULT_TIERS).find((t) => t.id === planId);
+    if (!matched) return;
+    if (!user) {
+      toast.info("Sign in first to review your plan and proceed safely.");
+      navigate({ to: "/login" });
+      return;
+    }
+    setConfirmPlan(matched);
+  };
+
+  const handleSubscribe = async (planId: string, acceptBypass = false) => {
     if (!user) {
       navigate({ to: "/login" });
       return;
     }
-    if (!legalAccepted) {
-      toast.error("Please agree to the Terms & Conditions and Cancellation Policy to proceed.");
-      const el = document.getElementById("pricing-terms-checkbox");
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-        el.classList.add("ring-2", "ring-primary", "animate-pulse");
-        setTimeout(() => el.classList.remove("ring-2", "ring-primary", "animate-pulse"), 2500);
-      }
+    if (!legalAccepted && !acceptBypass) {
+      toast.error("Please accept the Terms & Cancellation Policy inside the confirmation popup first.");
       return;
     }
+    if (loadingPlan !== null) return; // Prevent double-click duplicate orders on client
     setLoadingPlan(planId);
     try {
       const checkout = await doInitiateCheckout({
@@ -622,6 +637,7 @@ function PricingPage() {
               },
             });
             if (verified.success) {
+              setConfirmPlan(null);
               toast.success("Payment verified! Subscription active.");
               qc.invalidateQueries({ queryKey: ["my-subscription"] });
               navigate({ to: "/pricing", search: { subscribe: "ok" } as any });
@@ -658,12 +674,17 @@ function PricingPage() {
   };
 
   const handleCancel = async () => {
+    if (cancellingSub) return;
+    setCancellingSub(true);
     try {
       const res = await doCancel({ data: {} });
       toast.success(res.message || "Subscription cancellation scheduled.");
+      setConfirmPlan(null);
       qc.invalidateQueries({ queryKey: ["my-subscription"] });
     } catch (e: any) {
       toast.error(e?.message || "Cancel failed");
+    } finally {
+      setCancellingSub(false);
     }
   };
 
@@ -986,6 +1007,53 @@ function PricingPage() {
                 </div>
               </div>
 
+              {/* Active Subscription Status & 1-Click Cancel Bar */}
+              {currentSub.data && (
+                <div className="max-w-3xl mx-auto mb-6 rounded-2xl border border-[#1D4ED8]/30 bg-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Crown className="h-4 w-4 text-[#1D4ED8] dark:text-[#00A6FB]" />
+                      <span className="font-display font-bold text-sm">
+                        Current Plan: {currentSub.data?.plan?.name || "Active"}
+                      </span>
+                      <Badge
+                        variant={currentSub.data.status === "active" ? "default" : "secondary"}
+                        className="text-[10px]"
+                      >
+                        {currentSub.data.status === "cancellation_scheduled"
+                          ? "Cancellation Scheduled"
+                          : "Active · Auto-Renew On"}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {currentSub.data.status === "cancellation_scheduled"
+                        ? `Your benefits stay active until ${new Date(currentSub.data.current_period_end).toLocaleDateString("en-IN")} with zero further charges.`
+                        : `Valid through ${new Date(currentSub.data.current_period_end).toLocaleDateString("en-IN")}. Cancel auto-renewal anytime in 1 click.`}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button asChild size="sm" variant="outline" className="h-9 text-xs">
+                      <Link to="/settings">Billing &amp; Invoices</Link>
+                    </Button>
+                    {currentSub.data.status === "active" && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={cancellingSub}
+                        onClick={handleCancel}
+                        className="h-9 text-xs text-destructive hover:text-destructive border-destructive/30"
+                      >
+                        {cancellingSub ? (
+                          <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+                        ) : null}
+                        Cancel Renewal
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Thermal Receipt Ledger Primary Presentation */}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-primary/10 border border-primary/30 shadow-xs">
@@ -1021,12 +1089,208 @@ function PricingPage() {
                       const matched = (tiers || DEFAULT_TIERS).find((t) => t.id === plan.id);
                       if (matched) {
                         setBillingCycle(period);
-                        handleSubscribe(matched.id);
+                        openConfirmModal(matched.id);
                       }
                     }}
                   />
                 </div>
               </div>
+
+              {/* How Cancellation & Protection Works — Visual User Guide */}
+              <div className="rounded-2xl border border-border/70 bg-card/80 p-5 sm:p-6 mb-8">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div className="flex items-center gap-2">
+                    <Shield className="h-4 w-4 text-[#1D4ED8] dark:text-[#00A6FB]" />
+                    <h3 className="font-display font-bold text-sm sm:text-base">
+                      Subscription Protection, Anti-Duplicate Billing &amp; How to Cancel
+                    </h3>
+                  </div>
+                  <Link to="/docs" className="text-xs font-semibold text-primary hover:underline">
+                    Full Billing Guide &rarr;
+                  </Link>
+                </div>
+                <div className="grid sm:grid-cols-3 gap-3 text-xs">
+                  <div className="rounded-xl border bg-background/70 p-3.5 space-y-1.5">
+                    <div className="flex items-center gap-2 font-semibold text-foreground">
+                      <Lock className="h-4 w-4 text-[#1D4ED8] shrink-0" />
+                      <span>1. Verified &amp; Anti-Duplicate</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      Every payment requires HMAC signature verification and a unique Razorpay payment lock. Active plans block accidental duplicate charges automatically.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border bg-background/70 p-3.5 space-y-1.5">
+                    <div className="flex items-center gap-2 font-semibold text-foreground">
+                      <X className="h-4 w-4 text-rose-500 shrink-0" />
+                      <span>2. Cancel in 1 Click Anytime</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      Open <strong>Settings &rarr; Billing</strong> or this page&apos;s top banner and click <strong>Cancel Renewal</strong>. Access stays active until cycle end.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border bg-background/70 p-3.5 space-y-1.5">
+                    <div className="flex items-center gap-2 font-semibold text-foreground">
+                      <Receipt className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span>3. Instant GST Tax Invoice</span>
+                    </div>
+                    <p className="text-muted-foreground leading-relaxed">
+                      Includes itemized 18% GST (CGST 9% + SGST 9%, SAC 998431) PDF receipt + eligible refund coverage under our policy.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Checkout Plan Review + Terms Confirmation Popup */}
+              <Dialog open={Boolean(confirmPlan)} onOpenChange={(o) => !o && setConfirmPlan(null)}>
+                <DialogContent className="w-[calc(100vw-1rem)] max-w-lg max-h-[92dvh] overflow-y-auto p-0 rounded-2xl border bg-card shadow-2xl">
+                  {confirmPlan && (() => {
+                    const isFree = confirmPlan.price_inr <= 0;
+                    const cyclePrice = isFree
+                      ? 0
+                      : billingCycle === "yearly"
+                        ? (confirmPlan.yearly_price ?? Math.round(confirmPlan.price_inr * 10))
+                        : confirmPlan.price_inr;
+                    const taxable = Math.round((cyclePrice / 1.18) * 100) / 100;
+                    const gstAmt = Math.round((cyclePrice - taxable) * 100) / 100;
+                    const alreadySamePlan =
+                      !isFree &&
+                      currentSub.data?.status === "active" &&
+                      currentSub.data?.plan_id === confirmPlan.id;
+
+                    return (
+                      <>
+                        <div className="bg-gradient-to-r from-[#0A1128] via-[#1D4ED8] to-[#0284C7] p-5 text-white">
+                          <DialogHeader className="text-left space-y-1">
+                            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-sky-200">
+                              <Shield className="h-3.5 w-3.5" />
+                              <span>Secure Razorpay Checkout Confirmation</span>
+                            </div>
+                            <DialogTitle className="text-lg font-display font-bold text-white">
+                              {confirmPlan.name} Plan ({billingCycle === "yearly" ? "Yearly" : "Monthly"})
+                            </DialogTitle>
+                            <DialogDescription className="text-xs text-sky-100/90">
+                              Review pricing, 18% GST breakdown, and cancellation policy before continuing.
+                            </DialogDescription>
+                          </DialogHeader>
+                        </div>
+
+                        <div className="p-5 space-y-4">
+                          {/* Itemized Breakdown */}
+                          <div className="rounded-xl border bg-muted/30 p-3.5 space-y-2 text-xs">
+                            <div className="flex justify-between">
+                              <span className="text-muted-foreground">Plan Access ({confirmPlan.ai_credits_monthly?.toLocaleString() || "100"} AI Credits/mo)</span>
+                              <span className="font-semibold">₹{taxable.toLocaleString("en-IN")}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-muted-foreground">GST (18% · CGST 9% + SGST 9% · SAC 998431)</span>
+                              <span className="font-semibold">₹{gstAmt.toLocaleString("en-IN")}</span>
+                            </div>
+                            {couponCode && (
+                              <div className="flex justify-between text-emerald-600 font-medium">
+                                <span>Coupon Applied (Verified on Server)</span>
+                                <span className="font-mono">{couponCode}</span>
+                              </div>
+                            )}
+                            <div className="border-t pt-2 flex justify-between text-sm font-bold">
+                              <span>Total Payable (Incl. GST)</span>
+                              <span className="text-[#1D4ED8] dark:text-[#00A6FB]">
+                                {isFree ? "₹0 (Free)" : `₹${cyclePrice.toLocaleString("en-IN")}`}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Coupon inline edit */}
+                          {!isFree && (
+                            <div className="flex items-center gap-2">
+                              <Tag className="h-4 w-4 text-muted-foreground shrink-0" />
+                              <input
+                                type="text"
+                                value={couponCode}
+                                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                                placeholder="Coupon code (optional)"
+                                className="flex-1 h-9 px-3 rounded-lg border bg-background text-xs focus:outline-none focus:ring-2 focus:ring-primary/30"
+                              />
+                            </div>
+                          )}
+
+                          {/* Anti-Duplicate Warning if already subscribed */}
+                          {alreadySamePlan && (
+                            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs space-y-2">
+                              <div className="font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                                <Shield className="h-4 w-4 shrink-0" />
+                                Active Plan Detected — Duplicate Checkout Blocked
+                              </div>
+                              <p className="text-muted-foreground">
+                                You already have an active subscription to <strong>{confirmPlan.name}</strong> until{" "}
+                                {new Date(currentSub.data.current_period_end).toLocaleDateString("en-IN")}.
+                              </p>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={cancellingSub}
+                                onClick={handleCancel}
+                                className="text-xs text-destructive border-destructive/30"
+                              >
+                                Cancel Auto-Renewal Instead
+                              </Button>
+                            </div>
+                          )}
+
+                          {/* Visual Cancellation Quick Guide */}
+                          <div className="rounded-xl border bg-background p-3 text-[11px] text-muted-foreground space-y-1">
+                            <div className="font-semibold text-foreground flex items-center gap-1.5">
+                              <Receipt className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                              How Cancel &amp; Refund Works
+                            </div>
+                            <p>
+                              Cancel auto-renewal in 1 click anytime from <strong>Settings &rarr; Billing</strong> or on this Pricing page. Access continues until period end with instant GST PDF receipt.
+                            </p>
+                          </div>
+
+                          {/* Terms Agreement right before Pay */}
+                          <ContextualLegalNotice
+                            context="checkout"
+                            requireExplicitAcceptance
+                            checked={legalAccepted}
+                            onAccepted={(val) => setLegalAccepted(val ?? true)}
+                          />
+
+                          <div className="flex flex-col-reverse sm:flex-row gap-2 pt-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="flex-1"
+                              onClick={() => setConfirmPlan(null)}
+                            >
+                              Back
+                            </Button>
+                            {!alreadySamePlan && (
+                              <Button
+                                type="button"
+                                disabled={!legalAccepted || loadingPlan !== null}
+                                onClick={() => handleSubscribe(confirmPlan.id)}
+                                className="flex-1 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold gap-1.5"
+                              >
+                                {loadingPlan === confirmPlan.id ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <CreditCard className="h-4 w-4" />
+                                )}
+                                {loadingPlan === confirmPlan.id
+                                  ? "Connecting Razorpay..."
+                                  : isFree
+                                    ? "Activate Free Plan"
+                                    : `Accept & Pay ₹${cyclePrice.toLocaleString("en-IN")}`}
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </DialogContent>
+              </Dialog>
 
               {/* Enterprise Full-Width Institutional Card */}
               {(() => {

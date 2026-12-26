@@ -1,7 +1,20 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Sparkles, CheckCircle2, Clock, XCircle, Camera, X } from "lucide-react";
+import {
+  Loader2,
+  Sparkles,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  Camera,
+  X,
+  ShieldCheck,
+  Lock,
+  BookOpen,
+  IndianRupee,
+  FolderSync,
+} from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/hooks/use-auth";
@@ -105,14 +118,56 @@ function ApplyCreator() {
 
   return (
     <AppShell>
-      <div className="px-4 md:px-10 py-10 max-w-2xl">
-        <div className="text-xs uppercase tracking-widest text-primary font-medium">
-          Creator Program
+      <div className="px-4 md:px-10 py-10 max-w-3xl space-y-6">
+        <div>
+          <div className="text-xs uppercase tracking-widest text-primary font-medium">
+            Creator Program
+          </div>
+          <h1 className="mt-1 text-3xl font-display font-semibold">Become a Learnify Creator</h1>
+          <p className="text-muted-foreground mt-2">
+            Publish structured courses, sync your isolated Google Drive folders, and earn from every paid enrollment.
+          </p>
         </div>
-        <h1 className="mt-1 text-3xl font-display font-semibold">Become a Learnify Creator</h1>
-        <p className="text-muted-foreground mt-2">
-          Publish premium courses, earn from every enrollment, and reach thousands of learners.
-        </p>
+
+        {/* Creator Rules, Requirements & Isolation Guide */}
+        <div className="rounded-2xl border bg-card/85 p-5 space-y-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display font-semibold text-base flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-[#1D4ED8]" /> Creator Program Rules, Requirements &amp; Dashboard Separation
+            </h2>
+            <Link to="/docs" className="text-xs font-semibold text-primary hover:underline">
+              Read Creator Guide &rarr;
+            </Link>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3 text-xs">
+            <div className="rounded-xl border bg-background/70 p-3.5 space-y-1.5">
+              <div className="font-semibold text-foreground flex items-center gap-1.5">
+                <BookOpen className="h-3.5 w-3.5 text-[#1D4ED8]" /> Course Quality Requirements
+              </div>
+              <ul className="space-y-1 text-muted-foreground">
+                <li>• Original syllabus with working lesson video URLs (Drive / YouTube / R2)</li>
+                <li>• Final assessment MCQs (70% passing rule for QR certificates)</li>
+                <li>• Zero pirated, scraped, or misleading course content</li>
+              </ul>
+            </div>
+            <div className="rounded-xl border bg-background/70 p-3.5 space-y-1.5">
+              <div className="font-semibold text-foreground flex items-center gap-1.5">
+                <IndianRupee className="h-3.5 w-3.5 text-emerald-600" /> Earnings &amp; Role Separation
+              </div>
+              <ul className="space-y-1 text-muted-foreground">
+                <li>• 70% share (Free Tier) / 80% share (Verified Tier) via Razorpay</li>
+                <li>• Separate <strong>Creator Hub (/creator)</strong> &amp; <strong>Studio (/studio)</strong></li>
+                <li>• Strict isolation: zero access to other creators or student accounts</li>
+              </ul>
+            </div>
+          </div>
+          <div className="rounded-xl border border-[#1D4ED8]/20 bg-[#1D4ED8]/5 p-3 text-xs text-muted-foreground flex items-start gap-2">
+            <FolderSync className="h-4 w-4 text-[#1D4ED8] shrink-0 mt-0.5" />
+            <span>
+              <strong className="text-foreground">Private Google Drive Sync after approval:</strong> Connect only your own Google Drive under <code className="font-mono">drive.file</code> scope — Learnify auto-creates &amp; renames folders inside <strong>Learnify AI Courses/</strong> without ever touching your personal Drive files.
+            </span>
+          </div>
+        </div>
 
         {appQuery.isLoading ? (
           <div className="mt-8 rounded-2xl border border-border/70 bg-card p-6 space-y-4">

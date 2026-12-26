@@ -45,6 +45,26 @@ export const initiateCheckout = createServerFn({ method: "POST" })
     const yearlyPriceInr = Number(dbPlan?.yearly_price ?? priceInr * 10);
     const baseAmount = data.billingCycle === "yearly" ? yearlyPriceInr : priceInr;
 
+    // 1b. Duplicate Paid Subscription Guard (prevents double billing the same active plan)
+    if (baseAmount > 0) {
+      const { data: existingSub } = await (supabaseAdmin as any)
+        .from("user_subscriptions")
+        .select("plan_id, status, current_period_end")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (
+        existingSub?.status === "active" &&
+        existingSub.plan_id === data.planId &&
+        existingSub.current_period_end &&
+        new Date(existingSub.current_period_end) > new Date()
+      ) {
+        throw new Error(
+          "You already have an active subscription to this plan. Manage or cancel it in Settings -> Billing before purchasing again.",
+        );
+      }
+    }
+
     // 2. Free Plan: Immediate Free Activation (Invariant 9: 100 credits/mo)
     if (baseAmount <= 0) {
       const periodEnd = new Date();
@@ -92,9 +112,39 @@ export const initiateCheckout = createServerFn({ method: "POST" })
     const customerName = profile?.full_name || "Learner";
     const customerPhone = "";
 
-    // 4. Calculate Final Amount (Check for student verification discount)
+    // 4. Calculate Authoritative Final Amount (Server Coupon + Student Verification)
     let finalAmount = baseAmount;
-    let appliedCoupon = data.couponCode?.toUpperCase();
+    let appliedCoupon = data.couponCode?.trim().toUpperCase();
+
+    if (appliedCoupon) {
+      try {
+        const { data: couponRow } = await (supabaseAdmin as any)
+          .from("coupons")
+          .select("code, discount_percent, discount_inr, active, valid_until, expires_at")
+          .eq("code", appliedCoupon)
+          .eq("active", true)
+          .maybeSingle();
+
+        if (couponRow) {
+          const expiry = couponRow.expires_at || couponRow.valid_until;
+          const notExpired = !expiry || new Date(expiry) > new Date();
+          if (notExpired) {
+            if (Number(couponRow.discount_percent) > 0) {
+              const pct = Math.min(90, Math.max(1, Number(couponRow.discount_percent)));
+              finalAmount = Math.max(1, Math.round(baseAmount * (1 - pct / 100)));
+            } else if (Number(couponRow.discount_inr) > 0) {
+              finalAmount = Math.max(1, baseAmount - Number(couponRow.discount_inr));
+            }
+          } else {
+            appliedCoupon = undefined;
+          }
+        } else {
+          appliedCoupon = undefined;
+        }
+      } catch {
+        appliedCoupon = undefined;
+      }
+    }
 
     const { data: studentCheck } = await (supabaseAdmin as any)
       .from("profiles")
@@ -261,14 +311,27 @@ export const verifyClientPayment = createServerFn({ method: "POST" })
           Authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`,
         },
       });
-      if (pmtRes.ok) {
-        const pmt = await pmtRes.json();
-        if (pmt.status && !["captured", "authorized"].includes(String(pmt.status).toLowerCase())) {
-          throw new Error(`Payment not completed (Razorpay status: ${pmt.status}).`);
+      if (!pmtRes.ok) {
+        throw new Error("Unable to verify payment with Razorpay API. Fake or unconfirmed payment rejected.");
+      }
+      const pmt = await pmtRes.json();
+      if (pmt.currency && String(pmt.currency).toUpperCase() !== "INR") {
+        throw new Error(`Invalid payment currency (${pmt.currency}). INR expected.`);
+      }
+      if (!pmt.status || !["captured", "authorized"].includes(String(pmt.status).toLowerCase())) {
+        throw new Error(`Payment not completed (Razorpay status: ${pmt.status || "unknown"}).`);
+      }
+      // Prevent cross-user payment replay
+      if (pmt.notes?.userId && String(pmt.notes.userId) !== context.userId) {
+        throw new Error("Security violation: payment owner does not match authenticated user.");
+      }
+      if (typeof pmt.amount === "number" && pmt.amount > 0) {
+        const minAcceptableAmount = Math.max(1, Math.round(verifiedAmountInr * 0.1));
+        const paidInr = Math.round(pmt.amount) / 100;
+        if (paidInr < minAcceptableAmount) {
+          throw new Error("Payment amount mismatch detected against server plan price.");
         }
-        if (typeof pmt.amount === "number" && pmt.amount > 0) {
-          verifiedAmountInr = Math.round(pmt.amount) / 100;
-        }
+        verifiedAmountInr = paidInr;
       }
     }
 

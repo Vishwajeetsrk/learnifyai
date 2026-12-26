@@ -1,6 +1,21 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useState, useRef } from "react";
-import { Compass, Send, CheckCircle2, Loader2, Camera, X, Upload } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Compass,
+  Send,
+  CheckCircle2,
+  Loader2,
+  Camera,
+  X,
+  Upload,
+  ShieldCheck,
+  Clock,
+  XCircle,
+  IndianRupee,
+  Lock,
+  Calendar,
+} from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,8 +34,9 @@ export const Route = createFileRoute("/_authenticated/apply-coach")({
 const RATE_PRESETS = [0, 49, 99, 199, 299, 399, 499];
 
 function ApplyCoachPage() {
-  const { user } = useAuth();
+  const { user, isCoach } = useAuth();
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
@@ -33,6 +49,22 @@ function ApplyCoachPage() {
     bio: "",
     linkedinUrl: "",
     sampleVideoUrl: "",
+  });
+
+  const existingCoachApp = useQuery({
+    enabled: !!user,
+    queryKey: ["coach-app-status", user?.id],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("creator_applications")
+        .select("*")
+        .eq("user_id", user!.id)
+        .ilike("motivation", "%[COACH APPLICATION]%")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      return data || null;
+    },
   });
 
   const update = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -75,6 +107,7 @@ function ApplyCoachPage() {
       });
       if (error) throw error;
       setSubmitted(true);
+      qc.invalidateQueries({ queryKey: ["coach-app-status"] });
       toast.success("Coach application submitted successfully!");
     } catch (err: any) {
       toast.error(err.message || "Failed to submit application");
@@ -85,21 +118,84 @@ function ApplyCoachPage() {
 
   return (
     <AppShell>
-      <div className="max-w-3xl mx-auto px-4 py-12">
-        {submitted ? (
+      <div className="max-w-3xl mx-auto px-4 py-10 space-y-6">
+        {/* Coach Rules, Eligibility & Dashboard Isolation Guide */}
+        <div className="rounded-2xl border bg-card/85 p-5 space-y-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display font-semibold text-base flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-[#FF8A45]" /> Coach Program Rules, Requirements &amp; Dashboard Isolation
+            </h2>
+            <Link to="/docs" className="text-xs font-semibold text-primary hover:underline">
+              Read Coach Guide &rarr;
+            </Link>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3 text-xs">
+            <div className="rounded-xl border bg-background/70 p-3.5 space-y-1.5">
+              <div className="font-semibold text-foreground flex items-center gap-1.5">
+                <Calendar className="h-3.5 w-3.5 text-[#1D4ED8]" /> Coach Eligibility &amp; SLA
+              </div>
+              <ul className="space-y-1 text-muted-foreground">
+                <li>• Verifiable real-world engineering/design/product track record</li>
+                <li>• Set own availability slots (Google Meet / Zoom) &amp; honor bookings</li>
+                <li>• Keep session notes &amp; student roadmaps confidential inside Learnify</li>
+              </ul>
+            </div>
+            <div className="rounded-xl border bg-background/70 p-3.5 space-y-1.5">
+              <div className="font-semibold text-foreground flex items-center gap-1.5">
+                <IndianRupee className="h-3.5 w-3.5 text-emerald-600" /> Compensation &amp; Account Safety
+              </div>
+              <ul className="space-y-1 text-muted-foreground">
+                <li>• Offer free 15m discovery calls or ₹49–₹499/hr sessions (80% split)</li>
+                <li>• Isolated <strong>Coach Console (/coaching)</strong> separated from Student &amp; Creator</li>
+                <li>• You can only view your own bookings &amp; availability — zero cross-access</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        {(submitted || existingCoachApp.data || isCoach) ? (
           <Card className="text-center p-8">
             <CardContent className="space-y-4 pt-6">
-              <div className="mx-auto w-12 h-12 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500">
-                <CheckCircle2 className="h-6 w-6" />
-              </div>
-              <h2 className="text-2xl font-bold">Application Received!</h2>
-              <p className="text-muted-foreground max-w-md mx-auto">
-                Thank you for applying to join Learnify AI as an expert Coach. Our team will review
-                your application within 24–48 hours.
-              </p>
-              <Button onClick={() => navigate({ to: "/dashboard" })} className="mt-4">
-                Back to Dashboard
-              </Button>
+              {isCoach || existingCoachApp.data?.status === "approved" ? (
+                <>
+                  <div className="mx-auto w-12 h-12 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+                    <CheckCircle2 className="h-6 w-6" />
+                  </div>
+                  <h2 className="text-2xl font-bold">Coach Access Approved!</h2>
+                  <p className="text-muted-foreground max-w-md mx-auto">
+                    Your Coach role is active. Configure your availability, rates, and 1:1 sessions inside your isolated Coach Console.
+                  </p>
+                  <Button onClick={() => navigate({ to: "/coaching" })} className="mt-2">
+                    Open Coach Console
+                  </Button>
+                </>
+              ) : existingCoachApp.data?.status === "rejected" ? (
+                <>
+                  <div className="mx-auto w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center text-destructive">
+                    <XCircle className="h-6 w-6" />
+                  </div>
+                  <h2 className="text-2xl font-bold">Application Not Accepted</h2>
+                  <p className="text-muted-foreground max-w-md mx-auto">
+                    {existingCoachApp.data?.admin_notes || "Your previous coach application wasn't approved at this time."}
+                  </p>
+                  <Button onClick={() => navigate({ to: "/dashboard" })} variant="outline" className="mt-2">
+                    Back to Dashboard
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <div className="mx-auto w-12 h-12 rounded-full bg-amber-500/10 flex items-center justify-center text-amber-500">
+                    <Clock className="h-6 w-6" />
+                  </div>
+                  <h2 className="text-2xl font-bold">Coach Application Pending Review</h2>
+                  <p className="text-muted-foreground max-w-md mx-auto">
+                    Your coach application is currently under Admin review (typically 24–48 hours). You cannot submit duplicate requests while pending.
+                  </p>
+                  <Button onClick={() => navigate({ to: "/dashboard" })} className="mt-2">
+                    Back to Dashboard
+                  </Button>
+                </>
+              )}
             </CardContent>
           </Card>
         ) : (

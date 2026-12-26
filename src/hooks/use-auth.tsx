@@ -14,6 +14,7 @@ interface AuthContextValue {
   hasRole: (role: AppRole) => boolean;
   isAdmin: boolean;
   isCreator: boolean;
+  isCoach: boolean;
   signOut: () => Promise<void>;
 }
 
@@ -144,6 +145,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin: roles.includes("super_admin") || roles.includes("admin"),
       isCreator:
         roles.includes("super_admin") || roles.includes("admin") || roles.includes("creator"),
+      isCoach:
+        roles.includes("super_admin") || roles.includes("admin") || roles.includes("coach"),
       signOut: async () => {
         currentUserIdRef.current = null;
         loadedRolesUserIdRef.current = null;
@@ -165,6 +168,7 @@ const emptyAuthContext: AuthContextValue = {
   hasRole: () => false,
   isAdmin: false,
   isCreator: false,
+  isCoach: false,
   signOut: async () => {},
 };
 

@@ -50,7 +50,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 function DashboardPage() {
   const { t } = useTranslation();
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isCreator, isCoach } = useAuth();
   const qc = useQueryClient();
   const name = (user?.user_metadata?.full_name as string) ?? user?.email?.split("@")[0] ?? "there";
   const [brokenImgs, setBrokenImgs] = useState<Set<string>>(new Set());
@@ -554,6 +554,103 @@ function DashboardPage() {
         {/* Available Product Tours */}
         <div className="mt-6">
           <TourChecklist />
+        </div>
+
+        {/* Distinct Role Workspaces & Creator/Coach Applications */}
+        <div className="mt-8 rounded-2xl border bg-card/85 p-5 sm:p-6 shadow-card space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                Isolated Role Workspaces
+              </div>
+              <h2 className="font-display text-lg sm:text-xl font-semibold">
+                Student, Creator &amp; Coach Programs
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Each role has its own strict boundary — Creators only edit their own courses &amp; Drive folders, and Coaches only access their own 1:1 bookings &amp; payouts.
+              </p>
+            </div>
+            <Link to="/docs" className="text-xs font-semibold text-primary hover:underline">
+              Compare Rules &amp; Payouts &rarr;
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {/* Student Dashboard Card */}
+            <div className="rounded-xl border border-[#1D4ED8]/25 bg-[#1D4ED8]/5 p-4 flex flex-col justify-between gap-3">
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="font-display font-bold text-sm text-foreground flex items-center gap-1.5">
+                    <GraduationCap className="h-4 w-4 text-[#1D4ED8]" /> Student Dashboard
+                  </span>
+                  <Badge className="text-[10px] bg-[#1D4ED8] text-white">Active</Badge>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Track your enrolled courses, daily XP streaks, AI tutor credits, career roadmaps, and QR-verified certificates.
+                </p>
+              </div>
+              <Button asChild size="sm" variant="outline" className="w-full text-xs">
+                <Link to="/courses">Browse Courses</Link>
+              </Button>
+            </div>
+
+            {/* Creator Hub / Apply as Creator */}
+            <div className="rounded-xl border border-border bg-background/70 p-4 flex flex-col justify-between gap-3">
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="font-display font-bold text-sm text-foreground flex items-center gap-1.5">
+                    <BarChart3 className="h-4 w-4 text-[#00A6FB]" /> Creator Dashboard
+                  </span>
+                  <Badge variant={isCreator ? "default" : "outline"} className="text-[10px]">
+                    {isCreator ? "Approved" : "70%–80% Split"}
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Build courses, run MCQ assessments, sync your private Google Drive course folders, and withdraw Razorpay earnings.
+                </p>
+              </div>
+              {isCreator ? (
+                <div className="flex gap-2">
+                  <Button asChild size="sm" className="flex-1 text-xs">
+                    <Link to="/creator">Creator Hub</Link>
+                  </Button>
+                  <Button asChild size="sm" variant="outline" className="flex-1 text-xs">
+                    <Link to="/studio">Open Studio</Link>
+                  </Button>
+                </div>
+              ) : (
+                <Button asChild size="sm" variant="outline" className="w-full text-xs border-[#00A6FB]/40 text-[#0284C7] dark:text-[#00A6FB] hover:bg-[#00A6FB]/10">
+                  <Link to="/apply-creator">Apply as Creator</Link>
+                </Button>
+              )}
+            </div>
+
+            {/* Coach Dashboard / Apply as Coach */}
+            <div className="rounded-xl border border-border bg-background/70 p-4 flex flex-col justify-between gap-3">
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="font-display font-bold text-sm text-foreground flex items-center gap-1.5">
+                    <Users className="h-4 w-4 text-[#FF8A45]" /> Coach Dashboard
+                  </span>
+                  <Badge variant={isCoach ? "default" : "outline"} className="text-[10px]">
+                    {isCoach ? "Approved" : "80% Mentorship Split"}
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Host 1-on-1 paid/discovery sessions, manage Meet/Zoom slots, message mentees, and build custom client roadmaps.
+                </p>
+              </div>
+              {isCoach ? (
+                <Button asChild size="sm" className="w-full text-xs">
+                  <Link to="/coaching">Open Coach Console</Link>
+                </Button>
+              ) : (
+                <Button asChild size="sm" variant="outline" className="w-full text-xs border-[#FF8A45]/40 text-[#D9601A] dark:text-[#FF8A45] hover:bg-[#FF8A45]/10">
+                  <Link to="/apply-coach">Apply as Coach</Link>
+                </Button>
+              )}
+            </div>
+          </div>
         </div>
 
         {isAdmin && (
