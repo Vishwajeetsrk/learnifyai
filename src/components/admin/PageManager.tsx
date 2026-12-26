@@ -582,6 +582,62 @@ function BlockEditor({ page, onClose }: { page: WcmsPage; onClose: () => void })
     setBlocks(arr.map((b, i) => ({ ...b, sort_order: i })));
   };
 
+  const seedStarterBlocks = () => {
+    const starter: WcmsBlock[] = [
+      {
+        id: `crypto-${Date.now()}-1`,
+        page_id: page.id,
+        block_type: "hero",
+        label: `${page.title} Hero`,
+        sort_order: 0,
+        visible: true,
+        content: {
+          heading: page.title || "Learnify AI",
+          subheading:
+            page.description ||
+            "AI-native engineering education, Career OS tools, and verified QR credentials.",
+          background_color: "#0A1128",
+          text_color: "#FFFFFF",
+          cta_text: "Explore Platform",
+          cta_url: "/courses",
+        },
+      },
+      {
+        id: `crypto-${Date.now()}-2`,
+        page_id: page.id,
+        block_type: "features",
+        label: "Core Capabilities",
+        sort_order: 1,
+        visible: true,
+        content: {
+          columns: 3,
+          items: [
+            { title: "AI Career OS", description: "Resume ATS, Interview Studio & Skill Roadmaps", icon: "Sparkles" },
+            { title: "Verified Certificates", description: "Cryptographic QR credentials with 1-click LinkedIn", icon: "Award" },
+            { title: "Razorpay GST Billing", description: "Instant 18% GST SAC 998431 tax invoices", icon: "ShieldCheck" },
+          ],
+        },
+      },
+      {
+        id: `crypto-${Date.now()}-3`,
+        page_id: page.id,
+        block_type: "cta",
+        label: "Bottom Conversion CTA",
+        sort_order: 2,
+        visible: true,
+        content: {
+          heading: "Ready to build with Learnify AI?",
+          subheading: "Start free with 100 monthly AI credits or compare Career Pro tiers.",
+          button_text: "View Pricing Plans",
+          button_url: "/pricing",
+          background_color: "#1D4ED8",
+        },
+      },
+    ];
+    setBlocks(starter);
+    toast.success("Starter blocks loaded — click Save Blocks to publish to /p/" + page.slug);
+  };
+
   const saveAll = async () => {
     setSaving(true);
     try {
@@ -627,9 +683,19 @@ function BlockEditor({ page, onClose }: { page: WcmsPage; onClose: () => void })
         ) : (
           <div className="space-y-3 mt-4">
             {blocks.length === 0 && (
-              <div className="text-center py-8 border border-dashed rounded-xl text-muted-foreground">
-                <Layout className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                <p>No blocks yet. Click below to add your first content block.</p>
+              <div className="text-center py-8 border border-dashed rounded-xl text-muted-foreground space-y-3">
+                <Layout className="h-8 w-8 mx-auto opacity-30" />
+                <p className="text-sm">
+                  No blocks yet. Add a custom block or load a starter layout for <strong>{page.title}</strong>.
+                </p>
+                <div className="flex justify-center gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={seedStarterBlocks}>
+                    <Sparkles className="h-3.5 w-3.5 mr-1.5 text-[#1D4ED8]" /> Load Starter Blocks
+                  </Button>
+                  <Button type="button" size="sm" onClick={() => setAddMenuOpen(true)}>
+                    <Plus className="h-3.5 w-3.5 mr-1" /> Add Block
+                  </Button>
+                </div>
               </div>
             )}
             {blocks.map((block, idx) => {

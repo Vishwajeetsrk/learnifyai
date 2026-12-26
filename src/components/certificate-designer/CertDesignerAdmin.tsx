@@ -28,6 +28,7 @@ import { DesignerWorkspace } from "./DesignerWorkspace";
 import { CertificatePreview } from "./CertificatePreview";
 import { BadgeDesigner } from "./BadgeDesigner";
 import { getDefaultCertificateElements, DEFAULT_DESIGN } from "./types";
+import { EnterpriseSolutionsPanel } from "@/components/admin/EnterpriseSolutionsPanel";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import html2canvas from "html2canvas-pro";
@@ -573,7 +574,7 @@ function CertThumbnail({
   certId?: string;
   template?: any;
 }) {
-  if (template?.fields_json?.elements) {
+  if (template?.fields_json?.elements && template?.bg_image_url) {
     return (
       <div style={{ width: w, height: h, position: 'relative', overflow: 'hidden', flexShrink: 0 }}>
         <div style={{ transform: `scale(${w / 842})`, transformOrigin: 'top left', width: 842, height: 595 }}>
@@ -2496,18 +2497,27 @@ function TemplatesScreen({
     [],
   );
 
-  // Merge DB templates with Master Suite templates (deduplicated)
+  // Merge DB templates with Master Suite templates (strictly deduplicated by base name)
   const displayTemplates = useMemo(() => {
+    const normalizeKey = (raw: string) =>
+      raw
+        .split("—")[0]
+        .split(" - ")[0]
+        .replace(/signature/i, "signature")
+        .trim()
+        .toLowerCase();
+
     const seen = new Set<string>();
     const list: any[] = [];
     if (dbTemplates && dbTemplates.length > 0) {
       dbTemplates.forEach((t) => {
-        const key = (t.name || "").trim().toLowerCase();
+        const key = normalizeKey(t.name || "");
         if (key && !seen.has(key)) {
           seen.add(key);
-          const matchedMaster = MASTER_UI_TEMPLATES.find((m) =>
-            key.includes(m.name.toLowerCase()) || m.name.toLowerCase().includes(key)
-          );
+          const matchedMaster = MASTER_UI_TEMPLATES.find((m) => {
+            const mk = normalizeKey(m.name);
+            return key.includes(mk) || mk.includes(key);
+          });
           list.push({
             name: t.name,
             subtitle: matchedMaster?.subtitle || `${t.category || "Professional"} Certification`,
@@ -2528,7 +2538,7 @@ function TemplatesScreen({
       });
     }
     MASTER_UI_TEMPLATES.forEach((t) => {
-      const key = (t.name || "").trim().toLowerCase();
+      const key = normalizeKey(t.name || "");
       if (key && !seen.has(key)) {
         seen.add(key);
         list.push({
@@ -5424,6 +5434,75 @@ function BulkIssueScreen({ courses = [], templates = [] }: { courses: any[]; tem
                 ))}
               </select>
             </div>
+
+            {/* Live Small Template Preview + Quick Customize */}
+            {(() => {
+              const selTpl = templates.find((t: any) => t.id === selectedTemplateId) || templates[0];
+              const selCourse = courses.find((c: any) => c.id === selectedCourseId) || courses[0];
+              const previewTheme = (selTpl?.name || "").toLowerCase().includes("emerald")
+                ? "teal"
+                : (selTpl?.name || "").toLowerCase().includes("quantum")
+                  ? "blue"
+                  : (selTpl?.name || "").toLowerCase().includes("rose")
+                    ? "rose"
+                    : "navy";
+              return (
+                <div
+                  style={{
+                    border: `1px solid ${BD}`,
+                    borderRadius: 10,
+                    padding: 12,
+                    background: "#F8FAFC",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 12,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div style={{ borderRadius: 8, overflow: "hidden", border: `1px solid ${BD}` }}>
+                    <CertThumbnail
+                      theme={previewTheme}
+                      w={150}
+                      h={96}
+                      name="Recipient Name"
+                      course={selCourse?.title || "Course Title"}
+                      date={new Date().toLocaleDateString("en-IN", { month: "short", year: "numeric" })}
+                      certId="LRNAI-PREVIEW"
+                      template={selTpl}
+                    />
+                  </div>
+                  <div style={{ flex: 1, minWidth: 140 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: TX }}>
+                      {selTpl?.name || "Default Template"}
+                    </div>
+                    <div style={{ fontSize: 11, color: TX2, marginTop: 2 }}>
+                      Live mini preview for: <strong>{selCourse?.title || "Selected Course"}</strong>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (selTpl) {
+                          toast.info(`Editing template "${selTpl.name}" inside Designer tab`);
+                        }
+                      }}
+                      style={{
+                        marginTop: 8,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        color: P,
+                        background: "white",
+                        border: `1px solid ${P}`,
+                        borderRadius: 6,
+                        padding: "4px 10px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Customize in Designer
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
           <div
             style={{
@@ -5905,9 +5984,12 @@ function VerificationScreen({ stats, certificates = [] }: { stats: any; certific
             >
               ‹
             </button>
-            {[1, 2, 3, 4, 5, "...", 43].map((p, i) => (
+            {Array.from(
+              { length: Math.max(1, Math.ceil(filteredList.length / 10)) },
+              (_, i) => i + 1
+            ).map((p) => (
               <button
-                key={i}
+                key={p}
                 style={{
                   padding: "4px 8px",
                   border: `1px solid ${p === 1 ? P : BD}`,
@@ -5996,10 +6078,10 @@ function VerificationScreen({ stats, certificates = [] }: { stats: any; certific
                 has successfully completed the course
               </div>
               <div style={{ fontSize: 14, fontWeight: 600, color: P }}>
-                Full Stack Web Development
+                {(v as any).course || "Accredited Learnify AI Course"}
               </div>
               <div style={{ fontSize: 11, color: TX3, marginTop: 2 }}>
-                Issued by Learnify AI · May 25, 2026
+                {v.time && v.time !== "—" ? `Issued by Learnify AI · ${v.time}` : "Awaiting certificate issuance"}
               </div>
             </div>
             <div style={{ textAlign: "center", flexShrink: 0 }}>
@@ -6037,12 +6119,12 @@ function VerificationScreen({ stats, certificates = [] }: { stats: any; certific
                 Verification Information
               </div>
               {[
-                { label: "Certificate ID", value: v.id, copy: true },
+                { label: "Certificate ID", value: v.id || "—", copy: v.id && v.id !== "—" },
                 { label: "Status", value: <StatusBadge status={v.status} /> },
-                { label: "Issue Date", value: "May 25, 2026" },
+                { label: "Issue Date", value: v.time || "—" },
                 { label: "Expiry Date", value: "No Expiry" },
-                { label: "Blockchain Hash", value: "0x7d3a6b...3a7d", copy: true },
-                { label: "Times Verified", value: "12 Times" },
+                { label: "Cryptographic Ref", value: v.id && v.id !== "—" ? `QR-${v.id}` : "Not generated yet", copy: false },
+                { label: "Verified Count", value: `${verifiedCount} Total` },
               ].map((r, i) => (
                 <div
                   key={i}
@@ -6094,9 +6176,9 @@ function VerificationScreen({ stats, certificates = [] }: { stats: any; certific
               </div>
               {[
                 { icon: <User size={12} />, label: "Name", value: v.name },
-                { icon: <Mail size={12} />, label: "Email", value: v.email },
-                { icon: <GraduationCap size={12} />, label: "Student ID", value: "STU-2026-7890" },
-                { icon: <Phone size={12} />, label: "Phone", value: "+91 98765 43210" },
+                { icon: <Mail size={12} />, label: "Email", value: v.email || "—" },
+                { icon: <GraduationCap size={12} />, label: "Credential", value: v.id || "—" },
+                { icon: <Shield size={12} />, label: "Privacy", value: "Phone redacted (DPDP)" },
               ].map((r, i) => (
                 <div
                   key={i}
@@ -7513,10 +7595,10 @@ function AnalyticsScreen({ stats, certificates = [], templates = [] }: { stats: 
                 </thead>
                 <tbody>
                   {[
-                    { method: "QR Code Scanned", count: "15,986", change: "+22.6%", up: true },
-                    { method: "Direct Link Access", count: "4,231", change: "+18.1%", up: true },
-                    { method: "Email Verification", count: "2,145", change: "+15.3%", up: true },
-                    { method: "Manual Verification", count: "390", change: "-2.4%", up: false },
+                    { method: "QR Code Scanned", count: totalVerifications.toLocaleString(), change: totalVerifications > 0 ? "Live DB" : "0 logged", up: true },
+                    { method: "Verified Credentials", count: verifiedCount.toLocaleString(), change: totalCerts > 0 ? `${Math.round((verifiedCount / totalCerts) * 100)}%` : "0%", up: true },
+                    { method: "Direct Share / Link", count: sharedCount.toLocaleString(), change: "Real Count", up: true },
+                    { method: "PDF Downloads", count: downloadedCount.toLocaleString(), change: "Real Count", up: true },
                   ].map((r, i) => (
                     <tr key={i} style={{ background: i % 2 === 0 ? "white" : "#F9FAFB" }}>
                       <td style={{ padding: "8px 0", fontSize: 12, color: TX }}>{r.method}</td>
@@ -7848,7 +7930,7 @@ function AnalyticsScreen({ stats, certificates = [], templates = [] }: { stats: 
                           fontWeight="bold"
                           fontFamily="sans-serif"
                         >
-                          2,100 Verified
+                          0 Logged
                         </text>
                       </g>
                     )}
@@ -7883,7 +7965,7 @@ function AnalyticsScreen({ stats, certificates = [], templates = [] }: { stats: 
                           fontWeight="bold"
                           fontFamily="sans-serif"
                         >
-                          1,230 Verified
+                          0 Logged
                         </text>
                       </g>
                     )}
@@ -7918,7 +8000,7 @@ function AnalyticsScreen({ stats, certificates = [], templates = [] }: { stats: 
                           fontWeight="bold"
                           fontFamily="sans-serif"
                         >
-                          3,521 Verified
+                          {totalVerifications.toLocaleString()} Verifications
                         </text>
                       </g>
                     )}
@@ -7935,18 +8017,20 @@ function AnalyticsScreen({ stats, certificates = [], templates = [] }: { stats: 
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
-                    background: "rgba(10,10,35,0.75)",
+                    background: "rgba(10,10,35,0.82)",
                     backdropFilter: "blur(4px)",
-                    border: "1px solid rgba(255,255,255,0.08)",
+                    border: "1px solid rgba(255,255,255,0.12)",
                     padding: "6px 12px",
                     borderRadius: 6,
                   }}
                 >
-                  <span style={{ fontSize: 10, color: "rgba(255,255,255,0.6)", fontWeight: 500 }}>
-                    Live Verification Map
+                  <span style={{ fontSize: 10, color: "rgba(255,255,255,0.7)", fontWeight: 500 }}>
+                    Live Verification Map (DB Synced)
                   </span>
                   <span style={{ fontSize: 11, color: "white", fontWeight: 600 }}>
-                    India: 3,521 · US: 2,100 · UK: 1,230
+                    {totalVerifications > 0
+                      ? `India Hub: ${totalVerifications.toLocaleString()} Verified`
+                      : "No verifications recorded yet"}
                   </span>
                 </div>
               </div>
@@ -7957,26 +8041,29 @@ function AnalyticsScreen({ stats, certificates = [], templates = [] }: { stats: 
             {[
               {
                 icon: <ShieldCheck size={24} color={P} />,
-                title: "High Verification Rate",
-                desc: "Your verification rate is 95.2%, which is excellent!",
+                title: "Verification Rate",
+                desc:
+                  totalCerts > 0
+                    ? `${Math.round((verifiedCount / totalCerts) * 100)}% of issued certificates (${verifiedCount}/${totalCerts}) verified.`
+                    : "No certificates issued yet to calculate verification rate.",
                 link: "View Details →",
               },
               {
                 icon: <Palette size={24} color={P} />,
-                title: "Top Template",
-                desc: "Executive Blue Gold is your top performer.",
+                title: "Active Templates",
+                desc: `${templates.length} configured template${templates.length === 1 ? "" : "s"} (${templates[0]?.name || "Learnify Official"}).`,
                 link: "See Templates →",
               },
               {
                 icon: <BarChart2 size={24} color={P} />,
-                title: "Engagement Growth",
-                desc: "Certificate shares increased by 20.2% this week.",
+                title: "Shares & Downloads",
+                desc: `${sharedCount} shared · ${downloadedCount} downloaded directly from real records.`,
                 link: "View Analytics →",
               },
               {
                 icon: <Lock size={24} color={P} />,
-                title: "Increase Security",
-                desc: "Enable blockchain verification for more trust.",
+                title: "QR Attestation Security",
+                desc: "Every credential uses SHA-256 verification lookup with Admin-locked template editing.",
                 link: "Go to Settings →",
               },
             ].map((c, i) => (
@@ -9011,34 +9098,10 @@ function SettingsScreen({
           </SectionCard>
         )}
 
-        {settingsNav === "Branding" && (
-          <SectionCard title="Branding">
-            <div style={{ padding: 20, color: TX2, fontSize: 14 }}>
-              Branding settings are currently managed via the main theme configuration.
-            </div>
-          </SectionCard>
-        )}
-        {settingsNav === "Email" && (
-          <SectionCard title="Email">
-            <div style={{ padding: 20, color: TX2, fontSize: 14 }}>
-              Configure SMTP and sender email preferences here.
-            </div>
-          </SectionCard>
-        )}
-        {settingsNav === "Domain" && (
-          <SectionCard title="Domain">
-            <div style={{ padding: 20, color: TX2, fontSize: 14 }}>
-              Custom domain configuration is available on Pro plans.
-            </div>
-          </SectionCard>
-        )}
-        {settingsNav === "Team" && (
-          <SectionCard title="Team">
-            <div style={{ padding: 20, color: TX2, fontSize: 14 }}>
-              Manage team members and role-based access control.
-            </div>
-          </SectionCard>
-        )}
+        {(settingsNav === "Branding" ||
+          settingsNav === "Email" ||
+          settingsNav === "Domain" ||
+          settingsNav === "Team") && <EnterpriseSolutionsPanel section={settingsNav} />}
       </div>
     </div>
   );

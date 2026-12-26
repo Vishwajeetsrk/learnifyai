@@ -5316,7 +5316,7 @@ function SectionsManager() {
           cta: "View Plans",
           ctaLink: "/pricing",
           timerEndDate: "",
-          bgGradient: "from-emerald-700 via-emerald-600 to-teal-700",
+          bgGradient: "from-[#0A1128] via-[#1D4ED8] to-[#00A6FB]",
           dismissible: true,
         },
       },
@@ -5376,7 +5376,14 @@ function SectionsManager() {
         </Button>
       </div>
       {sections.length === 0 ? (
-        <p className="text-sm text-muted-foreground text-center py-10">No sections yet.</p>
+        <div className="rounded-xl border border-dashed p-8 text-center space-y-3">
+          <p className="text-sm text-muted-foreground">
+            No custom sections stored yet — seed the default Pricing Hero, FAQ, and Promo Banner sections below.
+          </p>
+          <Button size="sm" variant="outline" onClick={seedDefaultSections} disabled={saving}>
+            <Sparkles className="h-3.5 w-3.5 mr-1.5 text-[#1D4ED8]" /> Seed Default Sections (3)
+          </Button>
+        </div>
       ) : (
         <div className="grid gap-3">
           {sections.map((s: any) => (
@@ -6318,12 +6325,20 @@ function PromoBannerManager() {
   }
 
   const GRADIENTS = [
-    { value: "from-blue-600 via-indigo-600 to-purple-700", label: "Indigo" },
-    { value: "from-emerald-600 via-teal-600 to-cyan-700", label: "Emerald" },
-    { value: "from-orange-500 via-red-600 to-pink-700", label: "Fire" },
-    { value: "from-gray-900 via-slate-800 to-gray-700", label: "Dark" },
-    { value: "from-violet-600 via-purple-600 to-pink-600", label: "Violet" },
+    { value: "from-[#0A1128] via-[#1D4ED8] to-[#00A6FB]", label: "Learnify Navy → Blue → Cyan" },
+    { value: "from-[#0A1128] via-[#1E3A8A] to-[#FF8A45]", label: "Learnify Navy & Coral" },
+    { value: "from-blue-600 via-indigo-600 to-purple-700", label: "Indigo Electric" },
+    { value: "from-emerald-700 via-emerald-600 to-teal-700", label: "Emerald Teal" },
+    { value: "from-emerald-600 via-teal-600 to-cyan-700", label: "Emerald Cyan" },
+    { value: "from-orange-500 via-red-600 to-pink-700", label: "Coral Sunset" },
+    { value: "from-gray-900 via-slate-800 to-gray-700", label: "Midnight Slate" },
+    { value: "from-violet-600 via-purple-600 to-pink-600", label: "Royal Violet" },
   ];
+
+  const hasMatchingGradient = GRADIENTS.some((g) => g.value === form.bgGradient);
+  const effectiveGradient = hasMatchingGradient
+    ? form.bgGradient
+    : form.bgGradient || GRADIENTS[0].value;
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -6407,13 +6422,16 @@ function PromoBannerManager() {
         <div className="space-y-1.5">
           <Label>Background Gradient</Label>
           <Select
-            value={form.bgGradient}
+            value={effectiveGradient}
             onValueChange={(v) => setForm({ ...form, bgGradient: v })}
           >
             <SelectTrigger>
-              <SelectValue />
+              <SelectValue placeholder="Choose Learnify banner gradient" />
             </SelectTrigger>
             <SelectContent>
+              {!hasMatchingGradient && form.bgGradient && (
+                <SelectItem value={form.bgGradient}>Custom ({form.bgGradient.slice(0, 24)}…)</SelectItem>
+              )}
               {GRADIENTS.map((g) => (
                 <SelectItem key={g.value} value={g.value}>
                   {g.label}
@@ -6421,7 +6439,19 @@ function PromoBannerManager() {
               ))}
             </SelectContent>
           </Select>
-          <div className={`mt-2 h-8 rounded-lg bg-gradient-to-r ${form.bgGradient}`} />
+          {/* Live Interactive Banner Preview */}
+          <div
+            className={`mt-3 rounded-xl bg-gradient-to-r ${effectiveGradient} px-4 py-3 text-white flex flex-wrap items-center justify-between gap-2 shadow-sm`}
+          >
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-bold px-2 py-0.5 rounded-full bg-white/20">{form.headline || "Launch Offer"}</span>
+              <span className="font-extrabold">{form.discount || "20% Off"}</span>
+              <span className="opacity-90">· {form.subtitle || "Use LEARN20 at checkout"}</span>
+            </div>
+            <span className="text-[11px] font-bold bg-white text-[#0A1128] px-3 py-1 rounded-lg">
+              {form.cta || "View Plans"}
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center justify-between">

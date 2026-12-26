@@ -211,17 +211,46 @@ export default function MenuManager() {
         { menu_key: "footer", label: "Frequently Asked Questions", url: "/faq", icon: null, parent_id: "Company", sort_order: 25, visible: true, open_new_tab: false },
         { menu_key: "footer", label: "Legal & Privacy Policies", url: "/legal", icon: null, parent_id: "Company", sort_order: 26, visible: true, open_new_tab: false },
       ];
-      if (menuKey === "main") {
-        setItems(defaultMain);
-        await saveMenusFn({ data: { menuKey: "main", items: defaultMain } });
-      } else if (menuKey === "footer") {
-        setItems(defaultFooter);
-        await saveMenusFn({ data: { menuKey: "footer", items: defaultFooter } });
-      } else {
-        toast.info("Switch to Main or Footer tab to load default website navigation.");
+      const defaultSidebar: MenuItem[] = [
+        { menu_key: "sidebar", label: "Dashboard", url: "/dashboard", icon: "Home", parent_id: null, sort_order: 0, visible: true, open_new_tab: false },
+        { menu_key: "sidebar", label: "Courses", url: "/courses", icon: "BookOpen", parent_id: null, sort_order: 1, visible: true, open_new_tab: false },
+        { menu_key: "sidebar", label: "AI Tutor", url: "/ai", icon: "Sparkles", parent_id: null, sort_order: 2, visible: true, open_new_tab: false },
+        { menu_key: "sidebar", label: "Career Studio", url: "/career-studio", icon: "Compass", parent_id: null, sort_order: 3, visible: true, open_new_tab: false },
+        { menu_key: "sidebar", label: "Community Hub", url: "/community-hub", icon: "Users", parent_id: null, sort_order: 4, visible: true, open_new_tab: false },
+        { menu_key: "sidebar", label: "Coaching", url: "/coaching", icon: "MessageSquare", parent_id: null, sort_order: 5, visible: true, open_new_tab: false },
+        { menu_key: "sidebar", label: "Certificates", url: "/certificates", icon: "Award", parent_id: null, sort_order: 6, visible: true, open_new_tab: false },
+        { menu_key: "sidebar", label: "Wallet & Billing", url: "/wallet", icon: "Zap", parent_id: null, sort_order: 7, visible: true, open_new_tab: false },
+        { menu_key: "sidebar", label: "Account Settings", url: "/settings", icon: "Settings", parent_id: null, sort_order: 8, visible: true, open_new_tab: false },
+      ];
+      const defaultMobile: MenuItem[] = [
+        { menu_key: "mobile", label: "Home", url: "/dashboard", icon: "Home", parent_id: null, sort_order: 0, visible: true, open_new_tab: false },
+        { menu_key: "mobile", label: "Courses", url: "/courses", icon: "BookOpen", parent_id: null, sort_order: 1, visible: true, open_new_tab: false },
+        { menu_key: "mobile", label: "Career", url: "/career-studio", icon: "Compass", parent_id: null, sort_order: 2, visible: true, open_new_tab: false },
+        { menu_key: "mobile", label: "AI Tutor", url: "/ai", icon: "Sparkles", parent_id: null, sort_order: 3, visible: true, open_new_tab: false },
+        { menu_key: "mobile", label: "More", url: "/settings", icon: "Settings", parent_id: null, sort_order: 4, visible: true, open_new_tab: false },
+      ];
+      const defaultAdmin: MenuItem[] = [
+        { menu_key: "admin", label: "Admin Overview", url: "/admin", icon: "Home", parent_id: null, sort_order: 0, visible: true, open_new_tab: false },
+        { menu_key: "admin", label: "Content Manager", url: "/admin/content", icon: "BookOpen", parent_id: null, sort_order: 1, visible: true, open_new_tab: false },
+        { menu_key: "admin", label: "Certificate Studio", url: "/admin/certificates", icon: "Award", parent_id: null, sort_order: 2, visible: true, open_new_tab: false },
+        { menu_key: "admin", label: "System Health & Drive", url: "/admin/system-health", icon: "Zap", parent_id: null, sort_order: 3, visible: true, open_new_tab: false },
+        { menu_key: "admin", label: "Subscriptions & Billing", url: "/admin/billing", icon: "Star", parent_id: null, sort_order: 4, visible: true, open_new_tab: false },
+      ];
+      const defaultsByKey: Record<string, MenuItem[]> = {
+        main: defaultMain,
+        footer: defaultFooter,
+        sidebar: defaultSidebar,
+        mobile: defaultMobile,
+        admin: defaultAdmin,
+      };
+      const picked = defaultsByKey[menuKey];
+      if (!picked) {
+        toast.info("No default template defined for this menu key.");
         setSaving(false);
         return;
       }
+      setItems(picked);
+      await saveMenusFn({ data: { menuKey, items: picked } });
       toast.success(`Loaded default ${menuKey} items — use switches to hide/unhide anytime!`);
       qc.invalidateQueries({ queryKey: ["wcms-menu", menuKey] });
       qc.invalidateQueries({ queryKey: ["wcms-public-menu"] });
@@ -246,11 +275,9 @@ export default function MenuManager() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {(menuKey === "main" || menuKey === "footer") && (
-            <Button variant="outline" onClick={seedDefaults} disabled={saving}>
-              Load Defaults
-            </Button>
-          )}
+          <Button variant="outline" onClick={seedDefaults} disabled={saving}>
+            Load Defaults
+          </Button>
           <Button onClick={() => setAddOpen(true)}>
             <Plus className="h-4 w-4 mr-2" /> Add Item
           </Button>
@@ -285,15 +312,29 @@ export default function MenuManager() {
           <Loader2 className="h-5 w-5 animate-spin" />
         </div>
       ) : items.length === 0 ? (
-        <div className="text-center py-10 border border-dashed rounded-xl text-muted-foreground">
-          <MenuIcon className="h-8 w-8 mx-auto mb-2 opacity-30" />
-          <p>No menu items yet. Add your first navigation link.</p>
+        <div className="text-center py-10 border border-dashed rounded-xl text-muted-foreground space-y-3">
+          <MenuIcon className="h-8 w-8 mx-auto opacity-30" />
+          <p className="text-sm">No custom overrides stored for <strong>{menuKey}</strong> yet (site uses code defaults).</p>
+          <div className="flex justify-center gap-2">
+            <Button size="sm" variant="outline" onClick={seedDefaults} disabled={saving}>
+              Load Default {menuKey.charAt(0).toUpperCase() + menuKey.slice(1)} Links
+            </Button>
+            <Button size="sm" onClick={() => setAddOpen(true)}>
+              <Plus className="h-3.5 w-3.5 mr-1" /> Add Item
+            </Button>
+          </div>
         </div>
       ) : (
         <div className="space-y-1">
           {rootItems.map((item, idx) => {
-            const children = childItems(items.indexOf(item).toString());
             const globalIdx = items.indexOf(item);
+            const children = items.filter(
+              (c) =>
+                c.parent_id &&
+                (c.parent_id === item.id ||
+                  c.parent_id === item.label ||
+                  c.parent_id === globalIdx.toString()),
+            );
             return (
               <div key={globalIdx}>
                 <div className="rounded-xl border bg-card p-3 flex items-center gap-3 hover:bg-muted/30 transition-colors">

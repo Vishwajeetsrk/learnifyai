@@ -1,5 +1,19 @@
 import React, { useState, useEffect } from "react";
-import { Plus, Pencil, Trash2, Video, ImageIcon, Check, Sparkles, ExternalLink, Eye } from "lucide-react";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Video,
+  ImageIcon,
+  Check,
+  Sparkles,
+  ExternalLink,
+  Eye,
+  Upload,
+  Loader2,
+  X,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,6 +36,41 @@ export default function UpdatesManager() {
   const [editingItem, setEditingItem] = useState<ProductUpdate | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [bulletPointsRaw, setBulletPointsRaw] = useState("");
+  const [mediaUploading, setMediaUploading] = useState(false);
+
+  async function handleUploadReleaseMedia(file: File) {
+    if (!editingItem) return;
+    const isVideo = file.type.startsWith("video/");
+    const isImage = file.type.startsWith("image/");
+    if (!isVideo && !isImage) {
+      return toast.error("Please select an image (PNG/JPG/WebP) or video (MP4/WebM) file.");
+    }
+    if (file.size > 48 * 1024 * 1024) {
+      return toast.error("File size must be under 48 MB for instant storage upload.");
+    }
+    setMediaUploading(true);
+    try {
+      const ext = file.name.split(".").pop() || (isVideo ? "mp4" : "png");
+      const safePath = `updates-media/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+      const bucket = isVideo ? "community-uploads" : "media";
+      const { error } = await supabase.storage
+        .from(bucket)
+        .upload(safePath, file, { upsert: false, contentType: file.type });
+      if (error) throw error;
+      const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(safePath);
+      if (!urlData?.publicUrl) throw new Error("Failed to resolve uploaded media URL");
+      setEditingItem({
+        ...editingItem,
+        mediaType: isVideo ? "video" : "image",
+        mediaUrl: urlData.publicUrl,
+      });
+      toast.success(`${isVideo ? "Video" : "Image"} uploaded and attached to release!`);
+    } catch (e: any) {
+      toast.error(e?.message || "Media upload failed");
+    } finally {
+      setMediaUploading(false);
+    }
+  }
 
   useEffect(() => {
     setUpdates(getProductUpdates());
@@ -276,17 +325,95 @@ export default function UpdatesManager() {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label>Media URL</Label>
-                <Input
-                  value={editingItem.mediaUrl}
-                  onChange={(e) => setEditingItem({ ...editingItem, mediaUrl: e.target.value })}
-                  placeholder="https://...mp4 or image URL"
-                />
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label>Release Media (Upload Video/Image or Paste URL)</Label>
+                  <label
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition ${
+                      mediaUploading
+                        ? "opacity-60 cursor-wait bg-muted"
+                        : "bg-[#1D4ED8]/10 border-[#1D4ED8]/30 text-[#1D4ED8] hover:bg-[#1D4ED8]/20"
+                    }`}
+                  >
+                    {mediaUploading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                    <span>{mediaUploading ? "Uploading..." : "Upload Image or Video"}</span>
+                    <input
+                      type="file"
+                      accept="image/*,video/mp4,video/webm,.mp4,.webm,.mov"
+                      className="hidden"
+                      disabled={mediaUploading}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleUploadReleaseMedia(f);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={editingItem.mediaUrl}
+                    onChange={(e) => setEditingItem({ ...editingItem, mediaUrl: e.target.value })}
+                    placeholder="https://...mp4 or image URL"
+                  />
+                  {editingItem.mediaUrl && (
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="shrink-0"
+                      onClick={() => setEditingItem({ ...editingItem, mediaUrl: "" })}
+                      title="Clear media URL"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+
+                {/* Live Media Preview */}
+                {editingItem.mediaUrl && (
+                  <div className="rounded-xl border overflow-hidden bg-slate-950/90 max-h-48">
+                    {editingItem.mediaType === "video" ? (
+                      <video
+                        key={editingItem.mediaUrl}
+                        src={editingItem.mediaUrl}
+                        controls
+                        muted
+                        className="w-full max-h-48 object-contain"
+                      />
+                    ) : (
+                      <img
+                        src={editingItem.mediaUrl}
+                        alt={editingItem.title || "Release screenshot"}
+                        className="w-full max-h-48 object-contain"
+                      />
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1.5">
-                <Label>Bullet Points (One per line)</Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label>Bullet Points (One per line)</Label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-xs gap-1 text-[#1D4ED8]"
+                    onClick={() =>
+                      setBulletPointsRaw((prev) =>
+                        prev.trim() ? `${prev.trim()}\nNew release highlight` : "New release highlight",
+                      )
+                    }
+                  >
+                    <Plus className="h-3 w-3" /> Add Bullet
+                  </Button>
+                </div>
                 <Textarea
                   rows={6}
                   value={bulletPointsRaw}

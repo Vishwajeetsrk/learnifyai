@@ -111,7 +111,7 @@ export const DEFAULT_PRODUCT_UPDATES: ProductUpdate[] = [
       "24/7 AI tutor embedded inside lessons with real-time code fixes",
       "Automated ATS resume matching and full-stack placement roadmaps",
       "Digital Store with XP redeemable software kits and developer boilerplates",
-      "GST-compliant automated invoicing with Cashfree and UPI payments",
+      "GST-compliant automated invoicing with Razorpay and UPI payments",
     ],
     isPublished: true,
     order: 4,
