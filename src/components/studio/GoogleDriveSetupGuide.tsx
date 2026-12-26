@@ -12,7 +12,10 @@ import {
   PlayCircle,
   ExternalLink,
   RefreshCw,
+  Copy,
+  AlertTriangle,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +26,7 @@ interface GoogleDriveSetupGuideProps {
   onOpenChange: (open: boolean) => void;
   connected?: boolean;
   googleEmail?: string;
+  configuredRedirectUri?: string;
   onConnectClick?: () => void;
 }
 
@@ -86,10 +90,32 @@ export function GoogleDriveSetupGuide({
   onOpenChange,
   connected,
   googleEmail,
+  configuredRedirectUri,
   onConnectClick,
 }: GoogleDriveSetupGuideProps) {
   const [activeIdx, setActiveIdx] = useState(0);
   const current = GUIDE_STEPS[activeIdx];
+  const liveOriginCallback =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/api/google-drive/callback`
+      : "https://www.learnifyai.in/api/google-drive/callback";
+  const redirectUrisToWhitelist = Array.from(
+    new Set(
+      [
+        configuredRedirectUri,
+        liveOriginCallback,
+        "https://www.learnifyai.in/api/google-drive/callback",
+        "https://learnifyai.in/api/google-drive/callback",
+        "https://learnifyaitool.vercel.app/api/google-drive/callback",
+        "http://localhost:8080/api/google-drive/callback",
+      ].filter((u): u is string => Boolean(u)),
+    ),
+  );
+
+  const copyUri = async (uri: string) => {
+    await navigator.clipboard?.writeText(uri);
+    toast.success("Copied redirect URI");
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -284,6 +310,39 @@ export function GoogleDriveSetupGuide({
                 </ul>
               </motion.div>
             </AnimatePresence>
+          </div>
+
+          {/* OAuth Redirect URI & Test User Fix Box */}
+          <div className="rounded-xl border border-amber-500/35 bg-amber-500/5 p-4 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 font-bold text-amber-700 dark:text-amber-300">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>Seeing &ldquo;Access blocked: Error 400 redirect_uri_mismatch&rdquo;?</span>
+              </div>
+              <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-700 dark:text-amber-300">
+                Google Cloud Console Fix
+              </Badge>
+            </div>
+            <p className="text-muted-foreground leading-relaxed">
+              In Google Cloud Console → <strong>APIs &amp; Services → Credentials → OAuth 2.0 Client ID</strong>, add these exact URLs under <strong>Authorized redirect URIs</strong> (and add your Google email under <strong>OAuth consent screen → Test users</strong> if the app is in Testing status):
+            </p>
+            <div className="grid gap-1.5">
+              {redirectUrisToWhitelist.map((uri) => (
+                <div
+                  key={uri}
+                  className="flex items-center justify-between gap-2 rounded-lg border bg-background/90 px-2.5 py-1.5 font-mono text-[11px]"
+                >
+                  <span className="truncate">{uri}</span>
+                  <button
+                    type="button"
+                    onClick={() => copyUri(uri)}
+                    className="inline-flex items-center gap-1 text-[10px] font-sans font-semibold text-primary hover:underline shrink-0 cursor-pointer"
+                  >
+                    <Copy className="h-3 w-3" /> Copy
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Footer CTA */}

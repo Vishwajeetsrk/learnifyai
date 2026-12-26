@@ -483,11 +483,12 @@ function PublicProfilePage() {
     queryFn: () => fetchProfile({ data: { id } }),
   });
 
+  const resolvedProfileId = q.data?.profile?.id || id;
   const fetchAchievements = useServerFn(getUserAchievements);
   const achievementsQ = useQuery({
-    enabled: !!id,
-    queryKey: ["public-profile-achievements", id],
-    queryFn: () => fetchAchievements({ data: { userId: id } }),
+    enabled: !!resolvedProfileId && /^[0-9a-f-]{36}$/i.test(resolvedProfileId),
+    queryKey: ["public-profile-achievements", resolvedProfileId],
+    queryFn: () => fetchAchievements({ data: { userId: resolvedProfileId } }),
   });
 
   const mySubQuery = useQuery({

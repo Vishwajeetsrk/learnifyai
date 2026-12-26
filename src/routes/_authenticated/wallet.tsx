@@ -419,7 +419,7 @@ function WalletPage() {
                   <div>
                     <div className="font-medium">{inr(Number(t.amount_inr))}</div>
                     <div className="text-xs text-muted-foreground">
-                      Cashfree · {format(new Date(t.created_at), "dd MMM HH:mm")}
+                      Razorpay · {format(new Date(t.created_at), "dd MMM HH:mm")}
                     </div>
                   </div>
                   <Badge
@@ -641,7 +641,7 @@ function CreatorWithdrawSection({ balance }: { balance: number }) {
   async function submit() {
     if (!user) return;
     const n = Number(amt);
-    if (!n || n < 500) return toast.error("Minimum withdrawal is ₹500");
+    if (!n || n < 100) return toast.error("Minimum withdrawal is ₹100");
     if (n > balance) return toast.error("Insufficient balance");
     if (!dest.trim()) return toast.error("Destination details required");
     setSubmitting(true);

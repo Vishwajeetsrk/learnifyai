@@ -197,18 +197,23 @@ export async function fetchTranscriptRaw(videoId: string): Promise<string | null
 async function aiSummarizeTranscript(
   transcript: string,
   chapterTitle: string,
+  targetLanguage = "English",
 ): Promise<string | null> {
+  const langClause =
+    targetLanguage && targetLanguage !== "English"
+      ? ` Write ALL headings text, explanations, takeaways, and glossary definitions naturally in ${targetLanguage}.`
+      : "";
   try {
     const r = await callUserAiChat({
       messages: [
         {
           role: "system",
           content:
-            "You write concise, technically accurate chapter notes from raw video transcripts. Output clean HTML tags only. Do NOT use markdown symbols like **, ##, ### or bullet dashes. Use HTML lists, paragraphs, headers, and colored spans for visual styling.",
+            `You write concise, technically accurate chapter notes from raw video transcripts. Output clean HTML tags only. Do NOT use markdown symbols like **, ##, ### or bullet dashes. Use HTML lists, paragraphs, headers, and colored spans for visual styling.${langClause}`,
         },
         {
           role: "user",
-          content: `Chapter title: "${chapterTitle}".\nFrom the transcript below, produce a highly professional chapter summary formatted as clean HTML (no markdown markers or fences at all):\n1. "Key takeaways" (use a styled header <h3> and a bulleted <ul> list)\n2. "Detailed notes" (use a styled header <h3> and 3-6 short paragraphs with <p>)\n3. "Glossary" (use a styled header <h3> and a <ul> list defining 3-6 important terms)\n\nStyling rules:\n- Headers: Use <h3 style="color: #a78bfa; font-size: 1.125rem; font-weight: 600; margin-top: 1.5rem; margin-bottom: 0.5rem;">\n- Bold text / terms: Use <strong style="color: #67e8f9;">\n- Bullet items: Use <li style="list-style-type: disc; margin-left: 1.25rem; margin-top: 0.25rem; margin-bottom: 0.25rem; color: #cbd5e1;">\n- Paragraphs: Use <p style="line-height: 1.625; margin-bottom: 0.75rem; color: #cbd5e1;">\n- Highlights: Use <span style="color: #818cf8; font-weight: 600;">\nDo not invent facts not present in the transcript.\n\nTRANSCRIPT:\n${transcript.slice(0, 15_000)}`,
+          content: `Chapter title: "${chapterTitle}". Output language: ${targetLanguage}.\nFrom the transcript below, produce a highly professional chapter summary formatted as clean HTML (no markdown markers or fences at all):\n1. "Key takeaways" (use a styled header <h3> and a bulleted <ul> list)\n2. "Detailed notes" (use a styled header <h3> and 3-6 short paragraphs with <p>)\n3. "Glossary" (use a styled header <h3> and a <ul> list defining 3-6 important terms)\n\nStyling rules:\n- Headers: Use <h3 style="color: #a78bfa; font-size: 1.125rem; font-weight: 600; margin-top: 1.5rem; margin-bottom: 0.5rem;">\n- Bold text / terms: Use <strong style="color: #67e8f9;">\n- Bullet items: Use <li style="list-style-type: disc; margin-left: 1.25rem; margin-top: 0.25rem; margin-bottom: 0.25rem; color: #cbd5e1;">\n- Paragraphs: Use <p style="line-height: 1.625; margin-bottom: 0.75rem; color: #cbd5e1;">\n- Highlights: Use <span style="color: #818cf8; font-weight: 600;">\nDo not invent facts not present in the transcript.\n\nTRANSCRIPT:\n${transcript.slice(0, 15_000)}`,
         },
       ],
     });
@@ -223,18 +228,23 @@ async function aiSummarizeTranscript(
 async function aiGenerateLessonNotesNoTranscript(
   chapterTitle: string,
   courseTitle: string,
+  targetLanguage = "English",
 ): Promise<string | null> {
+  const langClause =
+    targetLanguage && targetLanguage !== "English"
+      ? ` Write the entire response (takeaways, detailed notes, and glossary) in ${targetLanguage}.`
+      : "";
   try {
     const r = await callUserAiChat({
       messages: [
         {
           role: "system",
           content:
-            "You write concise, technically accurate chapter notes for software engineering lessons. Output clean HTML tags only. Do NOT use markdown symbols like **, ##, ### or bullet dashes. Use HTML lists, paragraphs, headers, and colored spans for visual styling.",
+            `You write concise, technically accurate chapter notes for learners. Output clean HTML tags only. Do NOT use markdown symbols like **, ##, ### or bullet dashes. Use HTML lists, paragraphs, headers, and colored spans for visual styling.${langClause}`,
         },
         {
           role: "user",
-          content: `Lesson title: "${chapterTitle}". Course context: "${courseTitle}".\nProduce a highly professional chapter summary formatted as clean HTML:\n1. "Key takeaways" (use a styled header <h3 style="color: #a78bfa; font-size: 1.125rem; font-weight: 600; margin-top: 1.5rem; margin-bottom: 0.5rem;"> and a bulleted <ul> list)\n2. "Detailed notes" (use a styled header <h3> and 3-6 short paragraphs with <p style="line-height: 1.625; margin-bottom: 0.75rem; color: #cbd5e1;">)\n3. "Glossary" (use a styled header <h3> and a <ul> list defining 3-6 important terms)`,
+          content: `Lesson title: "${chapterTitle}". Course context: "${courseTitle}". Output language: ${targetLanguage}.\nProduce a highly professional chapter summary formatted as clean HTML:\n1. "Key takeaways" (use a styled header <h3 style="color: #a78bfa; font-size: 1.125rem; font-weight: 600; margin-top: 1.5rem; margin-bottom: 0.5rem;"> and a bulleted <ul> list)\n2. "Detailed notes" (use a styled header <h3> and 3-6 short paragraphs with <p style="line-height: 1.625; margin-bottom: 0.75rem; color: #cbd5e1;">)\n3. "Glossary" (use a styled header <h3> and a <ul> list defining 3-6 important terms)`,
         },
       ],
     });
@@ -267,6 +277,7 @@ export const startCourseEnrichment = createServerFn({ method: "POST" })
       .object({
         courseId: z.string().uuid(),
         withTranscript: z.boolean().default(true),
+        targetLanguage: z.string().max(40).default("English"),
       })
       .parse(d),
   )
@@ -329,6 +340,7 @@ export const startCourseEnrichment = createServerFn({ method: "POST" })
       data.withTranscript,
       apiKey,
       aiConfigured,
+      data.targetLanguage || "English",
     ).catch((e) => {
       console.error("enrichment failed", e);
     });
@@ -350,6 +362,7 @@ async function runEnrichment(
   withTranscript: boolean,
   apiKey: string | undefined,
   aiConfigured: boolean,
+  targetLanguage = "English",
 ) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const warnings: string[] = [];
@@ -426,7 +439,7 @@ async function runEnrichment(
             .maybeSingle();
 
           let transcript = cached?.transcript ?? null;
-          let summary = cached?.summary_md ?? null;
+          let summary = targetLanguage === "English" ? (cached?.summary_md ?? null) : null;
           const hadCachedSummary = !!summary;
           const hadCachedTranscript = !!transcript;
 
@@ -443,9 +456,9 @@ async function runEnrichment(
           }
 
           if (transcript && !summary) {
-            await setProgress(lesson.id, "summarizing", "Writing summary");
-            summary = await aiSummarizeTranscript(transcript, lesson.title);
-            if (summary) {
+            await setProgress(lesson.id, "summarizing", `Writing summary (${targetLanguage})`);
+            summary = await aiSummarizeTranscript(transcript, lesson.title, targetLanguage);
+            if (summary && targetLanguage === "English") {
               await supabaseAdmin
                 .from("youtube_transcripts")
                 .update({ summary_md: summary })
@@ -454,8 +467,8 @@ async function runEnrichment(
           }
 
           if (!summary) {
-            await setProgress(lesson.id, "summarizing", "Generating AI lesson notes");
-            summary = await aiGenerateLessonNotesNoTranscript(lesson.title, courseTitle);
+            await setProgress(lesson.id, "summarizing", `Generating AI lesson notes (${targetLanguage})`);
+            summary = await aiGenerateLessonNotesNoTranscript(lesson.title, courseTitle, targetLanguage);
           }
 
           if (summary) {

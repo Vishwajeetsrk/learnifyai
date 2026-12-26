@@ -56,6 +56,18 @@ export interface CreatorDriveStatusResult {
   rootFolderName: string;
   courseFolders: Record<string, CourseDriveFolderMeta>;
   lastError?: string;
+  configuredRedirectUri?: string;
+}
+
+export function resolveDriveRedirectUri(origin?: string): string {
+  const pinned = process.env.GOOGLE_DRIVE_REDIRECT_URI?.trim();
+  if (pinned) return pinned;
+  const baseOrigin = (
+    origin ||
+    process.env.VITE_PUBLIC_SITE_URL ||
+    "https://www.learnifyai.in"
+  ).replace(/\/+$/, "");
+  return `${baseOrigin}/api/google-drive/callback`;
 }
 
 function getGoogleDriveOAuthCredentials() {
@@ -423,6 +435,7 @@ export const getMyCreatorDriveStatus = createServerFn({ method: "GET" })
       rootFolderName: ROOT_FOLDER_NAME,
       courseFolders: priv?.courseFolders || {},
       lastError: reg?.lastError,
+      configuredRedirectUri: process.env.GOOGLE_DRIVE_REDIRECT_URI?.trim() || undefined,
     };
   });
 
@@ -455,12 +468,7 @@ export const beginCreatorDriveOAuth = createServerFn({ method: "POST" })
       );
     }
 
-    const baseOrigin = (
-      data.origin ||
-      process.env.VITE_PUBLIC_SITE_URL ||
-      "https://www.learnifyai.in"
-    ).replace(/\/+$/, "");
-    const redirectUri = `${baseOrigin}/api/google-drive/callback`;
+    const redirectUri = resolveDriveRedirectUri(data.origin);
     const state = await signDriveOAuthState(context.userId, data.returnTo || "/studio");
 
     const params = new URLSearchParams({
@@ -580,16 +588,11 @@ export const completeCreatorDriveOAuth = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ context, data }) => {
-    const baseOrigin = (
-      data.origin ||
-      process.env.VITE_PUBLIC_SITE_URL ||
-      "https://www.learnifyai.in"
-    ).replace(/\/+$/, "");
     return await completeCreatorDriveOAuthFromCallback({
       sessionUserId: context.userId!,
       code: data.code,
       stateToken: data.stateToken,
-      callbackUrl: `${baseOrigin}/api/google-drive/callback`,
+      callbackUrl: resolveDriveRedirectUri(data.origin),
     });
   });
 

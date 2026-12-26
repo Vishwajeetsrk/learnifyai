@@ -927,6 +927,19 @@ export default function SettingsPage() {
   const [pwdSaving, setPwdSaving] = useState(false);
 
   const [payout, setPayout] = useState<Payout>({ method: "bank" });
+  const [ifscBankPreview, setIfscBankPreview] = useState<{ bank: string; branch: string } | null>(null);
+  const [countryCode, setCountryCode] = useState<string>(() => {
+    if (typeof window === "undefined") return "IN";
+    return localStorage.getItem("learnify-country") || "IN";
+  });
+  const [regionConfirmed, setRegionConfirmed] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    return Boolean(localStorage.getItem("learnify-country-confirmed"));
+  });
+  const detectedTimezone =
+    typeof window !== "undefined"
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata"
+      : "Asia/Kolkata";
   const [defaults, setDefaults] = useState<Defaults>({
     price_inr: 0,
     category: "General",
@@ -937,7 +950,7 @@ export default function SettingsPage() {
   // Branding (Team / admin)
   const [orgName, setOrgName] = useState("");
   const [orgLogoUrl, setOrgLogoUrl] = useState("");
-  const [brandColor, setBrandColor] = useState("#7c3aed");
+  const [brandColor, setBrandColor] = useState("#347A3D");
   const [invCompanyName, setInvCompanyName] = useState("");
   const [invLegalName, setInvLegalName] = useState("");
   const [invGstin, setInvGstin] = useState("");
@@ -1062,7 +1075,7 @@ export default function SettingsPage() {
     );
     setOrgName(p.org_name ?? "");
     setOrgLogoUrl(p.org_logo_url ?? "");
-    setBrandColor(p.brand_color ?? "#7c3aed");
+    setBrandColor(p.brand_color && p.brand_color !== "#5d00ff" && p.brand_color !== "#7c3aed" ? p.brand_color : "#347A3D");
     setInvCompanyName(p.invoice_company_name ?? "");
     setInvLegalName(p.invoice_legal_name ?? "");
     setInvGstin(p.invoice_gstin ?? "");
@@ -2556,20 +2569,46 @@ export default function SettingsPage() {
                 </Field>
 
                 {/* Public Profile Vanity URL & Quick Copy */}
-                <div className="sm:col-span-2 p-4 rounded-xl border border-primary/20 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                <div className="sm:col-span-2 p-4 rounded-xl border border-[#347A3D]/25 bg-[#347A3D]/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
                   <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Globe className="h-4 w-4 text-primary shrink-0" />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Globe className="h-4 w-4 text-[#347A3D] shrink-0" />
                       <span className="text-xs font-bold text-foreground">Your Public Profile Link</span>
                       <Badge variant="outline" className="text-[10px] bg-background">
                         {isPrivate ? "Private Mode" : "Public"}
                       </Badge>
+                      {username.trim() &&
+                        username.trim().toLowerCase() !== (profileQ.data?.username || "").toLowerCase() && (
+                          <Badge className="text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30">
+                            Unsaved handle
+                          </Badge>
+                        )}
                     </div>
                     <p className="text-xs text-muted-foreground font-mono truncate">
                       {typeof window !== "undefined" ? window.location.origin : "https://www.learnifyai.in"}/u/{username || user?.id}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {username.trim() &&
+                      username.trim().toLowerCase() !== (profileQ.data?.username || "").toLowerCase() && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={usernameAvailable === false || savingProfile}
+                          onClick={async () => {
+                            try {
+                              await doChangeUsername({ data: { username: username.trim().toLowerCase() } });
+                              toast.success(`Handle /u/${username.trim().toLowerCase()} activated!`);
+                              qc.invalidateQueries({ queryKey: ["profile-full"] });
+                            } catch (err: any) {
+                              toast.error(err?.message || "Failed to activate handle");
+                            }
+                          }}
+                          className="h-8 text-xs gap-1.5 bg-[#347A3D] hover:bg-[#245F30] text-white"
+                        >
+                          <Check className="h-3.5 w-3.5" /> Activate Handle
+                        </Button>
+                      )}
                     <Button
                       type="button"
                       size="sm"
@@ -3234,12 +3273,81 @@ export default function SettingsPage() {
                   </Select>
                 </Field>
 
-                <Field label="Regional Context (Auto-detected)">
-                  <div className="h-10 px-3 rounded-md border border-input bg-muted/30 flex items-center text-xs font-medium text-foreground">
-                    India (IN) · Asia/Kolkata
+                <Field label="Country / Region (Auto-detected)">
+                  <div className="flex items-center gap-2">
+                    <div className="w-9 h-10 rounded-md border bg-muted/40 flex items-center justify-center shrink-0 overflow-hidden" title={`Country: ${countryCode}`}>
+                      <img
+                        src={`https://flagcdn.com/w40/${countryCode.toLowerCase()}.png`}
+                        alt={`${countryCode} flag`}
+                        className="h-5 w-7 object-cover rounded-[2px]"
+                      />
+                    </div>
+                    <Select
+                      value={countryCode}
+                      onValueChange={(val) => {
+                        setCountryCode(val);
+                        setRegionConfirmed(true);
+                        if (typeof window !== "undefined") {
+                          localStorage.setItem("learnify-country", val);
+                          localStorage.setItem("learnify-country-confirmed", "1");
+                        }
+                        toast.success(`Region set to ${val} (${detectedTimezone})`);
+                      }}
+                    >
+                      <SelectTrigger className="flex-1">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[
+                          { code: "IN", name: "India (IN) · Asia/Kolkata" },
+                          { code: "US", name: "United States (US)" },
+                          { code: "GB", name: "United Kingdom (GB)" },
+                          { code: "CA", name: "Canada (CA)" },
+                          { code: "AU", name: "Australia (AU)" },
+                          { code: "DE", name: "Germany (DE)" },
+                          { code: "FR", name: "France (FR)" },
+                          { code: "ES", name: "Spain (ES)" },
+                          { code: "SG", name: "Singapore (SG)" },
+                          { code: "AE", name: "UAE (AE)" },
+                          { code: "JP", name: "Japan (JP)" },
+                        ].map((c) => (
+                          <SelectItem key={c.code} value={c.code}>
+                            {c.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 </Field>
               </div>
+
+              {!regionConfirmed && (
+                <div className="rounded-xl border border-[#347A3D]/35 bg-[#347A3D]/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <img
+                      src={`https://flagcdn.com/w40/${countryCode.toLowerCase()}.png`}
+                      alt={countryCode}
+                      className="h-4 w-6 rounded-[2px] object-cover"
+                    />
+                    <span>
+                      We detected your location as <strong>{countryCode}</strong> ({detectedTimezone}). Is this correct?
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-7 text-[11px] bg-[#347A3D] hover:bg-[#245F30] text-white"
+                    onClick={() => {
+                      setRegionConfirmed(true);
+                      localStorage.setItem("learnify-country", countryCode);
+                      localStorage.setItem("learnify-country-confirmed", "1");
+                      toast.success("Region confirmed!");
+                    }}
+                  >
+                    Confirm Region
+                  </Button>
+                </div>
+              )}
 
               {/* Live Translation Verification & Quality Inspector */}
               <div className="rounded-xl border border-border/80 bg-accent/20 p-4 space-y-3">
@@ -3393,13 +3501,33 @@ export default function SettingsPage() {
                         />
                       </Field>
                       <Field label="IFSC">
-                        <Input
-                          value={payout.ifsc ?? ""}
-                          maxLength={11}
-                          onChange={(e) => setPayout({ ...payout, ifsc: e.target.value.toUpperCase() })}
-                          placeholder="e.g. HDFC0001234"
-                          className="font-mono uppercase"
-                        />
+                        <div className="space-y-1">
+                          <Input
+                            value={payout.ifsc ?? ""}
+                            maxLength={11}
+                            onChange={(e) => {
+                              const nextIfsc = e.target.value.toUpperCase();
+                              setPayout({ ...payout, ifsc: nextIfsc });
+                              if (/^[A-Z]{4}0[A-Z0-9]{6}$/.test(nextIfsc)) {
+                                fetch(`https://ifsc.razorpay.com/${nextIfsc}`)
+                                  .then((r) => (r.ok ? r.json() : null))
+                                  .then((d) =>
+                                    setIfscBankPreview(d ? { bank: d.BANK, branch: d.BRANCH } : null),
+                                  )
+                                  .catch(() => setIfscBankPreview(null));
+                              } else {
+                                setIfscBankPreview(null);
+                              }
+                            }}
+                            placeholder="e.g. HDFC0001234"
+                            className="font-mono uppercase"
+                          />
+                          {ifscBankPreview && (
+                            <p className="text-[11px] text-emerald-600 font-medium">
+                              ✓ {ifscBankPreview.bank} · {ifscBankPreview.branch}
+                            </p>
+                          )}
+                        </div>
                       </Field>
                       <Field label="Account number" className="sm:col-span-2">
                         <Input
@@ -3510,23 +3638,51 @@ export default function SettingsPage() {
                     />
                   </Field>
 
-                  <Field label="Brand Color">
-                    <div className="relative mt-1">
-                      <input
-                        type="color"
-                        value={brandColor}
-                        onChange={(e) => setBrandColor(e.target.value)}
-                        className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
-                      />
-                      <div
-                        className="w-full h-9 rounded-lg border flex items-center gap-2 px-2"
-                        style={{ background: brandColor + "22", borderColor: brandColor }}
-                      >
-                        <div
-                          className="h-5 w-5 rounded border"
-                          style={{ background: brandColor }}
+                  <Field label="Brand Color (Learnify AI Signature Palette)">
+                    <div className="space-y-2 mt-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {[
+                          { hex: "#347A3D", label: "Signature Green" },
+                          { hex: "#245F30", label: "Dark Green" },
+                          { hex: "#174422", label: "Deep Forest" },
+                          { hex: "#FF8A45", label: "Warm Orange" },
+                        ].map((preset) => (
+                          <button
+                            key={preset.hex}
+                            type="button"
+                            onClick={() => setBrandColor(preset.hex)}
+                            className={cn(
+                              "px-2.5 py-1 rounded-lg border text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition",
+                              brandColor.toUpperCase() === preset.hex
+                                ? "border-foreground bg-muted font-bold"
+                                : "border-border hover:bg-muted/50",
+                            )}
+                          >
+                            <span
+                              className="w-3 h-3 rounded-full border border-black/15"
+                              style={{ backgroundColor: preset.hex }}
+                            />
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="color"
+                          value={brandColor}
+                          onChange={(e) => setBrandColor(e.target.value)}
+                          className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
                         />
-                        <span className="text-xs font-mono">{brandColor}</span>
+                        <div
+                          className="w-full h-9 rounded-lg border flex items-center gap-2 px-2"
+                          style={{ background: brandColor + "22", borderColor: brandColor }}
+                        >
+                          <div
+                            className="h-5 w-5 rounded border"
+                            style={{ background: brandColor }}
+                          />
+                          <span className="text-xs font-mono">{brandColor}</span>
+                        </div>
                       </div>
                     </div>
                   </Field>

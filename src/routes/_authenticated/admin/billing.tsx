@@ -43,7 +43,12 @@ import {
   Sparkles,
   Printer,
   QrCode,
+  FileSpreadsheet,
+  FileJson,
+  ChevronDown,
+  EyeOff,
 } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 import { PlatformTreasuryBento } from "@/components/ui/platform-treasury-bento";
 import {
   getBillingOverview,
@@ -164,7 +169,15 @@ function StatCard({
   );
 }
 
+const cleanSetting = (val: unknown, fallback = "") => {
+  const s = String(val ?? "").trim();
+  if (!s || s.toLowerCase() === "null" || s.toLowerCase() === "undefined") return fallback;
+  return s;
+};
+
 function BillingOSPage() {
+  const { hasRole } = useAuth();
+  const isAdmin = hasRole("super_admin") || hasRole("admin");
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("overview");
 
@@ -350,8 +363,21 @@ function BillingOSPage() {
 
   async function handleDownloadInvoice(inv: any) {
     try {
-      const userEmail = inv.user?.email || "customer@example.com";
-      await downloadInvoicePdf(inv, userEmail, undefined);
+      const userEmail = inv.user?.email || inv.customer_email || "";
+      const bs = billingSettings.data;
+      const showLogo = cleanSetting(bs?.show_invoice_logo, "true") !== "false";
+      const showName = cleanSetting(bs?.show_invoice_company_name, "true") !== "false";
+      await downloadInvoicePdf(inv, userEmail, {
+        company_name: cleanSetting(bs?.company_name, "Learnify AI"),
+        legal_name: cleanSetting(bs?.legal_name, "Learnify EdTech Pvt. Ltd."),
+        gstin: cleanSetting(bs?.gstin, "29XXXXX1234X1Z5"),
+        logo_url: cleanSetting(bs?.company_logo_url || bs?.invoice_logo_url, "/logo.png"),
+        address: cleanSetting(bs?.support_address || bs?.address, "Bangalore, Karnataka, India"),
+        contact: cleanSetting(bs?.support_email, "support.learnifyai@gmail.com"),
+        primary_color: cleanSetting(bs?.brand_color, "#347A3D"),
+        show_logo: showLogo,
+        show_company_name: showName,
+      });
     } catch (e: any) {
       toast.error(e.message || "Failed to download invoice");
     }
@@ -549,24 +575,23 @@ function BillingOSPage() {
 
   const overviewData = overview.data;
   const treasuryData = useMemo(() => {
-    const rawRev = Number(overviewData?.total_revenue ?? 2381);
-    const mrr = Number(overviewData?.mrr ?? 499);
-    const arr = Number(overviewData?.arr ?? (mrr * 12));
+    const rawRev = Number(overviewData?.total_revenue ?? 0);
+    const mrr = Number(overviewData?.mrr ?? 0);
+    const arr = Number(overviewData?.arr ?? mrr * 12);
     return {
       totalRevenue: rawRev,
       mrr,
       arr,
-      activeSubscribers: Number(overviewData?.active_subscribers ?? 12),
-      freeCashRunwayMonths: 14.2,
-      gstAccrued: Math.round(rawRev * 0.18),
-      pendingPayoutsAmount: 84500,
-      pendingPayoutsCount: 6,
-      gateways: {
-        subscriptionsShare: 0.62,
-        checkoutShare: 0.28,
-        routeShare: 0.10,
-        razorpayShare: 1.0,
-      },
+      activeSubscribers: Number(overviewData?.active_subscribers ?? 0),
+      invoicesThisMonthCount: Number(overviewData?.invoices_this_month_count ?? 0),
+      invoicesThisMonthAmount: Number(overviewData?.invoices_this_month_total ?? 0),
+      paymentSuccessRate: Number(overviewData?.payment_success_rate ?? 0),
+      refundCount: Number(overviewData?.refund_count ?? 0),
+      creditsRemaining: Number(overviewData?.credits_remaining ?? 0),
+      creditsUsed: Number(overviewData?.credits_used ?? 0),
+      gstAccrued: Math.round((rawRev * 18) / 118),
+      pendingPayoutsAmount: 0,
+      pendingPayoutsCount: 0,
     };
   }, [overviewData]);
 
@@ -755,7 +780,7 @@ function BillingOSPage() {
                 <PlatformTreasuryBento
                   data={treasuryData}
                   title="Platform Treasury & Revenue Matrix"
-                  subtitle="Executive liquidity stream, 100% Razorpay native allocation (Subscriptions, Checkout, Route Payouts), and operational runway."
+                  subtitle="Real-time revenue ledger, Razorpay settlement status, GST accrued, and AI credit usage."
                   adminName="Vishwajeet"
                   avatarUrl="/assets/vishwajeet-profile.png"
                 />
@@ -999,15 +1024,17 @@ function BillingOSPage() {
                             >
                               <Eye className="h-3.5 w-3.5" />
                             </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-sky-500 hover:bg-sky-500/10"
-                              title="Edit Invoice Content"
-                              onClick={() => setEditingInvoice({ ...inv })}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
+                            {isAdmin && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-sky-500 hover:bg-sky-500/10"
+                                title="Edit Invoice Content"
+                                onClick={() => setEditingInvoice({ ...inv })}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
                             <Button
                               variant="ghost"
                               size="icon"
@@ -1028,19 +1055,19 @@ function BillingOSPage() {
 
             {/* Editable Content Manage Invoice Dialog */}
             <Dialog open={!!editingInvoice} onOpenChange={(open) => !open && setEditingInvoice(null)}>
-              <DialogContent className="max-w-md p-6 bg-card border border-border shadow-2xl rounded-2xl">
-                <DialogHeader>
-                  <DialogTitle className="text-lg font-bold flex items-center gap-2">
-                    <Pencil className="h-4 w-4 text-primary" />
-                    Edit Invoice Content
+              <DialogContent className="max-w-md p-0 overflow-hidden bg-card border border-border shadow-2xl rounded-2xl">
+                <DialogHeader className="px-6 py-4 bg-gradient-to-r from-[#174422] via-[#245F30] to-[#347A3D] text-white">
+                  <DialogTitle className="text-base font-bold flex items-center gap-2 text-white">
+                    <Pencil className="h-4 w-4 text-[#FF8A45]" />
+                    Edit Invoice Content (Admin Only)
                   </DialogTitle>
-                  <DialogDescription className="text-xs text-muted-foreground">
+                  <DialogDescription className="text-xs text-[#DDE8DC]/90">
                     Update invoice ledger fields, status, amount, and line descriptions.
                   </DialogDescription>
                 </DialogHeader>
 
                 {editingInvoice && (
-                  <form onSubmit={handleSaveInvoiceEdit} className="space-y-4 py-2">
+                  <form onSubmit={handleSaveInvoiceEdit} className="space-y-4 p-6">
                     <div className="space-y-1.5">
                       <Label className="text-xs font-semibold">Invoice Number</Label>
                       <Input
@@ -1184,61 +1211,92 @@ function BillingOSPage() {
                   const cgst = +((total - taxableVal) / 2).toFixed(2);
                   const sgst = +(total - taxableVal - cgst).toFixed(2);
                   const invoiceNum = previewInvoice.invoice_number || previewInvoice.id;
-                  const companyName = billingSettings.data?.company_name || "Learnify AI";
-                  const legalName = billingSettings.data?.legal_name || "Learnify EdTech Pvt. Ltd.";
-                  const gstin = billingSettings.data?.gstin || "29XXXXX1234X1Z5";
-                  const pan = billingSettings.data?.pan || "AABCL1234K";
-                  const address = billingSettings.data?.address || "Innovation Hub, Bangalore, Karnataka, 560102, India";
-                  const supportEmail = billingSettings.data?.support_email || "vishwajeetsrk@gmail.com";
+                  const bs = billingSettings.data;
+                  const showLogo = cleanSetting(bs?.show_invoice_logo, "true") !== "false";
+                  const showCompanyName = cleanSetting(bs?.show_invoice_company_name, "true") !== "false";
+                  const companyName = cleanSetting(bs?.company_name, "Learnify AI");
+                  const legalName = cleanSetting(bs?.legal_name, "Learnify EdTech Pvt. Ltd.");
+                  const gstin = cleanSetting(bs?.gstin, "29XXXXX1234X1Z5");
+                  const pan = cleanSetting(bs?.pan, "AABCL1234K");
+                  const address = cleanSetting(bs?.support_address || bs?.address, "Bangalore, Karnataka, 560102, India");
+                  const supportEmail = cleanSetting(bs?.support_email, "support.learnifyai@gmail.com");
+                  const logoUrl = cleanSetting(bs?.company_logo_url || bs?.invoice_logo_url, "/logo.png");
+                  const brandAccent = cleanSetting(bs?.brand_color, "#347A3D");
 
                   return (
-                    <div className="my-3 w-full bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-border/80 rounded-2xl p-6 sm:p-8 font-sans text-xs space-y-5 shadow-md relative overflow-hidden">
-                      {/* Watermark Label */}
-                      <div
-                        className="absolute inset-0 flex items-center justify-center pointer-events-none select-none overflow-hidden"
-                        style={{ opacity: 0.04 }}
-                      >
-                        <span className="text-[100px] font-black tracking-widest text-emerald-500 rotate-12">
-                          PAID
-                        </span>
-                      </div>
-
-                      {/* Header Layout: Logo, Brand & Tax Invoice */}
-                      <div className="flex justify-between items-start border-b border-border/60 pb-4 relative z-10">
-                        <div className="flex items-center gap-3">
-                          <img
-                            src="/logo.png"
-                            alt="Logo"
-                            className="h-10 w-auto max-w-[130px] object-contain"
-                            onError={(e) => {
-                              (e.target as HTMLElement).style.display = "none";
-                            }}
-                          />
-                          <div>
-                            <h3 className="font-display font-extrabold text-base tracking-tight text-foreground uppercase">
-                              {companyName}
-                            </h3>
-                            <p className="text-[11px] text-muted-foreground mt-0.5 font-medium">
-                              {legalName}
-                            </p>
-                            <p className="text-[10px] font-mono text-muted-foreground mt-0.5">
-                              GSTIN: <span className="font-bold text-foreground">{gstin}</span> · PAN: <span className="font-bold text-foreground">{pan}</span>
-                            </p>
+                    <div className="w-full space-y-2">
+                      {isAdmin && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3 py-2 text-[11px]">
+                          <span className="font-semibold text-foreground">Admin Branding Controls:</span>
+                          <div className="flex items-center gap-4">
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <Switch
+                                checked={showLogo}
+                                onCheckedChange={(v) => handleSaveSetting("show_invoice_logo", String(v))}
+                              />
+                              <span>Show Logo</span>
+                            </label>
+                            <label className="flex items-center gap-1.5 cursor-pointer">
+                              <Switch
+                                checked={showCompanyName}
+                                onCheckedChange={(v) => handleSaveSetting("show_invoice_company_name", String(v))}
+                              />
+                              <span>Show Brand Name</span>
+                            </label>
                           </div>
                         </div>
-
-                        <div className="text-right">
-                          <span className="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 uppercase">
-                            OFFICIAL TAX INVOICE
+                      )}
+                      <div className="my-1 w-full bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-border/80 rounded-2xl p-6 sm:p-8 font-sans text-xs space-y-5 shadow-md relative overflow-hidden">
+                        {/* Watermark Label */}
+                        <div
+                          className="absolute inset-0 flex items-center justify-center pointer-events-none select-none overflow-hidden"
+                          style={{ opacity: 0.04 }}
+                        >
+                          <span className="text-[100px] font-black tracking-widest text-emerald-500 rotate-12">
+                            {(previewInvoice.status || "PAID").toUpperCase()}
                           </span>
-                          <div className="font-mono text-xs font-bold text-foreground mt-2">
-                            #{invoiceNum}
+                        </div>
+
+                        {/* Header Layout: Logo, Brand & Tax Invoice */}
+                        <div className="flex justify-between items-start border-b border-border/60 pb-4 relative z-10">
+                          <div className="flex items-center gap-3">
+                            {showLogo && (
+                              <img
+                                src={logoUrl}
+                                alt="Logo"
+                                className="h-10 w-auto max-w-[130px] object-contain"
+                                onError={(e) => {
+                                  (e.target as HTMLElement).style.display = "none";
+                                }}
+                              />
+                            )}
+                            <div>
+                              {showCompanyName && (
+                                <h3 className="font-display font-extrabold text-base tracking-tight text-foreground uppercase">
+                                  {companyName}
+                                </h3>
+                              )}
+                              <p className="text-[11px] text-muted-foreground mt-0.5 font-medium">
+                                {legalName}
+                              </p>
+                              <p className="text-[10px] font-mono text-muted-foreground mt-0.5">
+                                GSTIN: <span className="font-bold text-foreground">{gstin}</span> · PAN: <span className="font-bold text-foreground">{pan}</span>
+                              </p>
+                            </div>
                           </div>
-                          <div className="text-[10px] text-muted-foreground mt-0.5">
-                            Date: {previewInvoice.created_at ? format(new Date(previewInvoice.created_at), "dd MMM yyyy") : "—"}
+
+                          <div className="text-right">
+                            <span className="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 uppercase">
+                              OFFICIAL TAX INVOICE
+                            </span>
+                            <div className="font-mono text-xs font-bold text-foreground mt-2">
+                              #{invoiceNum}
+                            </div>
+                            <div className="text-[10px] text-muted-foreground mt-0.5">
+                              Date: {previewInvoice.created_at ? format(new Date(previewInvoice.created_at), "dd MMM yyyy") : "—"}
+                            </div>
                           </div>
                         </div>
-                      </div>
 
                       {/* Info Row: Date, Status, Place of Supply */}
                       <div className="grid grid-cols-3 gap-3 text-[11px] bg-muted/40 p-3 rounded-xl border border-border/50 relative z-10">
@@ -1406,11 +1464,12 @@ function BillingOSPage() {
                         </div>
                       </div>
 
-                      {/* Bottom Brand Ribbon */}
-                      <div
-                        className="absolute bottom-0 left-0 right-0 h-1.5"
-                        style={{ backgroundColor: "#347A3D" }}
-                      />
+                        {/* Bottom Brand Ribbon */}
+                        <div
+                          className="absolute bottom-0 left-0 right-0 h-1.5"
+                          style={{ backgroundColor: brandAccent }}
+                        />
+                      </div>
                     </div>
                   );
                 })()}
@@ -1456,19 +1515,21 @@ function BillingOSPage() {
                 )}
 
                 <DialogFooter className="w-full flex flex-row items-center justify-between gap-2 pt-2 border-t border-border/60">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="flex-1 gap-1.5"
-                    onClick={() => {
-                      setEditingInvoice({ ...previewInvoice });
-                      setPreviewInvoice(null);
-                    }}
-                  >
-                    <Pencil className="h-4 w-4" />
-                    <span>Edit Invoice</span>
-                  </Button>
+                  {isAdmin && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="flex-1 gap-1.5"
+                      onClick={() => {
+                        setEditingInvoice({ ...previewInvoice });
+                        setPreviewInvoice(null);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" />
+                      <span>Edit Invoice</span>
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant="outline"
@@ -1482,7 +1543,7 @@ function BillingOSPage() {
                   <Button
                     type="button"
                     size="sm"
-                    className="flex-1 gap-1.5"
+                    className="flex-1 gap-1.5 bg-[#347A3D] hover:bg-[#245F30] text-white"
                     onClick={() => previewInvoice && handleDownloadInvoice(previewInvoice)}
                   >
                     <Download className="h-4 w-4" />
@@ -1648,12 +1709,18 @@ function BillingOSPage() {
                       })
                       .map((sub: any) => {
                         const plan = sub.plan as any;
+                        const subProfile = sub.profiles || sub.user;
                         return (
                           <TableRow key={sub.id}>
-                            <TableCell className="text-sm font-mono text-xs">
-                              {sub.user_id?.slice(0, 12)}...
+                            <TableCell className="text-sm">
+                              <div className="font-medium text-foreground">
+                                {subProfile?.full_name || subProfile?.email || "Subscriber"}
+                              </div>
+                              <div className="font-mono text-[10px] text-muted-foreground">
+                                {subProfile?.email || `${sub.user_id?.slice(0, 12)}...`}
+                              </div>
                             </TableCell>
-                            <TableCell className="text-sm">{plan?.name || "Unknown"}</TableCell>
+                            <TableCell className="text-sm font-medium">{plan?.name || "Unknown"}</TableCell>
                             <TableCell>
                               <Badge
                                 className={cn(
@@ -1819,19 +1886,22 @@ function BillingOSPage() {
               </Select>
               <Dialog open={processRefundOpen} onOpenChange={setProcessRefundOpen}>
                 <DialogTrigger asChild>
-                  <Button size="sm">
+                  <Button size="sm" className="bg-[#347A3D] hover:bg-[#245F30] text-white">
                     <Plus className="h-4 w-4 mr-1" />
                     Process Refund
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-lg">
-                  <DialogHeader>
-                    <DialogTitle>Process Refund</DialogTitle>
-                    <DialogDescription>
-                      Issue a refund for a user's invoice and optionally notify them.
+                <DialogContent className="sm:max-w-lg p-0 overflow-hidden rounded-2xl">
+                  <DialogHeader className="px-6 py-4 bg-gradient-to-r from-[#174422] via-[#245F30] to-[#347A3D] text-white">
+                    <DialogTitle className="text-base font-bold text-white flex items-center gap-2">
+                      <RefreshCw className="h-4 w-4 text-[#FF8A45]" />
+                      Process Refund &amp; Credit Note
+                    </DialogTitle>
+                    <DialogDescription className="text-xs text-[#DDE8DC]/90">
+                      Issue a refund for a paid user invoice and optionally notify them via email.
                     </DialogDescription>
                   </DialogHeader>
-                  <div className="space-y-4 py-2">
+                  <div className="space-y-4 p-6">
                     <div className="space-y-1">
                       <Label>Select User</Label>
                       <div className="relative" ref={refundUserRef}>
@@ -2192,48 +2262,86 @@ function BillingOSPage() {
                     Real-time metrics, revenue breakdown, and usage trends across platform modules.
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Select value={analyticsDateRange} onValueChange={setAnalyticsDateRange}>
-                    <SelectTrigger className="w-[170px] h-9 text-xs font-semibold">
-                      <SelectValue placeholder="Date Range" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {[
-                        "Today",
-                        "Yesterday",
-                        "Last 7 Days",
-                        "Last Month",
-                        "Last 30 Days",
-                        "Last 90 Days",
-                        "Last 180 Days",
-                        "This Year",
-                        "Custom Range",
-                        "All",
-                      ].map((range) => (
-                        <SelectItem key={range} value={range} className="text-xs">
-                          {range}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Select value={analyticsDateRange} onValueChange={setAnalyticsDateRange}>
+                      <SelectTrigger className="w-[170px] h-9 text-xs font-semibold">
+                        <SelectValue placeholder="Date Range" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[
+                          "Today",
+                          "Yesterday",
+                          "Last 7 Days",
+                          "Last Month",
+                          "Last 30 Days",
+                          "Last 90 Days",
+                          "Last 180 Days",
+                          "This Year",
+                          "Custom Range",
+                          "All",
+                        ].map((range) => (
+                          <SelectItem key={range} value={range} className="text-xs">
+                            {range}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
 
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-9 text-xs gap-1.5 font-bold"
-                    onClick={() => {
-                      const csvContent = `Metric Category,Date Range,Value,Unit\n${analyticsCategory},${analyticsDateRange},${overviewData?.total_revenue || 0},INR\nActive Subscriptions,${analyticsDateRange},${overviewData?.active_subscribers || 0},Users\nMRR,${analyticsDateRange},${overviewData?.mrr || 0},INR\nARR,${analyticsDateRange},${overviewData?.arr || 0},INR`;
-                      const blob = new Blob([csvContent], { type: "text/csv" });
-                      downloadBlob(
-                        blob,
-                        `subscription-analytics-${analyticsCategory.toLowerCase()}-${analyticsDateRange.toLowerCase().replace(/\s+/g, "-")}.csv`,
-                      );
-                      toast.success("Analytics CSV exported!");
-                    }}
-                  >
-                    <Download className="h-4 w-4 text-violet-500" /> Export CSV
-                  </Button>
-                </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button size="sm" variant="outline" className="h-9 text-xs gap-1.5 font-bold">
+                          <Download className="h-4 w-4 text-[#347A3D]" /> Export Report <ChevronDown className="h-3.5 w-3.5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-48">
+                        <DropdownMenuItem
+                          onClick={() => {
+                            const rows = [
+                              ["Metric", "Category Filter", "Date Range", "Value", "Unit"],
+                              ["Total Revenue", analyticsCategory, analyticsDateRange, String(overviewData?.total_revenue || 0), "INR"],
+                              ["MRR", analyticsCategory, analyticsDateRange, String(overviewData?.mrr || 0), "INR"],
+                              ["ARR", analyticsCategory, analyticsDateRange, String(overviewData?.arr || 0), "INR"],
+                              ["Active Subscriptions", analyticsCategory, analyticsDateRange, String(overviewData?.active_subscribers || 0), "Users"],
+                              ["Payment Success Rate", analyticsCategory, analyticsDateRange, String(overviewData?.payment_success_rate || 0), "%"],
+                              ["Credits Used", analyticsCategory, analyticsDateRange, String(overviewData?.credits_used || 0), "Credits"],
+                              ["Credits Remaining", analyticsCategory, analyticsDateRange, String(overviewData?.credits_remaining || 0), "Credits"],
+                            ];
+                            const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
+                            downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8;" }), `Learnify_Analytics_${analyticsDateRange.replace(/\s+/g, "_")}.csv`);
+                            toast.success("Analytics CSV exported!");
+                          }}
+                        >
+                          <FileText className="h-4 w-4 mr-2 text-[#347A3D]" /> Download CSV
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            const html = `<html><head><meta charset="utf-8"/></head><body><h2>Learnify AI Billing Analytics (${analyticsDateRange})</h2><table border="1" cellspacing="0" cellpadding="6"><tr><th>Metric</th><th>Filter</th><th>Value</th></tr><tr><td>Total Revenue</td><td>${analyticsCategory}</td><td>INR ${overviewData?.total_revenue || 0}</td></tr><tr><td>MRR</td><td>${analyticsCategory}</td><td>INR ${overviewData?.mrr || 0}</td></tr><tr><td>ARR</td><td>${analyticsCategory}</td><td>INR ${overviewData?.arr || 0}</td></tr><tr><td>Active Subscriptions</td><td>${analyticsCategory}</td><td>${overviewData?.active_subscribers || 0}</td></tr><tr><td>Payment Success Rate</td><td>${analyticsCategory}</td><td>${overviewData?.payment_success_rate || 0}%</td></tr><tr><td>Credits Used</td><td>${analyticsCategory}</td><td>${overviewData?.credits_used || 0}</td></tr></table></body></html>`;
+                            downloadBlob(new Blob([html], { type: "application/vnd.ms-excel" }), `Learnify_Analytics_${analyticsDateRange.replace(/\s+/g, "_")}.xls`);
+                            toast.success("Analytics Excel (.xls) exported!");
+                          }}
+                        >
+                          <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Download Excel (.xls)
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            const payload = {
+                              generatedAt: new Date().toISOString(),
+                              dateRange: analyticsDateRange,
+                              category: analyticsCategory,
+                              metrics: overviewData || {},
+                            };
+                            downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }), `Learnify_Analytics_${analyticsDateRange.replace(/\s+/g, "_")}.json`);
+                            toast.success("Analytics JSON exported!");
+                          }}
+                        >
+                          <FileJson className="h-4 w-4 mr-2 text-blue-600" /> Download JSON
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => window.print()}>
+                          <Printer className="h-4 w-4 mr-2 text-[#FF8A45]" /> Print / Save PDF
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
               </div>
 
               {/* Analytics Categories Filter Bar */}
@@ -2270,15 +2378,15 @@ function BillingOSPage() {
 
               {/* Real Metrics Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
-                <div className="p-4 rounded-xl border bg-gradient-to-br from-violet-500/10 to-purple-500/5 space-y-1">
+                <div className="p-4 rounded-xl border bg-gradient-to-br from-[#347A3D]/12 to-emerald-500/5 space-y-1">
                   <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
                     Total Revenue
                   </span>
-                  <div className="text-lg font-extrabold text-violet-600 dark:text-violet-400">
+                  <div className="text-lg font-extrabold text-[#347A3D] dark:text-emerald-400">
                     {inr(overviewData?.total_revenue || 0)}
                   </div>
-                  <span className="text-[10px] text-emerald-500 font-semibold">
-                    ↑ +14.2% {analyticsDateRange}
+                  <span className="text-[10px] text-emerald-600 font-semibold">
+                    {analyticsDateRange} · Live DB
                   </span>
                 </div>
                 <div className="p-4 rounded-xl border bg-card space-y-1">
@@ -2306,16 +2414,16 @@ function BillingOSPage() {
                   <div className="text-lg font-extrabold text-foreground">
                     {inr(overviewData?.arr || 0)}
                   </div>
-                  <span className="text-[10px] text-violet-500 font-semibold">Annual Rec.</span>
+                  <span className="text-[10px] text-[#347A3D] font-semibold">Annual Rec.</span>
                 </div>
                 <div className="p-4 rounded-xl border bg-card space-y-1">
                   <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
                     Success Rate
                   </span>
                   <div className="text-lg font-extrabold text-emerald-500">
-                    {overviewData?.payment_success_rate || 98.4}%
+                    {overviewData?.payment_success_rate ?? 0}%
                   </div>
-                  <span className="text-[10px] text-muted-foreground">Cashfree PG</span>
+                  <span className="text-[10px] text-muted-foreground">Razorpay Live</span>
                 </div>
                 <div className="p-4 rounded-xl border bg-card space-y-1">
                   <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">
@@ -2324,7 +2432,7 @@ function BillingOSPage() {
                   <div className="text-lg font-extrabold text-foreground">
                     {(overviewData?.credits_used || 0).toLocaleString()}
                   </div>
-                  <span className="text-[10px] text-amber-500 font-semibold">AI Tokens</span>
+                  <span className="text-[10px] text-[#FF8A45] font-semibold">AI Tokens</span>
                 </div>
               </div>
             </div>
@@ -2372,7 +2480,7 @@ function BillingOSPage() {
                       <Label>Company Name</Label>
                       <Input
                         id="setting-company_name"
-                        defaultValue={billingSettings.data?.company_name || ""}
+                        defaultValue={cleanSetting(billingSettings.data?.company_name)}
                         placeholder="Learnify AI"
                       />
                     </div>
@@ -2380,25 +2488,39 @@ function BillingOSPage() {
                       <Label>Legal Name</Label>
                       <Input
                         id="setting-legal_name"
-                        defaultValue={billingSettings.data?.legal_name || ""}
-                        placeholder="Learnify AI Pvt. Ltd."
+                        defaultValue={cleanSetting(billingSettings.data?.legal_name)}
+                        placeholder="Learnify EdTech Pvt. Ltd."
                       />
                     </div>
                     <div className="space-y-1.5">
                       <Label>Logo URL</Label>
                       <Input
                         id="setting-company_logo_url"
-                        defaultValue={billingSettings.data?.company_logo_url || ""}
-                        placeholder="https://..."
+                        defaultValue={cleanSetting(billingSettings.data?.company_logo_url)}
+                        placeholder="/logo.png"
                       />
                     </div>
                     <div className="space-y-1.5">
                       <Label>Brand Color</Label>
                       <Input
                         id="setting-brand_color"
-                        defaultValue={billingSettings.data?.brand_color || ""}
-                        placeholder="#6366f1"
+                        defaultValue={cleanSetting(billingSettings.data?.brand_color, "#347A3D")}
+                        placeholder="#347A3D"
                       />
+                    </div>
+                    <div className="flex items-center gap-3 pt-1">
+                      <Switch
+                        checked={cleanSetting(billingSettings.data?.show_invoice_logo, "true") !== "false"}
+                        onCheckedChange={(v) => handleSaveSetting("show_invoice_logo", String(v))}
+                      />
+                      <Label>Show Logo on Invoices</Label>
+                    </div>
+                    <div className="flex items-center gap-3 pt-1">
+                      <Switch
+                        checked={cleanSetting(billingSettings.data?.show_invoice_company_name, "true") !== "false"}
+                        onCheckedChange={(v) => handleSaveSetting("show_invoice_company_name", String(v))}
+                      />
+                      <Label>Show Company Name on Invoices</Label>
                     </div>
                   </div>
                 </div>
@@ -2495,7 +2617,7 @@ function BillingOSPage() {
                       <Label>Support Email</Label>
                       <Input
                         id="setting-support_email"
-                        defaultValue={billingSettings.data?.support_email || ""}
+                        defaultValue={cleanSetting(billingSettings.data?.support_email)}
                         placeholder="support.learnifyai@gmail.com"
                       />
                     </div>
@@ -2503,7 +2625,7 @@ function BillingOSPage() {
                       <Label>Support Phone</Label>
                       <Input
                         id="setting-support_phone"
-                        defaultValue={billingSettings.data?.support_phone || ""}
+                        defaultValue={cleanSetting(billingSettings.data?.support_phone)}
                         placeholder="+91 1800-XXX-XXXX"
                       />
                     </div>
@@ -2511,8 +2633,8 @@ function BillingOSPage() {
                       <Label>Address</Label>
                       <Input
                         id="setting-support_address"
-                        defaultValue={billingSettings.data?.support_address || ""}
-                        placeholder="123, Main Street, City, State - 000000"
+                        defaultValue={cleanSetting(billingSettings.data?.support_address)}
+                        placeholder="Innovation Hub, Bangalore, Karnataka - 560102"
                       />
                     </div>
                   </div>

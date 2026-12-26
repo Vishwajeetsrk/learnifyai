@@ -29,6 +29,9 @@ import {
   Layers,
   Wallet,
   Bot,
+  FileSpreadsheet,
+  FileJson,
+  Printer,
 } from "lucide-react";
 import {
   AreaChart,
@@ -126,11 +129,21 @@ function exportToCSV(data: Record<string, any>[], filename: string) {
         .join(","),
     ),
   ].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = `${filename}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportToJSON(data: any, filename: string) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${filename}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -300,22 +313,40 @@ function AdminSubscriptionsPage() {
     }));
   }, [data]);
 
-  const handleExport = (fileFormat: "csv" | "excel") => {
+  const handleExport = (fileFormat: "csv" | "excel" | "json") => {
     if (!data) return;
-    const exportData = data.recentSubscriptions.map((s: any) => ({
-      Name: s.profiles?.full_name || s.profiles?.email || s.user_id,
+    const rows = data.recentSubscriptions.map((s: any) => ({
+      Subscriber: s.profiles?.full_name || s.profiles?.email || s.user_id,
       Email: s.profiles?.email || "",
       Mobile: s.profiles?.mobile || s.profiles?.phone || "",
       Plan: s.plan?.name || "Unknown",
-      Price: s.plan?.price_inr || 0,
+      AmountINR: s.plan?.price_inr || 0,
       Status: s.status,
-      Created: s.created_at ? new Date(s.created_at).toISOString() : "",
+      StartDate: s.created_at ? format(new Date(s.created_at), "yyyy-MM-dd") : "",
+      PeriodEnd: s.current_period_end ? format(new Date(s.current_period_end), "yyyy-MM-dd") : "",
     }));
 
+    const summaryRows = rows.length
+      ? rows
+      : [
+          {
+            Subscriber: "Platform Summary",
+            Email: "-",
+            Mobile: "-",
+            Plan: `MRR: ${inr(data.mrr)} | ARR: ${inr(data.arr)}`,
+            AmountINR: data.mrr,
+            Status: `${data.totalSubscribers} active`,
+            StartDate: format(new Date(), "yyyy-MM-dd"),
+            PeriodEnd: "-",
+          },
+        ];
+
     if (fileFormat === "csv") {
-      exportToCSV(exportData, `subscriptions_${dateRange}`);
+      exportToCSV(summaryRows, `Learnify_Subscriptions_${dateRange}`);
+    } else if (fileFormat === "json") {
+      exportToJSON({ generatedAt: new Date().toISOString(), dateRange, summary: { mrr: data.mrr, arr: data.arr, activeSubscribers: data.totalSubscribers, churnRate: data.churnRate }, subscriptions: summaryRows }, `Learnify_Subscriptions_${dateRange}`);
     } else {
-      exportToExcel(exportData, `subscriptions_${dateRange}`);
+      exportToExcel(summaryRows, `Learnify_Subscriptions_${dateRange}`);
     }
   };
 
@@ -337,24 +368,42 @@ function AdminSubscriptionsPage() {
                 <Download className="h-4 w-4 mr-1.5" /> Export
               </Button>
               {exportOpen && (
-                <div className="absolute right-0 top-full mt-1 z-50 bg-card border rounded-lg shadow-lg py-1 min-w-[120px]">
+                <div className="absolute right-0 top-full mt-1 z-50 bg-card border rounded-xl shadow-xl py-1.5 min-w-[165px]">
                   <button
                     onClick={() => {
                       handleExport("csv");
                       setExportOpen(false);
                     }}
-                    className="w-full px-3 py-2 text-sm text-left hover:bg-muted flex items-center gap-2"
+                    className="w-full px-3 py-2 text-xs font-medium text-left hover:bg-muted flex items-center gap-2 cursor-pointer"
                   >
-                    <FileText className="h-3.5 w-3.5" /> CSV
+                    <FileText className="h-3.5 w-3.5 text-[#347A3D]" /> Export CSV
                   </button>
                   <button
                     onClick={() => {
                       handleExport("excel");
                       setExportOpen(false);
                     }}
-                    className="w-full px-3 py-2 text-sm text-left hover:bg-muted flex items-center gap-2"
+                    className="w-full px-3 py-2 text-xs font-medium text-left hover:bg-muted flex items-center gap-2 cursor-pointer"
                   >
-                    <FileText className="h-3.5 w-3.5" /> Excel (.xls)
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" /> Excel (.xls)
+                  </button>
+                  <button
+                    onClick={() => {
+                      handleExport("json");
+                      setExportOpen(false);
+                    }}
+                    className="w-full px-3 py-2 text-xs font-medium text-left hover:bg-muted flex items-center gap-2 cursor-pointer"
+                  >
+                    <FileJson className="h-3.5 w-3.5 text-blue-500" /> Export JSON
+                  </button>
+                  <button
+                    onClick={() => {
+                      setExportOpen(false);
+                      window.print();
+                    }}
+                    className="w-full px-3 py-2 text-xs font-medium text-left hover:bg-muted flex items-center gap-2 cursor-pointer border-t mt-1 pt-2"
+                  >
+                    <Printer className="h-3.5 w-3.5 text-[#FF8A45]" /> Print / PDF
                   </button>
                 </div>
               )}

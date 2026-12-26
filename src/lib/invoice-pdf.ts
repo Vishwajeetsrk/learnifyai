@@ -51,6 +51,8 @@ interface BrandingData {
   template?: string | null;
   qr_enabled?: string | null;
   watermark?: string | null;
+  show_logo?: boolean;
+  show_company_name?: boolean;
 }
 
 const DEFAULT_BRANDING: BrandingData = {
@@ -121,35 +123,43 @@ export async function downloadInvoicePdf(
   brandingOverrides?: Partial<BrandingData>,
 ) {
   let dbSettings: Partial<BrandingData> = {};
+  let dbShowLogo = true;
+  let dbShowCompanyName = true;
+  const cleanStr = (v?: string | null) => {
+    const s = String(v ?? "").trim();
+    return !s || s.toLowerCase() === "null" || s.toLowerCase() === "undefined" ? undefined : s;
+  };
   if (typeof window !== "undefined") {
     try {
       const { data } = await supabase
         .from("site_settings")
         .select("key,value")
-        .like("key", "invoice_%");
+        .or("key.like.invoice_%,key.in.(show_invoice_logo,show_invoice_company_name,company_name,legal_name,gstin,support_email,support_address,company_logo_url,brand_color)");
       if (data && data.length > 0) {
         const map: Record<string, string> = {};
         data.forEach((r) => {
           map[r.key] = r.value || "";
         });
+        if (map.show_invoice_logo === "false") dbShowLogo = false;
+        if (map.show_invoice_company_name === "false") dbShowCompanyName = false;
         dbSettings = {
-          company_name: map.invoice_company_name,
-          legal_name: map.invoice_legal_name,
-          gstin: map.invoice_gstin,
-          prefix: map.invoice_prefix,
-          footer: map.invoice_footer,
-          logo_url: map.invoice_logo_url,
-          contact: map.invoice_contact,
-          primary_color: map.invoice_primary_color,
-          secondary_color: map.invoice_secondary_color,
-          address: map.invoice_address,
-          website: map.invoice_website,
-          signature: map.invoice_signature,
-          terms: map.invoice_terms,
-          refund_policy: map.invoice_refund_policy,
-          template: map.invoice_template,
-          qr_enabled: map.invoice_qr_enabled,
-          watermark: map.invoice_watermark,
+          company_name: cleanStr(map.invoice_company_name || map.company_name),
+          legal_name: cleanStr(map.invoice_legal_name || map.legal_name),
+          gstin: cleanStr(map.invoice_gstin || map.gstin),
+          prefix: cleanStr(map.invoice_prefix),
+          footer: cleanStr(map.invoice_footer),
+          logo_url: cleanStr(map.invoice_logo_url || map.company_logo_url),
+          contact: cleanStr(map.invoice_contact || map.support_email),
+          primary_color: cleanStr(map.invoice_primary_color || map.brand_color),
+          secondary_color: cleanStr(map.invoice_secondary_color),
+          address: cleanStr(map.invoice_address || map.support_address),
+          website: cleanStr(map.invoice_website),
+          signature: cleanStr(map.invoice_signature),
+          terms: cleanStr(map.invoice_terms),
+          refund_policy: cleanStr(map.invoice_refund_policy),
+          template: cleanStr(map.invoice_template),
+          qr_enabled: cleanStr(map.invoice_qr_enabled),
+          watermark: cleanStr(map.invoice_watermark),
         };
         (Object.keys(dbSettings) as (keyof BrandingData)[]).forEach((k) => {
           if (!dbSettings[k]) delete dbSettings[k];
@@ -160,15 +170,15 @@ export async function downloadInvoicePdf(
     }
   }
 
+  const showLogo = brandingOverrides?.show_logo ?? dbShowLogo;
+  const showCompanyName = brandingOverrides?.show_company_name ?? dbShowCompanyName;
+
   const cleanOverrides: Partial<BrandingData> = {};
   if (brandingOverrides) {
     (Object.keys(brandingOverrides) as (keyof BrandingData)[]).forEach((k) => {
-      if (
-        brandingOverrides[k] !== undefined &&
-        brandingOverrides[k] !== null &&
-        brandingOverrides[k] !== ""
-      ) {
-        cleanOverrides[k] = brandingOverrides[k];
+      const val = brandingOverrides[k];
+      if (val !== undefined && val !== null && val !== "") {
+        (cleanOverrides as Record<string, unknown>)[k] = val;
       }
     });
   }
@@ -225,9 +235,9 @@ export async function downloadInvoicePdf(
     doc.rect(pageW - 25, 0, 25, 48, "F");
   }
 
-  // ─── 2. LOGO (top-left in header) ────────────────────────────────────────
+  // ─── 2. LOGO (top-left in header, admin hide/unhide) ──────────────────────
   const logoSrc = branding.logo_url || "/logo.png";
-  const logoBase64 = await loadImageAsBase64(logoSrc);
+  const logoBase64 = showLogo ? await loadImageAsBase64(logoSrc) : null;
   const isDarkT =
     templateStyle === "dark" ||
     templateStyle === "luxury" ||
@@ -261,7 +271,9 @@ export async function downloadInvoicePdf(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
   const titleY = templateStyle === "minimal" ? 14 : 18;
-  doc.text(String(branding.company_name || "Learnify AI"), textStartX, titleY);
+  if (showCompanyName) {
+    doc.text(String(branding.company_name || "Learnify AI"), textStartX, titleY);
+  }
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);

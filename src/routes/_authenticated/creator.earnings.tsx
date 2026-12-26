@@ -16,6 +16,8 @@ import {
   ShieldCheck,
   Check,
   Zap,
+  Download,
+  FileSpreadsheet,
 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -59,9 +61,14 @@ const inr = (n: number) =>
   }).format(n);
 
 function CreatorEarningsPage() {
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();
   const qc = useQueryClient();
   const processPayout = useServerFn(processCashfreePayout);
+  const currentRole: "admin" | "coach" | "creator" | "student" = hasRole("super_admin") || hasRole("admin")
+    ? "admin"
+    : hasRole("coach")
+      ? "coach"
+      : "creator";
 
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false);
   const [payoutMethod, setPayoutMethod] = useState<"upi" | "bank">("upi");
@@ -241,6 +248,48 @@ function CreatorEarningsPage() {
 
 
 
+  const downloadEarningsCsv = () => {
+    if (!creatorCredits.length) return toast.info("No earnings records to export yet.");
+    const rowsCsv = [
+      ["Transaction ID", "Date", "Description", "Amount (INR)", "Status"],
+      ...creatorCredits.map((tx) => [
+        tx.id,
+        format(new Date(tx.created_at), "yyyy-MM-dd HH:mm"),
+        (tx.description || "Creator earning").replace(/,/g, " "),
+        String(tx.amount_inr),
+        tx.status,
+      ]),
+    ]
+      .map((r) => r.join(","))
+      .join("\n");
+    const blob = new Blob(["\uFEFF" + rowsCsv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `Learnify_Earnings_${format(new Date(), "yyyy-MM-dd")}.csv`;
+    a.click();
+    toast.success("Earnings CSV statement downloaded!");
+  };
+
+  const downloadTransactionBill = async (tx: any) => {
+    const { downloadInvoicePdf } = await import("@/lib/invoice-pdf");
+    await downloadInvoicePdf(
+      {
+        invoice_number: `CRE-${String(tx.id).slice(0, 8).toUpperCase()}`,
+        created_at: tx.created_at,
+        amount_inr: Number(tx.amount_inr),
+        total_inr: Number(tx.amount_inr),
+        subtotal_inr: Number(tx.amount_inr),
+        customer_name: user?.user_metadata?.full_name || "Creator",
+        notes: tx.description || "Learnify AI Creator Earning Settlement",
+        payment_gateway: "Razorpay Payouts",
+        transaction_id: tx.id,
+        status: "paid",
+      },
+      user?.email || "",
+    );
+    toast.success("Creator earning bill downloaded (PDF)");
+  };
+
   return (
     <AppShell>
       <div className="px-4 sm:px-6 lg:px-10 py-8 max-w-6xl">
@@ -291,7 +340,9 @@ function CreatorEarningsPage() {
             paidOut={paidOut}
             creatorCredits={creatorCredits}
             creatorName={user?.user_metadata?.full_name || "Creator"}
+            userRole={currentRole}
             avatarUrl={user?.user_metadata?.avatar_url || "/assets/vishwajeet-profile.png"}
+            onDownloadStatement={downloadEarningsCsv}
           />
         </div>
 
@@ -315,11 +366,16 @@ function CreatorEarningsPage() {
         </Card>
 
         <div className="mt-6 rounded-2xl border bg-card shadow-card overflow-hidden">
-          <div className="px-6 py-4 border-b flex items-center justify-between">
-            <h2 className="font-display font-semibold">Recent creator earnings</h2>
-            <Badge variant="secondary" className="text-[10px]">
-              {creatorCredits.length} sales
-            </Badge>
+          <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap gap-2">
+            <h2 className="font-display font-semibold">Recent creator earnings &amp; Bills</h2>
+            <div className="flex items-center gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={downloadEarningsCsv} className="h-7 text-xs gap-1.5">
+                <FileSpreadsheet className="h-3.5 w-3.5 text-[#347A3D]" /> Export CSV
+              </Button>
+              <Badge variant="secondary" className="text-[10px]">
+                {creatorCredits.length} sales
+              </Badge>
+            </div>
           </div>
           {txQuery.isLoading ? (
             <TransactionRowsSkeleton />
@@ -339,8 +395,20 @@ function CreatorEarningsPage() {
                       {format(new Date(tx.created_at), "dd MMM yyyy · HH:mm")}
                     </p>
                   </div>
-                  <div className="font-semibold text-emerald-600">
-                    +{inr(Number(tx.amount_inr))}
+                  <div className="flex items-center gap-3 shrink-0">
+                    <div className="font-semibold text-emerald-600">
+                      +{inr(Number(tx.amount_inr))}
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void downloadTransactionBill(tx)}
+                      className="h-8 px-2 text-xs text-primary gap-1"
+                      title="Download PDF Bill / Statement"
+                    >
+                      <Download className="h-3.5 w-3.5" /> Bill PDF
+                    </Button>
                   </div>
                 </li>
               ))}

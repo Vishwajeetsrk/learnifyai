@@ -648,6 +648,88 @@ Return ONLY valid JSON matching this exact schema:
     }
   });
 
+export const autoFillCourseMetadata = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    z
+      .object({
+        title: z.string().min(2).max(200),
+        existingCategory: z.string().max(100).optional(),
+        existingDescription: z.string().max(2000).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const prompt = `Generate complete metadata for an online course titled "${data.title}".
+${data.existingCategory ? `Hint category: ${data.existingCategory}` : ""}
+${data.existingDescription ? `Hint description: ${data.existingDescription}` : ""}
+Return ONLY valid JSON:
+{
+  "slug": "url-safe-lowercase-kebab-case-slug",
+  "category": "concise category e.g. Social Work | Web Development | AI & Data | Design | Business",
+  "level": "Beginner" | "Intermediate" | "Advanced",
+  "durationMinutes": number (realistic total duration between 45 and 480),
+  "description": "3-paragraph compelling curriculum overview covering: what learners will master, target audience & prerequisites, and real-world career/practical outcomes (no emojis)."
+}`;
+    const res = await callUserAiChat({
+      messages: [
+        { role: "system", content: "You are an academic curriculum architect. Output valid JSON only." },
+        { role: "user", content: prompt },
+      ],
+      response_format: { type: "json_object" },
+    });
+    if (!res.ok) throw new Error("AI failed to auto-fill course metadata.");
+    const payload: any = await res.json();
+    const raw = payload.choices?.[0]?.message?.content ?? "{}";
+    const parsed = JSON.parse(raw);
+    return {
+      slug: String(parsed.slug || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, "-")
+        .replace(/^-|-$/g, ""),
+      category: String(parsed.category || data.existingCategory || "General"),
+      level: ["Beginner", "Intermediate", "Advanced"].includes(parsed.level)
+        ? String(parsed.level)
+        : "Beginner",
+      durationMinutes: Math.max(15, Math.min(2400, Number(parsed.durationMinutes) || 90)),
+      description: String(parsed.description || ""),
+    };
+  });
+
+export const translateLessonNotes = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    z
+      .object({
+        content: z.string().min(5).max(30000),
+        targetLanguage: z.string().min(2).max(50),
+        lessonTitle: z.string().max(300).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const prompt = `Translate and localize the educational lesson notes below into ${data.targetLanguage}.
+${data.lessonTitle ? `Lesson title: ${data.lessonTitle}` : ""}
+Rules:
+1. Preserve ALL formatting structure (HTML tags like <h3>, <p>, <ul>, <li>, <details>, <summary>, Markdown headings/lists/tables, :::quiz, :::poll blocks, and fenced code blocks — do NOT translate code identifiers or syntax).
+2. Adapt explanations naturally for learners in ${data.targetLanguage}.
+3. Output ONLY the translated content without any intro/outro wrapper.
+
+CONTENT:
+${data.content}`;
+    const res = await callUserAiChat({
+      messages: [
+        { role: "system", content: "You are a bilingual technical educator and translator." },
+        { role: "user", content: prompt },
+      ],
+    });
+    if (!res.ok) throw new Error("AI translation failed. Please retry.");
+    const payload: any = await res.json();
+    const translated = String(payload.choices?.[0]?.message?.content || "").trim();
+    if (!translated) throw new Error("AI returned empty translation.");
+    return { translated };
+  });
+
 const UnpackExplainerInput = z.object({
   query: z.string().min(2).max(1500),
   persona: z.string().max(40).default("tom"),

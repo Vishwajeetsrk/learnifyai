@@ -56,13 +56,14 @@ export const getPublicProfile = createServerFn({ method: "GET" })
         .maybeSingle();
       profileData = data;
     } else {
-      // Lookup by username
+      // Lookup by username (limit 1 so multiple matches never throw PGRST116)
       const { data } = await supabaseAdmin
         .from("profiles")
         .select(
           "id, full_name, avatar_url, bio, created_at, banner_url, social_links, username, location, work, education, skills, email, website, xp, current_streak, ui_prefs"
         )
         .ilike("username", rawId)
+        .limit(1)
         .maybeSingle();
       profileData = data;
 
@@ -89,14 +90,18 @@ export const getPublicProfile = createServerFn({ method: "GET" })
         } catch {}
       }
 
-      // Fallback: search by name or custom handle
+      // Fallback: search by name, email prefix, or spaced handle
       if (!profileData) {
+        const spaced = rawId.replace(/[-_]+/g, " ");
         const { data: fallback } = await supabaseAdmin
           .from("profiles")
           .select(
             "id, full_name, avatar_url, bio, created_at, banner_url, social_links, username, location, work, education, skills, email, website, xp, current_streak, ui_prefs"
           )
-          .or(`username.ilike.${rawId},full_name.ilike.${rawId}`)
+          .or(
+            `username.ilike.${rawId},full_name.ilike.${rawId},full_name.ilike.%${spaced}%,email.ilike.${rawId}@%`,
+          )
+          .order("xp", { ascending: false })
           .limit(1)
           .maybeSingle();
         profileData = fallback;

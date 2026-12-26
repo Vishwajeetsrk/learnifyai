@@ -27,7 +27,14 @@ import {
   ChevronDown,
   FileSpreadsheet,
   Layers,
+  Volume2,
+  Square,
+  Languages,
+  Loader2,
 } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { translateLessonNotes } from "@/lib/course-builder.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -39,18 +46,83 @@ interface RichLessonEditorProps {
   onChange: (val: string) => void;
   onAiGenerate?: () => void;
   isAiGenerating?: boolean;
+  lessonTitle?: string;
 }
+
+const LESSON_TRANSLATION_LANGUAGES = [
+  { code: "English", bcp47: "en-IN", label: "English" },
+  { code: "Hindi", bcp47: "hi-IN", label: "हिन्दी (Hindi)" },
+  { code: "Hinglish", bcp47: "en-IN", label: "Hinglish" },
+  { code: "Bengali", bcp47: "bn-IN", label: "বাংলা (Bengali)" },
+  { code: "Tamil", bcp47: "ta-IN", label: "தமிழ் (Tamil)" },
+  { code: "Telugu", bcp47: "te-IN", label: "తెలుగు (Telugu)" },
+  { code: "Marathi", bcp47: "mr-IN", label: "मराठी (Marathi)" },
+  { code: "Spanish", bcp47: "es-ES", label: "Español (Spanish)" },
+];
 
 export function RichLessonEditor({
   value,
   onChange,
   onAiGenerate,
   isAiGenerating = false,
+  lessonTitle,
 }: RichLessonEditorProps) {
   const [activeTab, setActiveTab] = useState<"edit" | "split" | "preview">("edit");
+  const [targetLang, setTargetLang] = useState<string>("Hindi");
+  const [translating, setTranslating] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const translateFn = useServerFn(translateLessonNotes);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const wordCount = value.trim() ? value.trim().split(/\s+/).length : 0;
   const readMins = Math.max(1, Math.round(wordCount / 180));
+
+  const toggleVoicePreview = () => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      return toast.error("Speech synthesis is not supported in this browser.");
+    }
+    if (speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+    const plainText = value
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/[#>*_`~|-]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 1800);
+    if (!plainText) return toast.error("Add lesson notes first to preview audio voice.");
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(plainText);
+    const langMeta = LESSON_TRANSLATION_LANGUAGES.find((l) => l.code === targetLang);
+    utter.lang = langMeta?.bcp47 || "en-IN";
+    utter.rate = 1;
+    utter.onend = () => setSpeaking(false);
+    utter.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(utter);
+  };
+
+  const handleTranslate = async () => {
+    if (!value.trim() || value.trim().length < 5) {
+      return toast.error("Write or generate lesson notes before translating.");
+    }
+    setTranslating(true);
+    try {
+      const res = await translateFn({
+        data: { content: value, targetLanguage: targetLang, lessonTitle },
+      });
+      if (res?.translated) {
+        onChange(res.translated);
+        toast.success(`Lesson notes translated to ${targetLang}!`);
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "Translation failed");
+    } finally {
+      setTranslating(false);
+    }
+  };
 
   const insertText = (prefix: string, suffix: string = "", defaultText: string = "") => {
     const textarea = textareaRef.current;
@@ -112,7 +184,7 @@ export function RichLessonEditor({
             size="sm"
             variant={activeTab === "split" ? "default" : "ghost"}
             onClick={() => setActiveTab("split")}
-            className="hidden lg:inline-flex h-7 text-xs px-2.5 font-medium cursor-pointer"
+            className="hidden md:inline-flex h-7 text-xs px-2.5 font-medium cursor-pointer"
           >
             <Layers className="h-3.5 w-3.5 mr-1" /> Split Canvas
           </Button>
@@ -130,19 +202,61 @@ export function RichLessonEditor({
           </Badge>
         </div>
 
-        {onAiGenerate && (
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {/* Voice Sound Test + Language Translation */}
+          <div className="flex items-center gap-1 rounded-lg border bg-background/90 px-1.5 py-0.5">
+            <Languages className="h-3.5 w-3.5 text-[#347A3D] shrink-0" />
+            <select
+              value={targetLang}
+              onChange={(e) => setTargetLang(e.target.value)}
+              aria-label="Lesson language"
+              className="h-6 bg-transparent text-[11px] font-medium focus:outline-none cursor-pointer"
+            >
+              {LESSON_TRANSLATION_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={translating || !value.trim()}
+              onClick={handleTranslate}
+              className="h-6 px-2 text-[10px] font-semibold text-[#347A3D] hover:bg-[#347A3D]/10"
+              title="Translate lesson notes using AI"
+            >
+              {translating ? <Loader2 className="h-3 w-3 animate-spin" /> : "Translate"}
+            </Button>
+          </div>
+
           <Button
             type="button"
-            variant="outline"
             size="sm"
-            onClick={onAiGenerate}
-            disabled={isAiGenerating}
-            className="h-7 text-[11px] px-2.5 bg-primary/5 hover:bg-primary/10 border-primary/20 text-primary font-medium"
+            variant={speaking ? "destructive" : "outline"}
+            onClick={toggleVoicePreview}
+            className="h-7 text-[11px] px-2.5 gap-1"
+            title="Listen to lesson narration voice check"
           >
-            <Sparkles className="h-3.5 w-3.5 mr-1 text-amber-500 fill-amber-500" />
-            {isAiGenerating ? "Generating..." : "AI Write Lesson Notes"}
+            {speaking ? <Square className="h-3 w-3 fill-current" /> : <Volume2 className="h-3.5 w-3.5 text-[#FF8A45]" />}
+            {speaking ? "Stop Voice" : "Listen"}
           </Button>
-        )}
+
+          {onAiGenerate && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onAiGenerate}
+              disabled={isAiGenerating}
+              className="h-7 text-[11px] px-2.5 bg-primary/5 hover:bg-primary/10 border-primary/20 text-primary font-medium"
+            >
+              <Sparkles className="h-3.5 w-3.5 mr-1 text-amber-500 fill-amber-500" />
+              {isAiGenerating ? "Generating..." : "AI Write Lesson Notes"}
+            </Button>
+          )}
+        </div>
       </div>
 
       {(activeTab === "edit" || activeTab === "split") && (
@@ -436,7 +550,7 @@ export function RichLessonEditor({
           </div>
 
           {/* Editor Canvas (Single Doc or Split Canvas with Live Synchronized Block Render) */}
-          <div className={cn(activeTab === "split" ? "grid grid-cols-2 divide-x divide-border/50" : "")}>
+          <div className={cn(activeTab === "split" ? "grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border/50" : "")}>
             <div className="relative p-2">
               <Textarea
                 ref={textareaRef}

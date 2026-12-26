@@ -195,7 +195,7 @@ export function PaymentGatewayManager() {
       {/* ── Header Stats ──────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <StatCard
-          icon={<CreditCard className="h-4 w-4 text-indigo-400" />}
+          icon={<RazorpayBrandIcon className="h-4 w-4 rounded" />}
           label="Active Gateway"
           value={currentGatewayIsRazorpay ? "Razorpay" : "Cashfree"}
           badge={
@@ -203,11 +203,11 @@ export function PaymentGatewayManager() {
               className={cn(
                 "text-[10px] font-semibold",
                 currentGatewayIsRazorpay
-                  ? "bg-indigo-500/15 text-indigo-400 border-indigo-500/30"
-                  : "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+                  ? "bg-blue-500/15 text-blue-500 border-blue-500/30"
+                  : "bg-emerald-500/15 text-emerald-500 border-emerald-500/30",
               )}
             >
-              LIVE
+              ACTIVE
             </Badge>
           }
         />
@@ -217,7 +217,7 @@ export function PaymentGatewayManager() {
           value="HMAC-SHA256"
           badge={
             <Badge className="text-[10px] bg-emerald-500/15 text-emerald-400 border-emerald-500/30">
-              VERIFIED
+              CONFIGURED
             </Badge>
           }
         />
@@ -243,7 +243,7 @@ export function PaymentGatewayManager() {
       {/* ── Gateway Selector ──────────────────────────────────────────────── */}
       <div className="rounded-xl border bg-card p-5 space-y-4 shadow-xs">
         <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-          <CreditCard className="h-3.5 w-3.5" />
+          <RazorpayBrandIcon className="h-4 w-4 rounded" />
           Active Payment Gateway
         </h4>
 

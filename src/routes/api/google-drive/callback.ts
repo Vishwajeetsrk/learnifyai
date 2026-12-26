@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import {
   completeCreatorDriveOAuthFromCallback,
+  resolveDriveRedirectUri,
   verifyDriveOAuthState,
 } from "@/lib/creator-drive.functions";
 import type { Database } from "@/integrations/supabase/types";
@@ -45,7 +46,13 @@ export const Route = createFileRoute("/api/google-drive/callback")({
         };
 
         if (oauthErr) {
-          return redirectWith("/studio", { drive_error: oauthErr });
+          const readable =
+            oauthErr === "access_denied"
+              ? "Google Drive authorization was cancelled or declined."
+              : oauthErr === "redirect_uri_mismatch"
+                ? `Google OAuth redirect_uri_mismatch: Register ${resolveDriveRedirectUri(url.origin)} in Google Cloud Console.`
+                : oauthErr;
+          return redirectWith("/studio", { drive_error: readable });
         }
 
         const verified = await verifyDriveOAuthState(stateToken);
@@ -86,7 +93,7 @@ export const Route = createFileRoute("/api/google-drive/callback")({
                 sessionUserEmail: data.user.email,
                 code,
                 stateToken,
-                callbackUrl: `${url.origin}/api/google-drive/callback`,
+                callbackUrl: resolveDriveRedirectUri(url.origin),
               });
               return redirectWith(done.returnTo || "/studio", {
                 drive_connected: done.googleEmail,

@@ -35,6 +35,8 @@ import {
   Zap,
   FolderSync,
   HelpCircle as HelpIcon,
+  Languages,
+  PlayCircle,
 } from "lucide-react";
 import {
   getMyCreatorDriveStatus,
@@ -57,6 +59,7 @@ import {
   autoCompleteCourse,
   generateLessonNotes,
   generateLessonExplainerSlides,
+  autoFillCourseMetadata,
 } from "@/lib/course-builder.functions";
 import {
   verifyYoutubeKey,
@@ -315,7 +318,10 @@ export default function StudioPage() {
       qc.invalidateQueries({ queryKey: ["creator-drive-status"] });
     } else if (driveError) {
       cleanParams();
-      toast.error(driveError);
+      toast.error(driveError, { duration: 7000 });
+      if (/redirect_uri|mismatch|access_blocked|invalid/i.test(driveError)) {
+        setDriveGuideOpen(true);
+      }
     } else if (driveCode && driveState) {
       cleanParams();
       completeDriveFn({
@@ -553,10 +559,10 @@ export default function StudioPage() {
                   <span>Creator Video Storage</span>
                   <Badge variant="outline" className="text-[10px]">
                     {storageQuery.data.r2Enabled
-                      ? "Cloudflare R2 · Up to 5 GB/file"
+                      ? "High-Speed Media Vault · Up to 5 GB/file"
                       : storageQuery.data.bucketLimitBytes > 60 * 1024 * 1024
-                        ? "Supabase Pro · Up to 2 GB/file"
-                        : "Free Tier · Auto-Compressed <44 MB/file"}
+                        ? "Pro Cloud Storage · Up to 2 GB/file"
+                        : "Starter Quota · Auto-Optimized <44 MB/file"}
                   </Badge>
                 </div>
                 <span className="font-mono text-muted-foreground">
@@ -679,6 +685,7 @@ export default function StudioPage() {
           onOpenChange={setDriveGuideOpen}
           connected={driveQuery.data?.connected}
           googleEmail={driveQuery.data?.googleEmail}
+          configuredRedirectUri={driveQuery.data?.configuredRedirectUri}
           onConnectClick={handleConnectMyDrive}
         />
 
@@ -689,16 +696,16 @@ export default function StudioPage() {
                 <HardDrive className="h-5 w-5 text-primary" /> Expand Creator Video Storage
               </DialogTitle>
               <DialogDescription>
-                Apply for more platform quota or use zero-cost Unlisted YouTube / Cloudflare R2 for unlimited 4K lessons.
+                Request additional platform video quota or connect your Private Google Drive Vault for large 4K lessons.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-2">
               <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs space-y-1">
                 <p className="font-semibold text-emerald-700 dark:text-emerald-300">
-                  Free Unlimited 4K Option (Instant · 0 Quota Used)
+                  Zero-Quota 4K Options (Instant Setup)
                 </p>
                 <p className="text-muted-foreground">
-                  Upload 1.45 GB+ videos as <strong>Unlisted on YouTube</strong> and paste the URL in Lesson Editor — students get smooth adaptive streaming (360p–4K) with zero platform storage limits.
+                  Connect your <strong>Private Google Drive Vault</strong> or paste an unlisted HD video URL directly in the Lesson Editor — learners receive smooth adaptive playback (360p–4K) without using your platform quota.
                 </p>
               </div>
               <div className="space-y-2">
@@ -1045,7 +1052,9 @@ function CourseFormDialog({
   const qc = useQueryClient();
   const syncDriveFolderFn = useServerFn(syncCreatorCourseDriveFolder);
   const suggestCategoryFn = useServerFn(suggestCourseCategory);
+  const autoFillCourseFn = useServerFn(autoFillCourseMetadata);
   const [suggestingCategory, setSuggestingCategory] = useState(false);
+  const [autoFillingAll, setAutoFillingAll] = useState(false);
   const [saving, setSaving] = useState(false);
   const [coverFailed, setCoverFailed] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -1189,6 +1198,34 @@ function CourseFormDialog({
     }
   }
 
+  async function handleAiAutoFillAll() {
+    if (!draft.title.trim()) {
+      return toast.error("Enter a Course Title first so AI can generate everything.");
+    }
+    setAutoFillingAll(true);
+    try {
+      const res = await autoFillCourseFn({
+        data: {
+          title: draft.title.trim(),
+          existingCategory: draft.category,
+          existingDescription: draft.description,
+        },
+      });
+      updateAll({
+        slug: res.slug || slugify(draft.title),
+        category: res.category || draft.category,
+        level: res.level || draft.level,
+        duration: res.durationMinutes || draft.duration || 90,
+        description: res.description || draft.description,
+      });
+      toast.success("AI auto-filled slug, category, level, duration & overview!");
+    } catch (err: any) {
+      toast.error(err?.message ?? "AI auto-fill failed");
+    } finally {
+      setAutoFillingAll(false);
+    }
+  }
+
   async function save() {
     if (!draft.title.trim()) return toast.error("Title required");
     const finalSlug = slugify(draft.slug.trim() || draft.title);
@@ -1301,7 +1338,24 @@ function CourseFormDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
-              <Label>Title</Label>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <Label>Title</Label>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={autoFillingAll || !draft.title.trim()}
+                  onClick={handleAiAutoFillAll}
+                  className="h-7 text-[11px] gap-1.5 border-[#347A3D]/40 bg-[#347A3D]/10 text-[#245F30] dark:text-[#84D892] hover:bg-[#347A3D]/20"
+                >
+                  {autoFillingAll ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5 text-[#FF8A45]" />
+                  )}
+                  {autoFillingAll ? "Auto-Filling…" : "AI Auto-Fill All Fields"}
+                </Button>
+              </div>
               <Input
                 value={draft.title}
                 onChange={(e) => {
@@ -2154,6 +2208,7 @@ function LessonForm({
   const [generatingNotes, setGeneratingNotes] = useState(false);
   const [generatingVideo, setGeneratingVideo] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [showVideoCheck, setShowVideoCheck] = useState(false);
   const [compressionPreset, setCompressionPreset] = useState<CompressionPreset>("smart_hd");
   const [uploadProgress, setUploadProgress] = useState<UploadProgressSnapshot | null>(null);
   const [lastUploadSavings, setLastUploadSavings] = useState<string | null>(null);
@@ -2665,7 +2720,7 @@ function LessonForm({
                   [
                     { id: "smart_hd", label: "Auto HD (<44 MB)" },
                     { id: "compact_720p", label: "Compact 720p" },
-                    { id: "original", label: "Original (Pro / R2)" },
+                    { id: "original", label: "Original HD (High-Capacity)" },
                   ] as const
                 ).map((mode) => (
                   <button
@@ -2767,11 +2822,20 @@ function LessonForm({
             {videoError && !uploadingVideo ? (
               <p className="text-[11px] text-destructive">{videoError}</p>
             ) : draft.videoUrl && !videoError ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[11px] text-emerald-600 flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3" /> Playable video attached
-                </p>
-                {lesson?.id && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-[11px] text-emerald-600 flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3" /> Playable video attached
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowVideoCheck((s) => !s)}
+                    className="text-[11px] font-semibold flex items-center gap-1 text-[#347A3D] hover:underline cursor-pointer"
+                  >
+                    <PlayCircle className="h-3.5 w-3.5" />
+                    {showVideoCheck ? "Hide Video & Audio Check" : "Test Playback & Sound"}
+                  </button>
+                  {lesson?.id && (
                   <button
                     type="button"
                     onClick={() => void transcribeLesson(lesson.id, draft.videoUrl)}
@@ -2801,6 +2865,33 @@ function LessonForm({
                     No transcript found for this video
                   </span>
                 )}
+                </div>
+                {showVideoCheck && (() => {
+                  const emb = buildCourseVideoEmbedUrl(draft.videoUrl, 0);
+                  if (!emb.ok) return null;
+                  const isMp4 = !emb.isYoutube && !emb.isGoogleDrive;
+                  return (
+                    <div className="rounded-xl border bg-black/95 overflow-hidden aspect-video max-h-64 relative">
+                      {isMp4 ? (
+                        <video
+                          src={emb.src}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="w-full h-full object-contain"
+                        />
+                      ) : (
+                        <iframe
+                          src={emb.src}
+                          title="Lesson Video & Audio Check"
+                          className="w-full h-full border-0"
+                          allow="autoplay; fullscreen; picture-in-picture"
+                          allowFullScreen
+                        />
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             ) : uploadingVideo ? (
               <AnimatePresence>
@@ -2924,6 +3015,7 @@ function LessonForm({
               onChange={(val) => updateField("description", val)}
               onAiGenerate={handleAiWriteNotes}
               isAiGenerating={generatingNotes}
+              lessonTitle={draft.title}
             />
           </div>
         </div>
@@ -3677,6 +3769,7 @@ function YouTubeToolbar({ courseId, onDone }: { courseId: string; onDone: () => 
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<null | { title: string; channel: string }>(null);
   const [withTranscript, setWithTranscript] = useState(true);
+  const [targetLanguage, setTargetLanguage] = useState("English");
   const [starting, setStarting] = useState(false);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -3712,7 +3805,7 @@ function YouTubeToolbar({ courseId, onDone }: { courseId: string; onDone: () => 
   async function doStart() {
     setStarting(true);
     try {
-      const res: any = await startFn({ data: { courseId, withTranscript } });
+      const res: any = await startFn({ data: { courseId, withTranscript, targetLanguage } });
       setActiveRunId(res.runId);
       setDialogOpen(true);
       toast.success("Enrichment started — monitoring progress.");
@@ -3752,8 +3845,23 @@ function YouTubeToolbar({ courseId, onDone }: { courseId: string; onDone: () => 
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1 border-t">
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <Switch checked={withTranscript} onCheckedChange={setWithTranscript} />
-          Pull transcripts & summarize into lesson content
+          Pull transcripts &amp; summarize into lesson content
         </label>
+        <div className="flex items-center gap-1.5 text-xs">
+          <Languages className="h-3.5 w-3.5 text-[#347A3D]" />
+          <select
+            value={targetLanguage}
+            onChange={(e) => setTargetLanguage(e.target.value)}
+            aria-label="Enrichment output language"
+            className="h-8 rounded-md border bg-background px-2 text-xs font-medium"
+          >
+            {["English", "Hindi", "Hinglish", "Bengali", "Tamil", "Telugu", "Marathi", "Spanish"].map((lang) => (
+              <option key={lang} value={lang}>
+                {lang}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="sm:ml-auto flex gap-2">
           {activeRunId && (
             <Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}>
