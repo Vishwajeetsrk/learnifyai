@@ -76,10 +76,12 @@ export default defineConfig({
     },
     build: {
       sourcemap: false,
+      minify: "esbuild",
+      cssMinify: "lightningcss",
       reportCompressedSize: false,
       chunkSizeWarningLimit: 5000,
       rollupOptions: {
-        maxParallelFileOps: 2,
+        maxParallelFileOps: 1,
         external: ["nodemailer", "nodemailer/lib/mailer/index.js"],
         onwarn(warning, warn) {
           if (warning.code === "MODULE_LEVEL_DIRECTIVE") {
@@ -138,6 +140,21 @@ export default defineConfig({
               normalizedId.includes("/node_modules/sandpack")
             ) {
               return "vendor-sandpack";
+            }
+            if (normalizedId.includes("/node_modules/mermaid/") || normalizedId.includes("/node_modules/cytoscape/")) {
+              return "vendor-mermaid";
+            }
+            if (normalizedId.includes("/node_modules/recharts/") || normalizedId.includes("/node_modules/d3-")) {
+              return "vendor-charts";
+            }
+            if (normalizedId.includes("/node_modules/@remotion/")) {
+              return "vendor-remotion";
+            }
+            if (normalizedId.includes("/node_modules/framer-motion/")) {
+              return "vendor-motion";
+            }
+            if (normalizedId.includes("/node_modules/@hugeicons/") || normalizedId.includes("/node_modules/@dev.icons/")) {
+              return "vendor-icons-extra";
             }
           },
         },
