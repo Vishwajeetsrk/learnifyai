@@ -10,28 +10,28 @@ const vercelStaticDir = path.resolve(process.cwd(), ".vercel/output/static/prese
 const dotOutputPublicDir = path.resolve(process.cwd(), ".output/public/preset-sites");
 
 if (fs.existsSync(srcDir)) {
-  // 1. Copy to local dist/public
-  fs.cpSync(srcDir, distPublicDir, { recursive: true, force: true });
-  console.log(`[copy-preset-sites] Successfully copied to: ${distPublicDir}`);
-
-  // 2. Copy to local dist/client
-  fs.cpSync(srcDir, distClientDir, { recursive: true, force: true });
-  console.log(`[copy-preset-sites] Successfully copied to: ${distClientDir}`);
-
-  // 3. Copy to Vercel Build Output API directory (if it exists)
+  const filterUnused = (src) => !src.includes("All MacOS Big Sur icons");
   const vercelOutDir = path.resolve(process.cwd(), ".vercel/output/static");
-  if (fs.existsSync(vercelOutDir)) {
-    fs.cpSync(srcDir, vercelStaticDir, { recursive: true, force: true });
+  const dotOutputDir = path.resolve(process.cwd(), ".output/public");
+
+  if (process.env.VERCEL && fs.existsSync(vercelOutDir)) {
+    // On Vercel, copy once straight to Build Output static dir (avoids duplicate 175MB copies in dist/)
+    fs.cpSync(srcDir, vercelStaticDir, { recursive: true, force: true, filter: filterUnused });
     console.log(`[copy-preset-sites] Successfully copied to Vercel output: ${vercelStaticDir}`);
   } else {
-    console.log("[copy-preset-sites] .vercel/output/static not found, skipping Vercel copy.");
-  }
+    // 1. Copy to local dist/public
+    fs.cpSync(srcDir, distPublicDir, { recursive: true, force: true, filter: filterUnused });
+    console.log(`[copy-preset-sites] Successfully copied to: ${distPublicDir}`);
 
-  // 4. Copy to standard Nitro output directory (if it exists)
-  const dotOutputDir = path.resolve(process.cwd(), ".output/public");
-  if (fs.existsSync(dotOutputDir)) {
-    fs.cpSync(srcDir, dotOutputPublicDir, { recursive: true, force: true });
-    console.log(`[copy-preset-sites] Successfully copied to Nitro output: ${dotOutputPublicDir}`);
+    // 2. Copy to local dist/client
+    fs.cpSync(srcDir, distClientDir, { recursive: true, force: true, filter: filterUnused });
+    console.log(`[copy-preset-sites] Successfully copied to: ${distClientDir}`);
+
+    // 3. Copy to standard Nitro output directory (if it exists)
+    if (fs.existsSync(dotOutputDir)) {
+      fs.cpSync(srcDir, dotOutputPublicDir, { recursive: true, force: true, filter: filterUnused });
+      console.log(`[copy-preset-sites] Successfully copied to Nitro output: ${dotOutputPublicDir}`);
+    }
   }
 } else {
   console.warn(`[copy-preset-sites] Warning: Source directory ${srcDir} does not exist.`);

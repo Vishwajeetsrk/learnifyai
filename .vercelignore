@@ -1,0 +1,14 @@
+Unnecessary/
+Plan/
+plans/
+brag-output/
+tests/
+playwright-report/
+test-results/
+scripts/backups/
+Projects/
+dist/
+.output/
+.tanstack/
+.wrangler/
+*.log

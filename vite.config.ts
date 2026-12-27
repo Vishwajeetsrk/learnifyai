@@ -20,7 +20,15 @@ export default defineConfig({
   nitro: {
     preset: process.env.VERCEL ? "vercel" : "node-server",
     output: process.env.VERCEL ? undefined : { dir: "dist", serverDir: "dist/server" },
-    // @ts-ignore
+    // @ts-ignore — passed straight through to Nitro v3 config
+    sourcemap: false,
+    minify: false,
+    vercel: {
+      functions: {
+        memory: 1024,
+        maxDuration: 60,
+      },
+    },
     publicAssets: [
       {
         dir: "public",
@@ -29,7 +37,7 @@ export default defineConfig({
       },
     ],
     serveStatic: true,
-  },
+  } as any,
   vite: {
     resolve: {
       alias: {
@@ -56,6 +64,15 @@ export default defineConfig({
         "xlsx",
         "exceljs",
         "sql.js",
+        "highlight.js",
+        "shiki",
+        "mermaid",
+        "cytoscape",
+        "recharts",
+        "@thesvg/react",
+        "@hugeicons/core-free-icons",
+        "@hugeicons/react",
+        "@dev.icons/react",
         "@codesandbox/sandpack-react",
         "@codesandbox/sandpack-themes",
         "jspdf",
@@ -72,6 +89,8 @@ export default defineConfig({
         "@react-three/fiber",
         "@react-three/drei",
         "@xyflow/react",
+        "@remotion/player",
+        "remotion",
       ],
     },
     build: {
