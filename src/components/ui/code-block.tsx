@@ -74,7 +74,7 @@ export function CodeBlockCode({
   }, [code, language, theme]);
 
   const classNames = cn(
-    "w-full overflow-x-auto bg-[#0A1128] text-slate-100 text-[12px] sm:text-[13px] font-mono leading-relaxed [&>pre]:min-w-full [&>pre]:w-max [&>pre]:px-4 [&>pre]:py-4 [&>pre]:m-0 [&>pre]:bg-[#0A1128] [&>pre]:text-slate-100",
+    "w-full overflow-x-auto bg-[#0A1128] text-slate-100 text-[12px] sm:text-[13px] font-mono leading-relaxed [&>pre]:min-w-full [&>pre]:w-fit [&>pre]:px-4 [&>pre]:py-4 [&>pre]:m-0 [&>pre]:bg-[#0A1128] [&>pre]:text-slate-100 [&_code]:bg-transparent [&_code]:p-0 [&_code]:border-0",
     className
   );
 
@@ -87,7 +87,7 @@ export function CodeBlockCode({
     />
   ) : (
     <div className={classNames} {...props}>
-      <pre className="p-4 min-w-full w-max bg-[#0A1128] text-slate-100 overflow-x-auto m-0">
+      <pre className="p-4 min-w-full w-fit bg-[#0A1128] text-slate-100 m-0">
         <code>{code}</code>
       </pre>
     </div>

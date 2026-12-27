@@ -267,10 +267,33 @@ function BlogPostPage() {
         },
       });
     },
-    onSuccess: () => {
+    onMutate: async () => {
+      if (!user) return;
+      await qc.cancelQueries({ queryKey: engagementKey });
+      const prev = qc.getQueryData<any>(engagementKey);
+      const currentLikes: any[] = prev?.likes ?? [];
+      const alreadyLiked = currentLikes.some((l: any) => l.user_id === user.id);
+      const nextLikes = alreadyLiked
+        ? currentLikes.filter((l: any) => l.user_id !== user.id)
+        : [
+            ...currentLikes,
+            {
+              id: `temp-like-${Date.now()}`,
+              user_id: user.id,
+              created_at: new Date().toISOString(),
+              user: { id: user.id, full_name: user.user_metadata?.full_name || "You", avatar_url: null },
+            },
+          ];
+      qc.setQueryData(engagementKey, { ...(prev || {}), likes: nextLikes });
+      return { prev };
+    },
+    onError: (e: any, _vars, ctx) => {
+      if (ctx?.prev) qc.setQueryData(engagementKey, ctx.prev);
+      toast.error(e?.message || "Failed to update like");
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: engagementKey });
     },
-    onError: (e: any) => toast.error(e?.message || "Failed to update like"),
   });
 
   const addComment = useMutation({
@@ -310,11 +333,27 @@ function BlogPostPage() {
   const deleteComment = useMutation({
     mutationFn: async (commentId: string) =>
       await deleteCommentFn({ data: { commentId } }),
+    onMutate: async (commentId: string) => {
+      await qc.cancelQueries({ queryKey: engagementKey });
+      const prev = qc.getQueryData<any>(engagementKey);
+      const currentComments: any[] = prev?.comments ?? [];
+      qc.setQueryData(engagementKey, {
+        ...(prev || {}),
+        comments: currentComments.filter((c: any) => c.id !== commentId),
+      });
+      if (editingCommentId === commentId) setEditingCommentId(null);
+      return { prev };
+    },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: engagementKey });
       toast.success("Comment deleted");
     },
-    onError: (e: any) => toast.error(e?.message || "Failed to delete comment"),
+    onError: (e: any, _commentId, ctx) => {
+      if (ctx?.prev) qc.setQueryData(engagementKey, ctx.prev);
+      toast.error(e?.message || "Failed to delete comment");
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: engagementKey });
+    },
   });
 
   if (!post) {
@@ -424,10 +463,13 @@ function BlogPostPage() {
             </div>
           </div>
 
-          <div className="mt-12 pt-8 border-t flex items-center gap-6">
-            <div className="flex items-center gap-1.5">
-              <button
+          <div className="mt-12 pt-8 border-t flex flex-wrap items-center gap-4 sm:gap-6">
+            <div className="flex items-center gap-2">
+              <Button
                 type="button"
+                variant={userLike ? "default" : "outline"}
+                size="sm"
+                disabled={toggleLike.isPending}
                 onClick={() => {
                   if (!user) {
                     toast.error("Sign in to like posts");
@@ -435,23 +477,33 @@ function BlogPostPage() {
                   }
                   toggleLike.mutate();
                 }}
-                className={`flex items-center gap-1.5 text-sm transition-colors cursor-pointer ${userLike ? "text-red-500" : "text-muted-foreground hover:text-red-500"}`}
+                className={`gap-1.5 rounded-full ${
+                  userLike
+                    ? "bg-red-500 hover:bg-red-600 text-white border-red-500"
+                    : "hover:text-red-500 hover:border-red-500/40"
+                }`}
                 title={userLike ? "Unlike post" : "Like post"}
               >
-                <Heart className={`h-5 w-5 ${userLike ? "fill-current" : ""}`} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setLikesOpen(true)}
-                className="text-sm text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
-                title="View who liked this post"
-              >
-                {likes.length} {likes.length === 1 ? "like" : "likes"}
-              </button>
+                <Heart className={`h-4 w-4 ${userLike ? "fill-current" : ""}`} />
+                <span>{userLike ? "Liked" : "Like"}</span>
+                <span className="font-mono text-xs opacity-85">({likes.length})</span>
+              </Button>
+              {likes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setLikesOpen(true)}
+                  className="text-xs text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
+                  title="View who liked this post"
+                >
+                  View likers
+                </button>
+              )}
             </div>
             <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <MessageCircle className="h-5 w-5" />
-              <span>{comments.length}</span>
+              <MessageCircle className="h-4 w-4" />
+              <span>
+                {comments.length} {comments.length === 1 ? "Comment" : "Comments"}
+              </span>
             </span>
           </div>
 
@@ -507,6 +559,7 @@ function BlogPostPage() {
                           Math.ceil((30_000 - (nowMs - new Date(c.created_at).getTime())) / 1000),
                         )
                       : 0;
+                  const canEdit = isOwn && remSec > 0;
                   const authorName = c.profiles?.full_name || "Learner";
                   return (
                     <div key={c.id} className="rounded-xl border bg-card p-4">
@@ -533,30 +586,36 @@ function BlogPostPage() {
                               : format(new Date(c.created_at), "MMM d, yyyy")}
                           </span>
                         </div>
-                        <div className="flex items-center gap-2">
-                          {isOwn && remSec > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingCommentId(c.id);
-                                setEditCommentText(c.content);
-                              }}
-                              className="text-xs text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <Pencil className="h-3 w-3" /> Edit ({remSec}s)
-                            </button>
-                          )}
-                          {canDelete && (
-                            <button
-                              type="button"
-                              onClick={() => deleteComment.mutate(c.id)}
-                              className="text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
-                              title="Delete comment"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </div>
+                        {(canEdit || canDelete) && (
+                          <div className="flex items-center gap-1.5">
+                            {canEdit && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setEditingCommentId(c.id);
+                                  setEditCommentText(c.content);
+                                }}
+                                className="h-7 px-2 text-xs text-primary hover:bg-primary/10"
+                              >
+                                <Pencil className="h-3 w-3 mr-1" /> Edit ({remSec}s)
+                              </Button>
+                            )}
+                            {canDelete && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => deleteComment.mutate(c.id)}
+                                className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
+                                title="Delete comment"
+                              >
+                                <Trash2 className="h-3 w-3 mr-1" /> Delete
+                              </Button>
+                            )}
+                          </div>
+                        )}
                       </div>
                       {editingCommentId === c.id ? (
                         <div className="space-y-2">

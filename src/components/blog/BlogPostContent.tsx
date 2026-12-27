@@ -190,12 +190,20 @@ export function BlogPostContent({ content, postTitle }: BlogPostContentProps) {
             <hr className="my-10 border-border/50" {...props} />
           ),
 
+          // Unwrap <pre> so CodeBlockThemed & interactive Blueprint widgets never inherit `white-space: pre`
+          pre: ({ children }) => <>{children}</>,
+
           // Code blocks & inline code
-          code: ({ inline, className, children, ...props }: any) => {
-            if (inline) {
+          code: ({ className, children, ...props }: any) => {
+            const rawStr = String(children || "");
+            const codeStr = rawStr.replace(/\n$/, "");
+            const match = /language-([\w-]+)/.exec(className || "");
+            const isBlock = Boolean(match || rawStr.includes("\n"));
+
+            if (!isBlock) {
               return (
                 <code
-                  className="px-1.5 py-0.5 rounded-md bg-muted text-primary font-mono text-xs sm:text-sm font-medium border border-border/60"
+                  className="px-1.5 py-0.5 rounded-md bg-muted text-primary font-mono text-xs sm:text-sm font-medium border border-border/60 break-words"
                   {...props}
                 >
                   {children}
@@ -203,8 +211,6 @@ export function BlogPostContent({ content, postTitle }: BlogPostContentProps) {
               );
             }
 
-            const codeStr = String(children || "").replace(/\n$/, "");
-            const match = /language-(\w+)/.exec(className || "");
             const lang = match ? match[1].toLowerCase() : "";
 
             // 1. Interactive 3D Paper Certificate Shader
@@ -223,18 +229,18 @@ export function BlogPostContent({ content, postTitle }: BlogPostContentProps) {
               codeStr.includes("Autonomous Agent Graph")
             ) {
               return (
-                <div className="my-8 not-prose">
+                <div className="my-8 not-prose w-full">
                   <Tabs defaultValue="interactive" className="w-full">
-                    <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-border/50">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-border/50">
                       <div className="text-xs font-semibold uppercase tracking-wider text-primary font-display flex items-center gap-1.5 min-w-0">
                         <GitBranch className="h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">2026 Production Architecture</span>
                       </div>
-                      <TabsList className="h-8 shrink-0">
-                        <TabsTrigger value="interactive" className="text-xs px-2.5 sm:px-3 h-6">
+                      <TabsList className="h-9 self-start sm:self-auto shrink-0">
+                        <TabsTrigger value="interactive" className="text-xs px-3 h-7">
                           Interactive Blueprint
                         </TabsTrigger>
-                        <TabsTrigger value="schema" className="text-xs px-2.5 sm:px-3 h-6">
+                        <TabsTrigger value="schema" className="text-xs px-3 h-7">
                           ASCII Schema
                         </TabsTrigger>
                       </TabsList>
@@ -254,11 +260,12 @@ export function BlogPostContent({ content, postTitle }: BlogPostContentProps) {
               );
             }
 
-            // 3. Shiki syntax-highlighted code block with copy button
+            // 3. Shiki / Highlight.js code block with copy button
             return (
               <CodeBlockThemed
                 code={codeStr}
                 language={lang || "tsx"}
+                title="Learnify Verified Code"
               />
             );
           },
