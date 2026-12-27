@@ -28,60 +28,60 @@ const APPROVED_SECTIONS: WcmsFooterSection[] = [
   {
     title: "Product",
     links: [
-      { label: "Updates & New Releases", url: "/updates" },
-      { label: "AI Study & Career Tools", url: "/ai-tools" },
-      { label: "Course Catalog", url: "/courses" },
-      { label: "Certificate Verification", url: "/verified-certificates" },
-      { label: "Pricing & GST Plans", url: "/pricing" },
-      { label: "Public Feature Roadmap", url: "/roadmap" },
+      { label: "Updates", url: "/updates" },
+      { label: "AI Tools", url: "/ai-tools" },
+      { label: "Courses", url: "/courses" },
+      { label: "Certificates", url: "/verified-certificates" },
+      { label: "Pricing", url: "/pricing" },
+      { label: "Roadmap", url: "/roadmap" },
     ],
   },
   {
-    title: "Learn & Grow",
+    title: "Learn",
     links: [
-      { label: "AI Engineer Career Guide", url: "/blog/full-stack-ai-engineer-roadmap-2026" },
-      { label: "Free Foundation Courses", url: "/courses?filter=free" },
-      { label: "Platform Documentation", url: "/docs" },
-      { label: "Engineering Blog", url: "/blog" },
-      { label: "Code Playground (Sign In)", url: "/playground" },
-      { label: "Career Studio OS (Sign In)", url: "/career-studio" },
+      { label: "Career Guide", url: "/blog/full-stack-ai-engineer-roadmap-2026" },
+      { label: "Free Courses", url: "/courses?filter=free" },
+      { label: "Docs", url: "/docs" },
+      { label: "Blog", url: "/blog" },
+      { label: "Playground", url: "/playground" },
+      { label: "Career Studio", url: "/career-studio" },
     ],
   },
   {
     title: "Ecosystem",
     links: [
-      { label: "Public Community Highlights", url: "/community" },
-      { label: "1:1 Coaches & Mentors", url: "/coaches" },
-      { label: "Course Creators Program", url: "/creators" },
-      { label: "Student 20% Discount", url: "/verify-student" },
-      { label: "XP Store & Perks (Sign In)", url: "/store" },
-      { label: "Interactive Website Projects", url: "/projects" },
+      { label: "Community", url: "/community" },
+      { label: "Coaches", url: "/coaches" },
+      { label: "Creators", url: "/creators" },
+      { label: "Student Discount", url: "/verify-student" },
+      { label: "Store", url: "/store" },
+      { label: "Projects", url: "/projects" },
     ],
   },
   {
     title: "Company",
     links: [
-      { label: "About Learnify AI", url: "/about" },
-      { label: "Careers & Internships", url: "/careers" },
-      { label: "Support & Help Center", url: "/contact" },
-      { label: "Frequently Asked Questions", url: "/faq" },
-      { label: "Legal & Privacy Policies", url: "/legal" },
+      { label: "About", url: "/about" },
+      { label: "Careers", url: "/careers" },
+      { label: "Contact", url: "/contact" },
+      { label: "FAQ", url: "/faq" },
+      { label: "Legal", url: "/legal" },
     ],
   },
 ];
 
 const LEARNIFY_CREW: CrewMember[] = [
   { kind: "yeti", letter: 0, seat: "front", offset: -0.32, name: "Bruno", says: "Hungry for knowledge? Build something great!" },
-  { kind: "bird", letter: 1, seat: "top", offset: 0.02, name: "Pip", says: "Tweet us! Launch Studio v4.2." },
-  { kind: "mushroom", letter: 2, seat: "front", offset: 0.12, scale: 0.95, name: "Morel", says: "AI Engineers belong here." },
+  { kind: "bird", letter: 1, seat: "top", offset: 0.02, name: "Pip", says: "Tap us anytime — AI Tutor works for all learners!" },
+  { kind: "mushroom", letter: 2, seat: "front", offset: 0.12, scale: 0.95, name: "Morel", says: "Tech, non-tech & creators all grow here." },
   { kind: "kid", letter: 4, seat: "top", offset: -0.05, name: "Juno", says: "Best seat in the house. Welcome to Learnify AI!" },
-  { kind: "ghost", letter: 6, seat: "behind", offset: 0, name: "Boo", says: "Zero bugs in production!" },
-  { kind: "cat", letter: 7, seat: "front", offset: 0.42, flip: true, name: "Patch", says: "Purrfect prompts make perfect models." },
+  { kind: "ghost", letter: 6, seat: "behind", offset: 0, name: "Boo", says: "Verified skills & instant notes!" },
+  { kind: "cat", letter: 7, seat: "front", offset: 0.42, flip: true, name: "Patch", says: "Learn smarter every day." },
 ];
 
 const ACTIONS: FooterAction[] = [
-  { label: "Launch Studio IDE v4.2", href: "/playground/web", icon: "bolt", variant: "solid" },
-  { label: "What's New", href: "/updates", icon: "sparkle", variant: "outline" },
+  { label: "Explore", href: "/courses", icon: "bolt", variant: "solid" },
+  { label: "Updates", href: "/updates", icon: "sparkle", variant: "outline" },
 ];
 
 export function SiteFooter() {
@@ -165,11 +165,10 @@ export function SiteFooter() {
   }, [s]);
 
   const legal: FooterLink[] = [
-    { label: "Terms & Conditions", href: "/terms" },
-    { label: "Privacy Policy", href: "/privacy" },
-    { label: "Refund Policy", href: "/refund-policy" },
-    { label: "Shipping & Delivery", href: "/legal" },
-    { label: "Legal Center", href: "/legal" },
+    { label: "Terms", href: "/terms" },
+    { label: "Privacy", href: "/privacy" },
+    { label: "Refunds", href: "/refund-policy" },
+    { label: "Legal", href: "/legal" },
   ];
 
   const currentYear = new Date().getFullYear();
@@ -217,9 +216,9 @@ export function SiteFooter() {
         brand="Learnify AI"
         logoUrl={isDark ? learnifyLogoDark : learnifyLogoLight}
         showBrandText={false}
-        blurb="Learn smarter. Grow faster. The AI-native learning & career operating system for developers, AI engineers, and modern creators."
+        blurb="Learn smarter. Grow faster. The AI-native learning & career operating system for all students — tech, non-tech, creators, and future leaders."
         extraBrandContent={extraBrandContent}
-        tagline="Hand-drawn intelligence for the builders and learners of tomorrow."
+        tagline="Hand-drawn intelligence for every learner, creator, and builder."
         columns={columns}
         actions={ACTIONS}
         copyright={`© ${currentYear} Learnify AI. All rights reserved.`}

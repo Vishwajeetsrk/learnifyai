@@ -693,7 +693,9 @@ export default function StudioPage() {
           onOpenChange={setDriveGuideOpen}
           connected={driveQuery.data?.connected}
           googleEmail={driveQuery.data?.googleEmail}
-          configuredRedirectUri={driveQuery.data?.configuredRedirectUri}
+          configuredRedirectUri={
+            driveQuery.data?.activeRedirectUri || driveQuery.data?.configuredRedirectUri
+          }
           onConnectClick={handleConnectMyDrive}
         />
 

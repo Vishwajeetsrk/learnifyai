@@ -9,6 +9,14 @@ const DRIVE_SCOPES = [
 
 const ROOT_FOLDER_NAME = "Learnify AI Courses";
 const REGISTRY_KEY = "creator_drive_registry";
+const OAUTH_CONFIG_KEY = "creator_drive_oauth_config";
+
+export interface CreatorDriveOAuthOverride {
+  clientId?: string;
+  clientSecret?: string;
+  redirectUri?: string;
+  updatedAt?: string;
+}
 
 export interface CourseDriveFolderMeta {
   folderId: string;
@@ -57,34 +65,55 @@ export interface CreatorDriveStatusResult {
   courseFolders: Record<string, CourseDriveFolderMeta>;
   lastError?: string;
   configuredRedirectUri?: string;
+  activeRedirectUri?: string;
 }
 
-export function resolveDriveRedirectUri(origin?: string): string {
-  const pinned = process.env.GOOGLE_DRIVE_REDIRECT_URI?.trim();
+export function normalizeDriveOrigin(origin?: string): string {
+  const raw = (origin || process.env.VITE_PUBLIC_SITE_URL || "https://www.learnifyai.in")
+    .trim()
+    .replace(/\/+$/, "");
+  // Canonicalize apex learnifyai.in -> www.learnifyai.in so Google Console only needs the canonical URI
+  if (/^https?:\/\/learnifyai\.in$/i.test(raw)) {
+    return "https://www.learnifyai.in";
+  }
+  return raw;
+}
+
+export function resolveDriveRedirectUri(origin?: string, customPinnedUri?: string): string {
+  const pinned = (customPinnedUri || process.env.GOOGLE_DRIVE_REDIRECT_URI || "").trim().replace(/\/+$/, "");
   if (pinned) return pinned;
-  const baseOrigin = (
-    origin ||
-    process.env.VITE_PUBLIC_SITE_URL ||
-    "https://www.learnifyai.in"
-  ).replace(/\/+$/, "");
-  return `${baseOrigin}/api/google-drive/callback`;
+  return `${normalizeDriveOrigin(origin)}/api/google-drive/callback`;
 }
 
-function getGoogleDriveOAuthCredentials() {
-  const clientId =
+async function readDriveOAuthOverride(supabaseAdmin?: any): Promise<CreatorDriveOAuthOverride> {
+  if (!supabaseAdmin) return {};
+  return await readSettingJson<CreatorDriveOAuthOverride>(supabaseAdmin, OAUTH_CONFIG_KEY, {});
+}
+
+async function resolveGoogleDriveOAuthConfig(supabaseAdmin?: any) {
+  const override = await readDriveOAuthOverride(supabaseAdmin);
+  const envClientId =
     process.env.GOOGLE_DRIVE_CLIENT_ID ||
     process.env.GOOGLE_CLIENT_ID ||
     process.env.SUPABASE_GOOGLE_CLIENT_ID ||
     "";
-  const clientSecret =
+  const envClientSecret =
     process.env.GOOGLE_DRIVE_CLIENT_SECRET ||
     process.env.GOOGLE_CLIENT_SECRET ||
     process.env.SUPABASE_GOOGLE_CLIENT_SECRET ||
     "";
+  const clientId = (override.clientId || envClientId).trim();
+  const clientSecret = (override.clientSecret || envClientSecret).trim();
+  const pinnedRedirectUri = (override.redirectUri || process.env.GOOGLE_DRIVE_REDIRECT_URI || "")
+    .trim()
+    .replace(/\/+$/, "");
   return {
-    clientId: clientId.trim(),
-    clientSecret: clientSecret.trim(),
-    configured: Boolean(clientId.trim() && clientSecret.trim()),
+    clientId,
+    clientSecret,
+    pinnedRedirectUri: pinnedRedirectUri || undefined,
+    hasAdminOverride: Boolean(override.clientId || override.clientSecret || override.redirectUri),
+    hasCustomSecret: Boolean(override.clientSecret?.trim()),
+    configured: Boolean(clientId && clientSecret),
   };
 }
 
@@ -97,13 +126,18 @@ function getStateSigningSecret(): string {
   );
 }
 
-export async function signDriveOAuthState(userId: string, returnTo = "/studio"): Promise<string> {
+export async function signDriveOAuthState(
+  userId: string,
+  returnTo = "/studio",
+  redirectUri?: string,
+): Promise<string> {
   const { createHmac, randomBytes } = await import("node:crypto");
   const payload = {
     userId,
     nonce: randomBytes(16).toString("hex"),
     exp: Date.now() + 10 * 60 * 1000,
     returnTo,
+    redirectUri: redirectUri || undefined,
   };
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const sig = createHmac("sha256", getStateSigningSecret()).update(encoded).digest("base64url");
@@ -112,7 +146,7 @@ export async function signDriveOAuthState(userId: string, returnTo = "/studio"):
 
 export async function verifyDriveOAuthState(
   token: string,
-): Promise<{ userId: string; returnTo: string } | null> {
+): Promise<{ userId: string; returnTo: string; redirectUri?: string } | null> {
   const { createHmac, timingSafeEqual } = await import("node:crypto");
   const parts = String(token || "").split(".");
   if (parts.length !== 2) return null;
@@ -131,6 +165,7 @@ export async function verifyDriveOAuthState(
     return {
       userId: String(parsed.userId),
       returnTo: typeof parsed.returnTo === "string" && parsed.returnTo.startsWith("/") ? parsed.returnTo : "/studio",
+      redirectUri: typeof parsed.redirectUri === "string" ? parsed.redirectUri : undefined,
     };
   } catch {
     return null;
@@ -191,7 +226,7 @@ async function getValidAccessToken(
   if (!priv.refreshToken) {
     throw new Error("Google Drive session expired. Please reconnect your Drive account.");
   }
-  const { clientId, clientSecret, configured } = getGoogleDriveOAuthCredentials();
+  const { clientId, clientSecret, configured } = await resolveGoogleDriveOAuthConfig(supabaseAdmin);
   if (!configured) {
     throw new Error("Google Drive OAuth credentials are not configured on the server.");
   }
@@ -330,11 +365,13 @@ export async function completeCreatorDriveOAuthFromCallback(opts: {
     throw new Error("Your Creator Google Drive access is currently suspended by Admin.");
   }
 
-  const { clientId, clientSecret, configured } = getGoogleDriveOAuthCredentials();
+  const { clientId, clientSecret, configured, pinnedRedirectUri } =
+    await resolveGoogleDriveOAuthConfig(supabaseAdmin);
   if (!configured) {
     throw new Error("Google Drive OAuth credentials are not configured on the server.");
   }
 
+  const tokenRedirectUri = verified.redirectUri || pinnedRedirectUri || opts.callbackUrl;
   const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -342,7 +379,7 @@ export async function completeCreatorDriveOAuthFromCallback(opts: {
       code: opts.code,
       client_id: clientId,
       client_secret: clientSecret,
-      redirect_uri: opts.callbackUrl,
+      redirect_uri: tokenRedirectUri,
       grant_type: "authorization_code",
     }),
   });
@@ -415,7 +452,7 @@ export const getMyCreatorDriveStatus = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const roles = await getUserRoleSet(supabaseAdmin, context.userId);
     const roleInfo = pickPrimaryRole(roles);
-    const { configured } = getGoogleDriveOAuthCredentials();
+    const { configured, pinnedRedirectUri } = await resolveGoogleDriveOAuthConfig(supabaseAdmin);
     const registry = await readSettingJson<CreatorDriveRegistryEntry[]>(supabaseAdmin, REGISTRY_KEY, []);
     const reg = registry.find((r) => r.userId === context.userId);
     const priv = await readSettingJson<CreatorDrivePrivateRecord | null>(
@@ -435,7 +472,8 @@ export const getMyCreatorDriveStatus = createServerFn({ method: "GET" })
       rootFolderName: ROOT_FOLDER_NAME,
       courseFolders: priv?.courseFolders || {},
       lastError: reg?.lastError,
-      configuredRedirectUri: process.env.GOOGLE_DRIVE_REDIRECT_URI?.trim() || undefined,
+      configuredRedirectUri: pinnedRedirectUri,
+      activeRedirectUri: resolveDriveRedirectUri(undefined, pinnedRedirectUri),
     };
   });
 
@@ -461,15 +499,15 @@ export const beginCreatorDriveOAuth = createServerFn({ method: "POST" })
     if (reg?.suspended) {
       throw new Error("Your Creator Drive integration is suspended by Admin. Contact support to restore access.");
     }
-    const { clientId, configured } = getGoogleDriveOAuthCredentials();
+    const { clientId, configured, pinnedRedirectUri } = await resolveGoogleDriveOAuthConfig(supabaseAdmin);
     if (!configured) {
       throw new Error(
-        "Google Drive OAuth client keys (GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET) are missing in server environment.",
+        "Google Drive OAuth client keys (GOOGLE_DRIVE_CLIENT_ID & GOOGLE_DRIVE_CLIENT_SECRET) are missing. Configure them in Admin → System Health or environment variables.",
       );
     }
 
-    const redirectUri = resolveDriveRedirectUri(data.origin);
-    const state = await signDriveOAuthState(context.userId, data.returnTo || "/studio");
+    const redirectUri = resolveDriveRedirectUri(data.origin, pinnedRedirectUri);
+    const state = await signDriveOAuthState(context.userId, data.returnTo || "/studio", redirectUri);
 
     const params = new URLSearchParams({
       client_id: clientId,
@@ -782,12 +820,83 @@ export const adminListCreatorDrives = createServerFn({ method: "GET" })
     if (!roles.has("super_admin") && !roles.has("admin")) {
       throw new Error("Admin access required");
     }
-    const { configured } = getGoogleDriveOAuthCredentials();
+    const cfg = await resolveGoogleDriveOAuthConfig(supabaseAdmin);
     const entries = await readSettingJson<CreatorDriveRegistryEntry[]>(supabaseAdmin, REGISTRY_KEY, []);
+    const maskedClientId = cfg.clientId
+      ? cfg.clientId.length > 18
+        ? `${cfg.clientId.slice(0, 10)}...${cfg.clientId.slice(-14)}`
+        : cfg.clientId
+      : "";
     return {
-      configured,
+      configured: cfg.configured,
+      hasAdminOverride: cfg.hasAdminOverride,
+      hasCustomSecret: cfg.hasCustomSecret,
+      maskedClientId,
+      pinnedRedirectUri: cfg.pinnedRedirectUri || "",
+      activeRedirectUri: resolveDriveRedirectUri(undefined, cfg.pinnedRedirectUri),
       entries,
     };
+  });
+
+export const adminSaveCreatorDriveOAuthConfig = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    z
+      .object({
+        clientId: z.string().trim().max(300).optional(),
+        clientSecret: z.string().trim().max(300).optional(),
+        redirectUri: z.string().trim().max(500).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const roles = await getUserRoleSet(supabaseAdmin, context.userId);
+    if (!roles.has("super_admin") && !roles.has("admin")) {
+      throw new Error("Admin access required");
+    }
+
+    const existing = await readDriveOAuthOverride(supabaseAdmin);
+    const cleanedUri = (data.redirectUri || "").trim().replace(/\/+$/, "");
+    if (cleanedUri && !/^https?:\/\/.+/i.test(cleanedUri)) {
+      throw new Error("Redirect URI must start with https:// (or http://localhost...)");
+    }
+
+    const nextConfig: CreatorDriveOAuthOverride = {
+      clientId: data.clientId !== undefined ? data.clientId : existing.clientId,
+      clientSecret:
+        data.clientSecret && data.clientSecret.trim().length > 0
+          ? data.clientSecret.trim()
+          : existing.clientSecret,
+      redirectUri: data.redirectUri !== undefined ? cleanedUri : existing.redirectUri,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await writeSettingJson(supabaseAdmin, OAUTH_CONFIG_KEY, nextConfig);
+
+    const { data: adminProfile } = await supabaseAdmin
+      .from("profiles")
+      .select("email")
+      .eq("id", context.userId)
+      .maybeSingle();
+
+    await supabaseAdmin
+      .from("admin_audit_logs")
+      .insert({
+        actor_id: context.userId,
+        actor_email: (adminProfile as any)?.email || null,
+        action: "creator_drive_oauth_config_updated",
+        entity_type: "site_settings",
+        entity_id: OAUTH_CONFIG_KEY,
+        metadata: JSON.stringify({
+          hasClientId: Boolean(nextConfig.clientId),
+          hasClientSecret: Boolean(nextConfig.clientSecret),
+          redirectUri: nextConfig.redirectUri || "auto",
+        }),
+      })
+      .then(() => {});
+
+    return { ok: true };
   });
 
 export const adminSetCreatorDriveAccess = createServerFn({ method: "POST" })

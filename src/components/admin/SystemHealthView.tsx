@@ -41,9 +41,16 @@ import {
 } from "@/lib/creator-storage.functions";
 import {
   adminListCreatorDrives,
+  adminSaveCreatorDriveOAuthConfig,
   adminSetCreatorDriveAccess,
   type CreatorDriveRegistryEntry,
 } from "@/lib/creator-drive.functions";
+import {
+  getAdminFeatureTelemetryAndWaitlist,
+  type FeatureTelemetryMetric,
+  type MobileWaitlistEntry,
+} from "@/lib/mobile-waitlist.functions";
+import { Input } from "@/components/ui/input";
 import { formatBytesCompact } from "@/lib/video-upload-pipeline";
 import { cn } from "@/lib/utils";
 
@@ -128,12 +135,45 @@ export function SystemHealthView() {
 
   const listDrivesFn = useServerFn(adminListCreatorDrives);
   const setDriveAccessFn = useServerFn(adminSetCreatorDriveAccess);
+  const saveDriveOAuthFn = useServerFn(adminSaveCreatorDriveOAuthConfig);
+  const telemetryWaitlistFn = useServerFn(getAdminFeatureTelemetryAndWaitlist);
   const [driveActingId, setDriveActingId] = useState<string | null>(null);
+  const [showDriveOAuthForm, setShowDriveOAuthForm] = useState(false);
+  const [driveClientId, setDriveClientId] = useState("");
+  const [driveClientSecret, setDriveClientSecret] = useState("");
+  const [driveRedirectUri, setDriveRedirectUri] = useState("");
+  const [savingDriveOAuth, setSavingDriveOAuth] = useState(false);
   const { data: driveOverview } = useQuery({
     queryKey: ["admin-creator-drives"],
     queryFn: () => listDrivesFn({}),
     refetchInterval: 30000,
   });
+  const { data: telemetryData } = useQuery({
+    queryKey: ["admin-feature-telemetry-waitlist"],
+    queryFn: () => telemetryWaitlistFn({}),
+    refetchInterval: 60000,
+  });
+
+  async function handleSaveDriveOAuth() {
+    setSavingDriveOAuth(true);
+    try {
+      await saveDriveOAuthFn({
+        data: {
+          clientId: driveClientId.trim() || undefined,
+          clientSecret: driveClientSecret.trim() || undefined,
+          redirectUri: driveRedirectUri.trim(),
+        },
+      });
+      toast.success("Google Drive OAuth settings updated! Creators can now connect.");
+      setDriveClientSecret("");
+      setShowDriveOAuthForm(false);
+      qc.invalidateQueries({ queryKey: ["admin-creator-drives"] });
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to save Google Drive OAuth config");
+    } finally {
+      setSavingDriveOAuth(false);
+    }
+  }
 
   async function handleDriveAccessAction(
     entry: CreatorDriveRegistryEntry,
@@ -664,12 +704,104 @@ export function SystemHealthView() {
                 Approve, suspend, or revoke isolated Creator/Coach Google Drive accounts. Creators only ever access their own <code className="font-mono">drive.file</code> course folders.
               </p>
             </div>
-            <Badge
-              variant={driveOverview.configured ? "default" : "secondary"}
-              className="text-[10px]"
-            >
-              {driveOverview.configured ? "OAuth Configured" : "OAuth Keys Missing"}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Badge
+                variant={driveOverview.configured ? "default" : "secondary"}
+                className="text-[10px]"
+              >
+                {driveOverview.configured ? "OAuth Configured" : "OAuth Keys Missing"}
+              </Badge>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 text-[11px]"
+                onClick={() => {
+                  setDriveRedirectUri((driveOverview as any).pinnedRedirectUri || (driveOverview as any).activeRedirectUri || "");
+                  setShowDriveOAuthForm((v) => !v);
+                }}
+              >
+                <Wrench className="h-3 w-3 mr-1" />
+                {showDriveOAuthForm ? "Close Setup" : "OAuth Setup & Redirect Fix"}
+              </Button>
+            </div>
+          </div>
+
+          {/* Exact Redirect URI to whitelist + Inline OAuth Override */}
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-foreground">
+                Active Callback URI (register in Google Cloud Console → Authorized redirect URIs):
+              </span>
+              {(driveOverview as any).maskedClientId && (
+                <span className="font-mono text-[10px] text-muted-foreground">
+                  Client ID: {(driveOverview as any).maskedClientId}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-lg border bg-background px-2.5 py-1.5 font-mono text-[11px]">
+              <span className="truncate">
+                {(driveOverview as any).activeRedirectUri || "https://www.learnifyai.in/api/google-drive/callback"}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-6 px-2 text-[10px]"
+                onClick={async () => {
+                  const uri = (driveOverview as any).activeRedirectUri || "https://www.learnifyai.in/api/google-drive/callback";
+                  await navigator.clipboard?.writeText(uri);
+                  toast.success("Copied callback URI");
+                }}
+              >
+                Copy URI
+              </Button>
+            </div>
+
+            {showDriveOAuthForm && (
+              <div className="pt-2 border-t border-amber-500/20 grid gap-2.5 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold">Google OAuth Client ID (optional override)</label>
+                  <Input
+                    value={driveClientId}
+                    onChange={(e) => setDriveClientId(e.target.value)}
+                    placeholder="123456-abc.apps.googleusercontent.com"
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold">Google OAuth Client Secret</label>
+                  <Input
+                    type="password"
+                    value={driveClientSecret}
+                    onChange={(e) => setDriveClientSecret(e.target.value)}
+                    placeholder={(driveOverview as any).hasCustomSecret ? "•••••••• (saved)" : "GOCSPX-..."}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+                <div className="space-y-1 sm:col-span-2">
+                  <label className="text-[11px] font-semibold">Pinned Redirect URI (recommended: https://www.learnifyai.in/api/google-drive/callback)</label>
+                  <Input
+                    value={driveRedirectUri}
+                    onChange={(e) => setDriveRedirectUri(e.target.value)}
+                    placeholder="https://www.learnifyai.in/api/google-drive/callback"
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+                <div className="sm:col-span-2 flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={savingDriveOAuth}
+                    onClick={handleSaveDriveOAuth}
+                    className="h-8 text-xs bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
+                  >
+                    {savingDriveOAuth ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : null}
+                    Save Drive OAuth Config
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
 
           {driveOverview.entries.length === 0 ? (
@@ -742,6 +874,100 @@ export function SystemHealthView() {
               ))}
             </div>
           )}
+        </Card>
+      )}
+
+      {/* Real Feature Usage Telemetry & Mobile App Waitlist */}
+      {telemetryData && (
+        <Card className="p-4 sm:p-5 rounded-xl border shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-sm font-bold flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[#1D4ED8]" /> Live Feature Usage Telemetry &amp; Mobile App Waitlist
+              </h4>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                See which platform tools students actually use most to decide feature priorities &amp; mobile launch readiness.
+                Waitlist alerts go straight to <code className="font-mono">{telemetryData.adminInbox}</code>.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="text-[10px]">
+                {telemetryData.totalUsers} Registered Users
+              </Badge>
+              <Badge className="bg-[#1D4ED8]/12 text-[#1D4ED8] border-[#1D4ED8]/30 text-[10px]">
+                {telemetryData.totalWaitlist} Waitlist Signups
+              </Badge>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Ranked Feature Usage */}
+            <div className="lg:col-span-7 space-y-2">
+              <h5 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Most Used Features (Live DB Counts)
+              </h5>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {telemetryData.featureRankings.map((item: FeatureTelemetryMetric, idx: number) => (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-border/60 bg-muted/20 p-3 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-bold text-[#1D4ED8]">#{idx + 1}</span>
+                        <span className="text-xs font-semibold truncate">{item.label}</span>
+                      </div>
+                      <p className="text-[10px] text-muted-foreground truncate mt-0.5">{item.detail}</p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-sm font-black">{item.count.toLocaleString()}</div>
+                      <div className="text-[9px] uppercase text-muted-foreground">{item.category}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {telemetryData.customTags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {telemetryData.customTags.map((t) => (
+                    <Badge key={t.tag} variant="outline" className="text-[10px]">
+                      {t.tag}: {t.count}
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Mobile App Notify Me Waitlist */}
+            <div className="lg:col-span-5 space-y-2">
+              <h5 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Mobile App Waitlist ({telemetryData.waitlist.length})
+              </h5>
+              {telemetryData.waitlist.length === 0 ? (
+                <div className="rounded-xl border border-dashed p-4 text-xs text-muted-foreground">
+                  No waitlist signups yet. Emails submitted via the Mobile App Banner (&ldquo;Notify Me&rdquo;) are saved here and emailed to {telemetryData.adminInbox}.
+                </div>
+              ) : (
+                <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                  {telemetryData.waitlist.map((entry: MobileWaitlistEntry) => (
+                    <div
+                      key={entry.email}
+                      className="rounded-lg border bg-background px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold truncate">{entry.email}</div>
+                        <div className="text-[10px] text-muted-foreground">
+                          {entry.platformInterest || "Android & iOS"} · {new Date(entry.joinedAt).toLocaleDateString()}
+                        </div>
+                      </div>
+                      <Badge variant="outline" className="text-[9px] shrink-0">
+                        {entry.source}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </Card>
       )}
 

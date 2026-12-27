@@ -97,7 +97,7 @@ export function GoogleDriveSetupGuide({
   const current = GUIDE_STEPS[activeIdx];
   const liveOriginCallback =
     typeof window !== "undefined"
-      ? `${window.location.origin}/api/google-drive/callback`
+      ? `${window.location.origin.replace(/^https?:\/\/learnifyai\.in$/i, "https://www.learnifyai.in")}/api/google-drive/callback`
       : "https://www.learnifyai.in/api/google-drive/callback";
   const redirectUrisToWhitelist = Array.from(
     new Set(
@@ -105,7 +105,6 @@ export function GoogleDriveSetupGuide({
         configuredRedirectUri,
         liveOriginCallback,
         "https://www.learnifyai.in/api/google-drive/callback",
-        "https://learnifyai.in/api/google-drive/callback",
         "https://learnifyaitool.vercel.app/api/google-drive/callback",
         "http://localhost:8080/api/google-drive/callback",
       ].filter((u): u is string => Boolean(u)),

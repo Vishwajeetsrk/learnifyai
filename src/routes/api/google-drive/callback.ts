@@ -93,7 +93,7 @@ export const Route = createFileRoute("/api/google-drive/callback")({
                 sessionUserEmail: data.user.email,
                 code,
                 stateToken,
-                callbackUrl: resolveDriveRedirectUri(url.origin),
+                callbackUrl: verified.redirectUri || resolveDriveRedirectUri(url.origin),
               });
               return redirectWith(done.returnTo || "/studio", {
                 drive_connected: done.googleEmail,

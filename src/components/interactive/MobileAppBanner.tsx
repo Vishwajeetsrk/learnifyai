@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { useServerFn } from "@tanstack/react-start";
 import {
   Smartphone,
   Bell,
@@ -10,20 +11,20 @@ import {
   BookOpen,
   Mic,
   Award,
-  ArrowRight,
   Star,
   Zap,
-  Globe,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { joinMobileAppWaitlist } from "@/lib/mobile-waitlist.functions";
 
 const FEATURE_HIGHLIGHTS = [
-  { icon: Mic, label: "Voice AI Tutor", color: "text-indigo-500", bg: "bg-indigo-500/10" },
-  { icon: BookOpen, label: "Offline Notes", color: "text-emerald-500", bg: "bg-emerald-500/10" },
-  { icon: BarChart3, label: "Career Insights", color: "text-amber-500", bg: "bg-amber-500/10" },
-  { icon: Award, label: "Certificates", color: "text-violet-500", bg: "bg-violet-500/10" },
+  { icon: Mic, label: "Voice AI Tutor", color: "text-[#1D4ED8]", bg: "bg-[#1D4ED8]/10" },
+  { icon: BookOpen, label: "Offline Notes", color: "text-[#00A6FB]", bg: "bg-[#00A6FB]/10" },
+  { icon: BarChart3, label: "Career Insights", color: "text-[#FF8A45]", bg: "bg-[#FF8A45]/10" },
+  { icon: Award, label: "Certificates", color: "text-[#1E40AF]", bg: "bg-[#1E40AF]/10" },
 ];
 
 const PHONE_SCREENS = [
@@ -38,17 +39,45 @@ const PHONE_SCREENS = [
 
 export function MobileAppBanner() {
   const [email, setEmail] = useState("");
+  const [platformInterest, setPlatformInterest] = useState("Android & iOS");
   const [subscribed, setSubscribed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [activeScreen, setActiveScreen] = useState(0);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const joinWaitlistFn = useServerFn(joinMobileAppWaitlist);
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !email.includes("@")) {
       toast.error("Please enter a valid email address");
       return;
     }
-    setSubscribed(true);
-    toast.success("You're on the Early Access VIP list! 500 bonus credits reserved.");
+    setSubmitting(true);
+    try {
+      const res = await joinWaitlistFn({
+        data: {
+          email: email.trim(),
+          source: "mobile_app_banner",
+          platformInterest,
+        },
+      });
+      setSubscribed(true);
+      toast.success(
+        res.alreadyJoined
+          ? "You're already registered on our Early Access VIP list!"
+          : "Added to Early Access VIP list! Admin notified & confirmation sent.",
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "Could not join waitlist right now. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const focusWaitlist = (platform: string) => {
+    setPlatformInterest(platform);
+    toast.info(`${platform} app is in Early Access — enter your email below to get notified first.`);
+    setTimeout(() => emailInputRef.current?.focus(), 60);
   };
 
   const nextScreen = () => setActiveScreen((p) => (p + 1) % PHONE_SCREENS.length);
@@ -128,11 +157,12 @@ export function MobileAppBanner() {
             className="flex flex-wrap items-center gap-3"
           >
             {/* Google Play */}
-            <motion.a
-              href="#"
+            <motion.button
+              type="button"
+              onClick={() => focusWaitlist("Android")}
               whileHover={{ scale: 1.03, y: -1 }}
               whileTap={{ scale: 0.98 }}
-              className="flex items-center gap-3 rounded-xl border border-border/60 bg-card px-4 py-3 shadow-sm transition hover:border-primary/40 hover:shadow-md group"
+              className="flex items-center gap-3 rounded-xl border border-border/60 bg-card px-4 py-3 shadow-sm transition hover:border-primary/40 hover:shadow-md group cursor-pointer"
             >
               <svg
                 viewBox="0 0 16 16"
@@ -164,14 +194,15 @@ export function MobileAppBanner() {
                   Google Play
                 </div>
               </div>
-            </motion.a>
+            </motion.button>
 
             {/* App Store */}
-            <motion.a
-              href="#"
+            <motion.button
+              type="button"
+              onClick={() => focusWaitlist("iOS")}
               whileHover={{ scale: 1.03, y: -1 }}
               whileTap={{ scale: 0.98 }}
-              className="flex items-center gap-3 rounded-xl border border-border/60 bg-card px-4 py-3 shadow-sm transition hover:border-primary/40 hover:shadow-md group"
+              className="flex items-center gap-3 rounded-xl border border-border/60 bg-card px-4 py-3 shadow-sm transition hover:border-primary/40 hover:shadow-md group cursor-pointer"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -188,7 +219,7 @@ export function MobileAppBanner() {
                   App Store
                 </div>
               </div>
-            </motion.a>
+            </motion.button>
           </motion.div>
 
           {/* Email signup */}
@@ -199,16 +230,27 @@ export function MobileAppBanner() {
             transition={{ delay: 0.4 }}
           >
             {!subscribed ? (
-              <form onSubmit={handleSubscribe} className="flex gap-2 max-w-md">
+              <form onSubmit={handleSubscribe} className="flex flex-col sm:flex-row gap-2 max-w-md">
                 <Input
+                  ref={emailInputRef}
                   type="email"
                   placeholder="Enter your email for early VIP access..."
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  disabled={submitting}
                   className="text-sm h-10"
                 />
-                <Button type="submit" size="sm" className="h-10 shrink-0 px-4 text-xs">
-                  <Bell className="mr-1.5 h-3.5 w-3.5" />
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={submitting}
+                  className="h-10 shrink-0 px-4 text-xs bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
+                >
+                  {submitting ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Bell className="mr-1.5 h-3.5 w-3.5" />
+                  )}
                   Notify Me
                 </Button>
               </form>
@@ -216,10 +258,10 @@ export function MobileAppBanner() {
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="flex items-center gap-2 text-xs font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-4 py-2.5 rounded-xl border border-emerald-500/20 max-w-md"
+                className="flex items-center gap-2 text-xs font-medium text-[#1D4ED8] dark:text-[#00A6FB] bg-[#1D4ED8]/10 px-4 py-2.5 rounded-xl border border-[#1D4ED8]/25 max-w-md"
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
-                You're on the early access list! 500 bonus credits reserved.
+                You're on the Early Access list ({platformInterest})! We emailed confirmation &amp; alerted our team.
               </motion.div>
             )}
           </motion.div>

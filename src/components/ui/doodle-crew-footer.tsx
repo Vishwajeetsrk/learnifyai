@@ -869,10 +869,10 @@ export function DoodleCrewFooter({
       (entries) => {
         for (const e of entries) {
           s.visible = e.isIntersecting
-          if (e.isIntersecting && e.intersectionRatio > 0.12) setPlay(true)
+          if (e.isIntersecting) setPlay(true)
         }
       },
-      { threshold: [0, 0.12, 0.3] },
+      { threshold: [0, 0.02, 0.08] },
     )
     io.observe(root)
     return () => io.disconnect()
@@ -1171,7 +1171,15 @@ export function DoodleCrewFooter({
             {chars.map((c, i) =>
               c === " " ? null : (
                 <g key={i} className="dcf-letter" style={{ "--d": tl.letter(i) + "ms", "--r": ((hash(i * 2.3) - 0.5) * 9).toFixed(2) + "deg" } as React.CSSProperties}>
-                  <g className="dcf-glyph">
+                  <g
+                    className="dcf-glyph"
+                    onPointerDown={(e) => {
+                      const el = e.currentTarget
+                      el.classList.remove("is-tap")
+                      void el.getBoundingClientRect()
+                      el.classList.add("is-tap")
+                    }}
+                  >
                     <text x={layout.x[i]} y={0} fontSize={FONT_SIZE} fontWeight={900} style={{ fontFamily }} filter={"url(#" + uid + "-ink)"}>
                       {c}
                     </text>
@@ -1546,8 +1554,9 @@ const CSS = `
 .dcf-dust { fill: none; stroke: var(--dcf-ink); stroke-width: 3; stroke-linecap: round; opacity: 0; }
 .dcf-hit { fill: transparent; stroke: none; cursor: pointer; outline: none; }
 .dcf-hit:focus-visible { stroke: var(--dcf-ink); stroke-width: 2.5; stroke-dasharray: 6 6; }
-.dcf-glyph { transform-box: fill-box; transform-origin: 50% 100%; }
-.dcf[data-interactive='1'] .dcf-glyph:hover { animation: dcf-jiggle 0.6s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.dcf-glyph { transform-box: fill-box; transform-origin: 50% 100%; cursor: pointer; }
+.dcf[data-interactive='1'] .dcf-glyph:hover,
+.dcf[data-interactive='1'] .dcf-glyph.is-tap { animation: dcf-jiggle 0.6s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .dcf-art.dcf-bob { animation: dcf-bob 3.2s ease-in-out infinite; }
 .dcf-art.dcf-sway { transform-box: fill-box; transform-origin: 50% 100%; animation: dcf-swing 4s ease-in-out infinite; }
 .dcf-art.dcf-peck { transform-box: fill-box; transform-origin: 50% 100%; animation: dcf-peck 5.5s ease-in-out infinite; }
@@ -1785,13 +1794,17 @@ const CSS = `
 }
 @keyframes dcf-up { 0%, 100% { transform: none; } 50% { transform: translateY(-3px); } }
 @media (max-width: 860px) {
-  .dcf-top { grid-template-columns: 1fr; }
-  .dcf-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; row-gap: 22px; }
+  .dcf { overflow-x: clip; }
+  .dcf-top { grid-template-columns: 1fr; row-gap: 20px; }
+  .dcf-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; gap: 18px 16px; }
+  .dcf-world { min-height: 240px; padding-top: 28px; }
   .dcf-copy { width: 100%; margin-right: 0; }
 }
 @media (max-width: 480px) {
+  .dcf-cols { gap: 14px 12px; }
+  .dcf-world { min-height: 210px; padding-top: 24px; }
   .dcf-btn { height: 42px; font-size: 13.5px; padding: 0 16px 0 13px; }
-  .dcf-bubble { font-size: 12px; padding: 6px 10px; }
+  .dcf-bubble { font-size: 12px; padding: 6px 10px; max-width: 180px; white-space: normal; }
   .dcf-totop span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
