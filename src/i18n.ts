@@ -89,7 +89,9 @@ i18n
       de: { translation: de },
     },
     detection: {
-      order: ["path", "localStorage", "navigator"],
+      // Default initial visits to English ("en") regardless of browser/OS locale across devices;
+      // only switch when explicitly chosen by URL path or saved in localStorage.
+      order: ["path", "localStorage"],
       lookupLocalStorage: "learnify-lang",
       lookupFromPathIndex: 0,
       caches: ["localStorage"],

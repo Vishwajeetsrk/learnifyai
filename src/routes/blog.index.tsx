@@ -34,12 +34,21 @@ export const Route = createFileRoute("/blog/")({
         content:
           "In-depth guides on full-stack AI engineering, Indian SaaS payments (Cashfree vs Razorpay), autonomous agents, and verifiable certifications.",
       },
+      {
+        name: "keywords",
+        content:
+          "Learnify AI Blog, Full-Stack AI Engineer Roadmap 2026, LangGraph Python Agents, Cashfree vs Razorpay India, Free Software Engineering Courses",
+      },
+      { name: "robots", content: "index, follow, max-image-preview:large" },
+      { property: "og:type", content: "website" },
+      { property: "og:site_name", content: "Learnify AI" },
       { property: "og:title", content: "Engineering Blog & Tech Career Playbooks — Learnify AI" },
       {
         property: "og:description",
         content:
           "In-depth guides on full-stack AI engineering, Indian SaaS payments (Cashfree vs Razorpay), autonomous agents, and verifiable certifications.",
       },
+      { property: "og:image", content: "https://www.learnifyai.in/logo.png" },
       { property: "og:url", content: "https://www.learnifyai.in/blog" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

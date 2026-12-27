@@ -26,6 +26,9 @@ import { cn } from "@/lib/utils";
 import { TOPICS, DIFFICULTY_COLORS, KNOWLEDGE_GRAPH } from "@/components/system-design";
 import { KnowledgeGraph } from "@/components/system-design/KnowledgeGraph";
 import { LearningProgress } from "@/components/system-design/LearningProgress";
+import { getPublicSystemDesignTopics } from "@/lib/system-design.functions";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/_authenticated/system-design/")({
   head: () => ({ meta: [{ title: "System Design Academy — Learnify AI" }] }),
@@ -51,7 +54,14 @@ function SystemDesignAcademyPage() {
   const [selectedDifficulty, setSelectedDifficulty] = useState<string | null>(null);
   const [showGraph, setShowGraph] = useState(false);
 
-  const filteredTopics = TOPICS.filter((t) => {
+  const fetchTopics = useServerFn(getPublicSystemDesignTopics);
+  const { data: liveTopics = TOPICS } = useQuery({
+    queryKey: ["public-system-design-topics"],
+    queryFn: () => fetchTopics(),
+    initialData: TOPICS,
+  });
+
+  const filteredTopics = liveTopics.filter((t) => {
     if (
       searchQuery &&
       !t.title.toLowerCase().includes(searchQuery.toLowerCase()) &&
@@ -72,7 +82,7 @@ function SystemDesignAcademyPage() {
     advanced: filteredTopics.filter((t) => t.difficulty === "advanced"),
   };
 
-  const totalTopics = TOPICS.length;
+  const totalTopics = liveTopics.length;
   const shownTopics = filteredTopics.length;
 
   return (

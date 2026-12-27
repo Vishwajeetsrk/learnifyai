@@ -98,6 +98,9 @@ const LEVELS = ["beginner", "intermediate", "advanced"] as const;
 export function CourseSystemAdmin() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "published" | "draft" | "free" | "paid">("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [tab, setTab] = useState<"courses" | "analytics">("courses");
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const [showEditor, setShowEditor] = useState(false);
@@ -165,14 +168,35 @@ export function CourseSystemAdmin() {
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return courses.filter(
-      (c) =>
+    return courses.filter((c) => {
+      const matchesSearch =
         !needle ||
         c.title?.toLowerCase().includes(needle) ||
         c.category?.toLowerCase().includes(needle) ||
-        c.instructor?.toLowerCase().includes(needle),
-    );
-  }, [courses, search]);
+        c.instructor?.toLowerCase().includes(needle) ||
+        c.slug?.toLowerCase().includes(needle);
+      if (!matchesSearch) return false;
+      if (statusFilter === "published" && !c.published) return false;
+      if (statusFilter === "draft" && c.published) return false;
+      if (statusFilter === "free" && Number(c.price_inr) > 0) return false;
+      if (statusFilter === "paid" && Number(c.price_inr) <= 0) return false;
+      if (categoryFilter !== "all" && c.category !== categoryFilter) return false;
+      return true;
+    });
+  }, [courses, search, statusFilter, categoryFilter]);
+
+  const handleTogglePublished = async (course: CourseRow) => {
+    setTogglingId(course.id);
+    try {
+      await doUpdate({ data: { courseId: course.id, published: !course.published } });
+      toast.success(course.published ? "Moved to Draft" : "Course Published");
+      qc.invalidateQueries({ queryKey: ["admin-courses"] });
+    } catch (e: any) {
+      toast.error(e.message || "Failed to update status");
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   const handleCreate = async (form: any) => {
     try {
@@ -200,10 +224,12 @@ export function CourseSystemAdmin() {
   const stats = useMemo(() => {
     const total = courses.length;
     const published = courses.filter((c) => c.published).length;
-    const totalEnrolled = courses.reduce(
-      (s, c) => s + (Array.isArray(c.enrollments) ? c.enrollments.length : 0),
-      0,
-    );
+    const totalEnrolled = courses.reduce((s, c) => {
+      const count =
+        c.enrolled_count ??
+        (Array.isArray(c.enrollments) ? (c.enrollments[0]?.count ?? c.enrollments.length) : 0);
+      return s + Number(count || 0);
+    }, 0);
     return { total, published, draft: total - published, totalEnrolled };
   }, [courses]);
 
@@ -270,23 +296,158 @@ export function CourseSystemAdmin() {
       {tab === "courses" ? (
         <>
           {/* Toolbar */}
-          <div className="flex items-center gap-3 mt-6">
+          <div className="flex flex-col lg:flex-row lg:items-center gap-3 mt-6">
             <div className="relative flex-1 max-w-sm">
               <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search courses..."
+                placeholder="Search title, category, slug, instructor..."
                 className="pl-9"
               />
             </div>
-            <Button onClick={() => setShowEditor(true)}>
-              <Plus className="h-4 w-4 mr-1" /> New Course
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
+                {(["all", "published", "draft", "free", "paid"] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium capitalize transition cursor-pointer ${
+                      statusFilter === st
+                        ? "bg-primary text-primary-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="w-[170px] h-9 text-xs">
+                  <SelectValue placeholder="All Categories" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Categories</SelectItem>
+                  {CATEGORIES.map((cat) => (
+                    <SelectItem key={cat} value={cat}>
+                      {cat}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button onClick={() => openEditor(null)}>
+                <Plus className="h-4 w-4 mr-1" /> New Course
+              </Button>
+            </div>
           </div>
 
-          {/* Courses Table */}
-          <div className="mt-4 rounded-xl border bg-card overflow-hidden">
+          {/* Mobile Responsive Cards (< md) */}
+          <div className="mt-4 space-y-3 md:hidden">
+            {isLoading ? (
+              <Card>
+                <CardContent className="p-8 text-center text-muted-foreground">
+                  <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2" /> Loading courses...
+                </CardContent>
+              </Card>
+            ) : filtered.length === 0 ? (
+              <Card>
+                <CardContent className="p-8 text-center text-muted-foreground">
+                  No courses match your filters.
+                </CardContent>
+              </Card>
+            ) : (
+              filtered.map((c) => {
+                const enrolledCount = Number(
+                  c.enrolled_count ??
+                    c.enrollments?.[0]?.count ??
+                    (Array.isArray(c.enrollments) ? c.enrollments.length : 0),
+                );
+                const lessonsCount = Number(
+                  c.lessons_count ??
+                    c.lessons?.[0]?.count ??
+                    (Array.isArray(c.lessons) ? c.lessons.length : 0),
+                );
+                return (
+                  <Card key={c.id}>
+                    <CardContent className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="font-semibold text-sm line-clamp-1">{c.title}</div>
+                          <div className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
+                            {c.description || "No description"}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={togglingId === c.id}
+                          onClick={() => handleTogglePublished(c)}
+                          className="shrink-0 cursor-pointer"
+                        >
+                          <Badge variant={c.published ? "default" : "outline"}>
+                            {c.published ? "Published" : "Draft"}
+                          </Badge>
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <Badge variant="secondary">{c.category}</Badge>
+                        <span className="capitalize">{c.level}</span>
+                        <span>•</span>
+                        <span className="font-semibold text-foreground">
+                          {Number(c.price_inr) === 0 ? "Free" : `₹${c.price_inr}`}
+                        </span>
+                        <span>•</span>
+                        <span>{lessonsCount} lessons</span>
+                        <span>•</span>
+                        <span>{enrolledCount} enrolled</span>
+                      </div>
+                      <div className="flex items-center justify-end gap-1.5 pt-2 border-t">
+                        {c.slug && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 text-xs"
+                            onClick={() => window.open(`/courses/${c.slug}`, "_blank")}
+                          >
+                            <Eye className="h-3.5 w-3.5 mr-1" /> Preview
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 text-xs"
+                          onClick={() =>
+                            setSelectedCourseId(selectedCourseId === c.id ? null : c.id)
+                          }
+                        >
+                          {selectedCourseId === c.id ? "Hide Modules" : "Modules"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="default"
+                          className="h-8 text-xs"
+                          onClick={() => openEditor(c.id)}
+                        >
+                          <Edit3 className="h-3.5 w-3.5 mr-1" /> Edit
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-red-500"
+                          onClick={() => setDeleteId(c.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop Courses Table (>= md) */}
+          <div className="hidden md:block mt-4 rounded-xl border bg-card overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -295,6 +456,7 @@ export function CourseSystemAdmin() {
                     <th className="px-4 py-3 font-medium">Category</th>
                     <th className="px-4 py-3 font-medium">Level</th>
                     <th className="px-4 py-3 font-medium">Price</th>
+                    <th className="px-4 py-3 font-medium">Content</th>
                     <th className="px-4 py-3 font-medium">Enrolled</th>
                     <th className="px-4 py-3 font-medium">Status</th>
                     <th className="px-4 py-3 font-medium text-right">Actions</th>
@@ -303,82 +465,120 @@ export function CourseSystemAdmin() {
                 <tbody>
                   {isLoading ? (
                     <tr>
-                      <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
+                      <td colSpan={8} className="px-4 py-12 text-center text-muted-foreground">
                         <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2" /> Loading courses...
                       </td>
                     </tr>
                   ) : filtered.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
+                      <td colSpan={8} className="px-4 py-12 text-center text-muted-foreground">
                         No courses found.
                       </td>
                     </tr>
                   ) : (
-                    filtered.map((c) => (
-                      <tr key={c.id} className="border-b last:border-0 hover:bg-muted/30">
-                        <td className="px-4 py-3">
-                          <div className="font-medium">{c.title}</div>
-                          <div className="text-xs text-muted-foreground truncate max-w-[300px]">
-                            {c.description}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge variant="secondary">{c.category}</Badge>
-                        </td>
-                        <td className="px-4 py-3 capitalize">{c.level}</td>
-                        <td className="px-4 py-3 font-medium">
-                          {Number(c.price_inr) === 0 ? "Free" : `₹${c.price_inr}`}
-                        </td>
-                        <td className="px-4 py-3">
-                          {Array.isArray(c.enrollments) ? c.enrollments.length : 0}
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge variant={c.published ? "default" : "outline"}>
-                            {c.published ? "Published" : "Draft"}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7"
-                              onClick={() =>
-                                setSelectedCourseId(selectedCourseId === c.id ? null : c.id)
-                              }
-                              title="View details"
+                    filtered.map((c) => {
+                      const enrolledCount = Number(
+                        c.enrolled_count ??
+                          c.enrollments?.[0]?.count ??
+                          (Array.isArray(c.enrollments) ? c.enrollments.length : 0),
+                      );
+                      const modulesCount = Number(
+                        c.modules_count ??
+                          c.modules?.[0]?.count ??
+                          (Array.isArray(c.modules) ? c.modules.length : 0),
+                      );
+                      const lessonsCount = Number(
+                        c.lessons_count ??
+                          c.lessons?.[0]?.count ??
+                          (Array.isArray(c.lessons) ? c.lessons.length : 0),
+                      );
+                      return (
+                        <tr key={c.id} className="border-b last:border-0 hover:bg-muted/30">
+                          <td className="px-4 py-3">
+                            <div className="font-medium">{c.title}</div>
+                            <div className="text-xs text-muted-foreground truncate max-w-[280px]">
+                              {c.description}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <Badge variant="secondary">{c.category}</Badge>
+                          </td>
+                          <td className="px-4 py-3 capitalize">{c.level}</td>
+                          <td className="px-4 py-3 font-medium">
+                            {Number(c.price_inr) === 0 ? "Free" : `₹${c.price_inr}`}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-muted-foreground">
+                            {modulesCount}m · {lessonsCount}l
+                          </td>
+                          <td className="px-4 py-3 font-medium">{enrolledCount}</td>
+                          <td className="px-4 py-3">
+                            <button
+                              type="button"
+                              disabled={togglingId === c.id}
+                              onClick={() => handleTogglePublished(c)}
+                              title="Click to toggle Published/Draft"
+                              className="cursor-pointer"
                             >
-                              {selectedCourseId === c.id ? (
-                                <ChevronDown className="h-4 w-4" />
-                              ) : (
-                                <ChevronRight className="h-4 w-4" />
+                              <Badge variant={c.published ? "default" : "outline"}>
+                                {togglingId === c.id
+                                  ? "..."
+                                  : c.published
+                                    ? "Published"
+                                    : "Draft"}
+                              </Badge>
+                            </button>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              {c.slug && (
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-7 w-7"
+                                  onClick={() => window.open(`/courses/${c.slug}`, "_blank")}
+                                  title="Live Preview"
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </Button>
                               )}
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7"
-                              onClick={() => {
-                                setShowEditor(true);
-                                setSelectedCourseId(c.id);
-                              }}
-                              title="Edit"
-                            >
-                              <Edit3 className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7 text-red-500 hover:text-red-600"
-                              onClick={() => setDeleteId(c.id)}
-                              title="Delete"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-7 w-7"
+                                onClick={() =>
+                                  setSelectedCourseId(selectedCourseId === c.id ? null : c.id)
+                                }
+                                title="View modules & lessons"
+                              >
+                                {selectedCourseId === c.id ? (
+                                  <ChevronDown className="h-4 w-4" />
+                                ) : (
+                                  <ChevronRight className="h-4 w-4" />
+                                )}
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-7 w-7"
+                                onClick={() => openEditor(c.id)}
+                                title="Edit"
+                              >
+                                <Edit3 className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-7 w-7 text-red-500 hover:text-red-600"
+                                onClick={() => setDeleteId(c.id)}
+                                title="Delete"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>

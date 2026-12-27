@@ -173,6 +173,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "https://www.learnifyai.in/logo.png",
       },
       { property: "og:url", content: "https://www.learnifyai.in" },
+      { property: "og:site_name", content: "Learnify AI" },
+      { name: "robots", content: "index, follow, max-image-preview:large" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@LearnifyAI" },
       {
@@ -199,8 +201,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         name: "pinterest-site-verification",
         content: "bf1ed5b241ee220c9ebf7f0068544d2e",
       },
-      // Theme color
-      { name: "theme-color", content: "#0f172a" },
+      // Theme color (Learnify Deep Navy brand surface)
+      { name: "theme-color", content: "#0A1128" },
     ],
     links: [
       {

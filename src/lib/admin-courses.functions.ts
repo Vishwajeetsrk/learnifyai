@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
-async function checkAdmin(userId: string) {
+async function getAdminDb(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: roles } = await supabaseAdmin
     .from("user_roles")
@@ -12,20 +12,27 @@ async function checkAdmin(userId: string) {
   if (!userRoles.includes("super_admin") && !userRoles.includes("admin")) {
     throw new Error("Forbidden: Admin privileges required.");
   }
+  return supabaseAdmin;
 }
 
 /* ─── List all courses (admin) ─── */
 export const adminListCourses = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await checkAdmin(context.userId);
-    const { supabase } = context;
-    const { data, error } = await supabase
+    const db = await getAdminDb(context.userId);
+    const { data, error } = await db
       .from("courses")
       .select("*, modules:course_modules(count), lessons(count), enrollments(count)")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    return data ?? [];
+    return (data ?? []).map((c: any) => ({
+      ...c,
+      modules_count: Number(c.modules?.[0]?.count ?? (Array.isArray(c.modules) ? c.modules.length : 0)),
+      lessons_count: Number(c.lessons?.[0]?.count ?? (Array.isArray(c.lessons) ? c.lessons.length : 0)),
+      enrolled_count: Number(
+        c.enrollments?.[0]?.count ?? (Array.isArray(c.enrollments) ? c.enrollments.length : 0),
+      ),
+    }));
   });
 
 /* ─── Get course detail with modules + lessons ─── */
@@ -33,34 +40,33 @@ export const adminGetCourse = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ courseId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    await checkAdmin(context.userId);
-    const { supabase } = context;
-    const { data: course, error: cErr } = await supabase
+    const db = await getAdminDb(context.userId);
+    const { data: course, error: cErr } = await db
       .from("courses")
       .select("*")
       .eq("id", data.courseId)
       .single();
     if (cErr) throw new Error(cErr.message);
 
-    const { data: modules } = await supabase
-      .from("course_modules")
-      .select("*")
-      .eq("course_id", data.courseId)
-      .order("order_index");
-
-    const { data: lessons } = await supabase
-      .from("lessons")
-      .select("*")
-      .eq("course_id", data.courseId)
-      .order("order_index");
-
-    const { data: enrollments } = await supabase
-      .from("enrollments")
-      .select(
-        "id, user_id, status, progress_pct, enrolled_at, completed_at, profiles:user_id(full_name, email)",
-      )
-      .eq("course_id", data.courseId)
-      .order("enrolled_at", { ascending: false });
+    const [{ data: modules }, { data: lessons }, { data: enrollments }] = await Promise.all([
+      db
+        .from("course_modules")
+        .select("*")
+        .eq("course_id", data.courseId)
+        .order("order_index"),
+      db
+        .from("lessons")
+        .select("*")
+        .eq("course_id", data.courseId)
+        .order("order_index"),
+      db
+        .from("enrollments")
+        .select(
+          "id, user_id, status, progress_pct, enrolled_at, completed_at, profiles:user_id(full_name, email)",
+        )
+        .eq("course_id", data.courseId)
+        .order("enrolled_at", { ascending: false }),
+    ]);
 
     return {
       course,
@@ -92,12 +98,11 @@ export const adminCreateCourse = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await checkAdmin(context.userId);
-    const { supabase, userId } = context;
+    const db = await getAdminDb(context.userId);
     const { technology, ...insertData } = data;
-    const { error } = await supabase.from("courses").insert({
+    const { error } = await db.from("courses").insert({
       ...insertData,
-      created_by: userId,
+      created_by: context.userId,
     });
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -126,10 +131,9 @@ export const adminUpdateCourse = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await checkAdmin(context.userId);
-    const { supabase } = context;
+    const db = await getAdminDb(context.userId);
     const { courseId, technology, ...updates } = data;
-    const { error } = await supabase.from("courses").update(updates).eq("id", courseId);
+    const { error } = await db.from("courses").update(updates).eq("id", courseId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -139,9 +143,8 @@ export const adminDeleteCourse = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ courseId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    await checkAdmin(context.userId);
-    const { supabase } = context;
-    const { error } = await supabase.from("courses").delete().eq("id", data.courseId);
+    const db = await getAdminDb(context.userId);
+    const { error } = await db.from("courses").delete().eq("id", data.courseId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -159,13 +162,12 @@ export const adminAddModule = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await checkAdmin(context.userId);
-    const { supabase } = context;
-    const { count } = await supabase
+    const db = await getAdminDb(context.userId);
+    const { count } = await db
       .from("course_modules")
       .select("*", { count: "exact", head: true })
       .eq("course_id", data.courseId);
-    const { error } = await supabase.from("course_modules").insert({
+    const { error } = await db.from("course_modules").insert({
       course_id: data.courseId,
       title: data.title,
       description: data.description ?? "",
@@ -189,10 +191,9 @@ export const adminUpdateModule = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await checkAdmin(context.userId);
-    const { supabase } = context;
+    const db = await getAdminDb(context.userId);
     const { moduleId, ...updates } = data;
-    const { error } = await supabase.from("course_modules").update(updates).eq("id", moduleId);
+    const { error } = await db.from("course_modules").update(updates).eq("id", moduleId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -202,9 +203,8 @@ export const adminDeleteModule = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ moduleId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    await checkAdmin(context.userId);
-    const { supabase } = context;
-    const { error } = await supabase.from("course_modules").delete().eq("id", data.moduleId);
+    const db = await getAdminDb(context.userId);
+    const { error } = await db.from("course_modules").delete().eq("id", data.moduleId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -226,13 +226,12 @@ export const adminAddLesson = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await checkAdmin(context.userId);
-    const { supabase } = context;
-    const { count } = await supabase
+    const db = await getAdminDb(context.userId);
+    const { count } = await db
       .from("lessons")
       .select("*", { count: "exact", head: true })
       .eq("course_id", data.courseId);
-    const { error } = await supabase.from("lessons").insert({
+    const { error } = await db.from("lessons").insert({
       course_id: data.courseId,
       module_id: data.moduleId,
       title: data.title,
@@ -264,10 +263,9 @@ export const adminUpdateLesson = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await checkAdmin(context.userId);
-    const { supabase } = context;
+    const db = await getAdminDb(context.userId);
     const { lessonId, ...updates } = data;
-    const { error } = await supabase.from("lessons").update(updates).eq("id", lessonId);
+    const { error } = await db.from("lessons").update(updates).eq("id", lessonId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -277,9 +275,8 @@ export const adminDeleteLesson = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ lessonId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    await checkAdmin(context.userId);
-    const { supabase } = context;
-    const { error } = await supabase.from("lessons").delete().eq("id", data.lessonId);
+    const db = await getAdminDb(context.userId);
+    const { error } = await db.from("lessons").delete().eq("id", data.lessonId);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -288,36 +285,38 @@ export const adminDeleteLesson = createServerFn({ method: "POST" })
 export const adminCourseAnalytics = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await checkAdmin(context.userId);
-    const { supabase } = context;
-    const { data: courses } = await supabase
+    const db = await getAdminDb(context.userId);
+    const { data: courses, error } = await db
       .from("courses")
-      .select("id, title, published, created_at");
+      .select("id, title, published, created_at")
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
 
-    const results = [];
-    for (const c of courses ?? []) {
-      const [{ count: enrolled }, { count: completed }, { count: totalLessons }] =
-        await Promise.all([
-          supabase
-            .from("enrollments")
-            .select("*", { count: "exact", head: true })
-            .eq("course_id", c.id),
-          supabase
-            .from("enrollments")
-            .select("*", { count: "exact", head: true })
-            .eq("course_id", c.id)
-            .eq("status", "completed"),
-          supabase
-            .from("lessons")
-            .select("*", { count: "exact", head: true })
-            .eq("course_id", c.id),
-        ]);
-      results.push({
-        ...c,
-        enrolled: enrolled ?? 0,
-        completed: completed ?? 0,
-        totalLessons: totalLessons ?? 0,
-      });
-    }
+    const results = await Promise.all(
+      (courses ?? []).map(async (c: any) => {
+        const [{ count: enrolled }, { count: completed }, { count: totalLessons }] =
+          await Promise.all([
+            db
+              .from("enrollments")
+              .select("*", { count: "exact", head: true })
+              .eq("course_id", c.id),
+            db
+              .from("enrollments")
+              .select("*", { count: "exact", head: true })
+              .eq("course_id", c.id)
+              .eq("status", "completed"),
+            db
+              .from("lessons")
+              .select("*", { count: "exact", head: true })
+              .eq("course_id", c.id),
+          ]);
+        return {
+          ...c,
+          enrolled: enrolled ?? 0,
+          completed: completed ?? 0,
+          totalLessons: totalLessons ?? 0,
+        };
+      }),
+    );
     return results;
   });

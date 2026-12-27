@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   ArrowLeft,
   Clock,
@@ -19,6 +19,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogHeader } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { getTopic, DIFFICULTY_COLORS, TOPICS } from "@/components/system-design/content";
+import { getPublicSystemDesignTopics } from "@/lib/system-design.functions";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { LearningCard } from "@/components/system-design/LearningCard";
 import { ArchitectureVisualizer } from "@/components/system-design/ArchitectureVisualizer";
 import { VoiceNarration } from "@/components/system-design/VoiceNarration";
@@ -47,7 +50,14 @@ function SystemDesignTopicPage() {
   const navigate = useNavigate();
   const { topic: topicId } = useParams({ from: Route.id });
   const { refresh } = useLearningProgress();
-  const topic = getTopic(topicId);
+  const fetchTopics = useServerFn(getPublicSystemDesignTopics);
+  const { data: liveTopics = TOPICS } = useQuery({
+    queryKey: ["public-system-design-topics"],
+    queryFn: () => fetchTopics(),
+    initialData: TOPICS,
+  });
+  const topic =
+    liveTopics.find((t) => t.id === topicId) || getTopic(topicId);
 
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
@@ -72,6 +82,17 @@ function SystemDesignTopicPage() {
   const [quizCompleted, setQuizCompleted] = useState(false);
   const [completedLesson, setCompletedLesson] = useState(false);
   const [showCheatSheet, setShowCheatSheet] = useState(false);
+
+  useEffect(() => {
+    if (topic?.sections?.length) {
+      setOpenSections((prev) => {
+        if (Object.keys(prev).length > 0 && topic.sections.some((s) => s.id in prev)) {
+          return prev;
+        }
+        return { [topic.sections[0].id]: true };
+      });
+    }
+  }, [topic?.id, topic?.sections]);
 
   // Mark as accessed on mount
   useMemo(() => {
@@ -109,9 +130,10 @@ function SystemDesignTopicPage() {
     navigate({ to: `/system-design/${id}` });
   };
 
-  const topicIndex = TOPICS.findIndex((t) => t.id === topic.id);
-  const prevTopic = topicIndex > 0 ? TOPICS[topicIndex - 1] : null;
-  const nextTopic = topicIndex < TOPICS.length - 1 ? TOPICS[topicIndex + 1] : null;
+  const topicIndex = liveTopics.findIndex((t) => t.id === topic.id);
+  const prevTopic = topicIndex > 0 ? liveTopics[topicIndex - 1] : null;
+  const nextTopic =
+    topicIndex >= 0 && topicIndex < liveTopics.length - 1 ? liveTopics[topicIndex + 1] : null;
 
   const allText = [
     topic.description,
