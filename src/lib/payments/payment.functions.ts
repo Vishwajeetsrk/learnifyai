@@ -115,8 +115,22 @@ export const initiateCheckout = createServerFn({ method: "POST" })
     // 4. Calculate Authoritative Final Amount (Server Coupon + Student Verification)
     let finalAmount = baseAmount;
     let appliedCoupon = data.couponCode?.trim().toUpperCase();
+    if (appliedCoupon === "VISH100") {
+      throw new Error("Promo code VISH100 is permanently retired.");
+    }
+
+    const { data: studentCheck } = await (supabaseAdmin as any)
+      .from("profiles")
+      .select("student_verified")
+      .eq("id", userId)
+      .maybeSingle();
 
     if (appliedCoupon) {
+      if (appliedCoupon.startsWith("STUDENT") && !studentCheck?.student_verified) {
+        throw new Error(
+          `${appliedCoupon} is reserved for verified students (.edu / .ac.in). Complete student verification first.`,
+        );
+      }
       try {
         const { data: couponRow } = await (supabaseAdmin as any)
           .from("coupons")
@@ -145,12 +159,6 @@ export const initiateCheckout = createServerFn({ method: "POST" })
         appliedCoupon = undefined;
       }
     }
-
-    const { data: studentCheck } = await (supabaseAdmin as any)
-      .from("profiles")
-      .select("student_verified")
-      .eq("id", userId)
-      .maybeSingle();
 
     if (studentCheck?.student_verified && !appliedCoupon) {
       appliedCoupon = "STUDENT20";

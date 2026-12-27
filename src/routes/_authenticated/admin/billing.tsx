@@ -2798,6 +2798,8 @@ function BillingOSPage() {
 }
 
 function CouponsManager() {
+  const { user } = useAuth();
+  const isFounder = (user?.email || "").trim().toLowerCase() === "vishwajeetsrk@gmail.com";
   const qc = useQueryClient();
   const [editing, setEditing] = useState<any | null>(null);
   const [open, setOpen] = useState(false);
@@ -2805,18 +2807,31 @@ function CouponsManager() {
   const doSave = useServerFn(saveCoupon);
   const doDelete = useServerFn(deleteCoupon);
 
-  const { data: coupons = [], isLoading } = useQuery({
+  const { data: rawCoupons = [], isLoading } = useQuery({
     queryKey: ["admin-coupons"],
     queryFn: () => doQuery({ data: undefined }),
   });
 
+  const coupons = rawCoupons.filter(
+    (c: any) => String(c.code || "").trim().toUpperCase() !== "VISH100",
+  );
+
   const handleSave = async () => {
-    if (!editing?.code) {
+    const code = String(editing?.code || "").trim().toUpperCase();
+    if (!code) {
       toast.error("Coupon code is required");
       return;
     }
+    if (code === "VISH100") {
+      toast.error("Promo code VISH100 is permanently retired.");
+      return;
+    }
+    if (code.startsWith("STUDENT") && !isFounder) {
+      toast.error(`Only vishwajeetsrk@gmail.com can manage ${code}.`);
+      return;
+    }
     try {
-      await doSave({ data: editing });
+      await doSave({ data: { ...editing, code } });
       toast.success("Coupon saved");
       qc.invalidateQueries({ queryKey: ["admin-coupons"] });
       setOpen(false);
@@ -2826,7 +2841,11 @@ function CouponsManager() {
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (id: string, code?: string) => {
+    if (String(code || "").toUpperCase().startsWith("STUDENT") && !isFounder) {
+      toast.error(`Only vishwajeetsrk@gmail.com can delete ${code}.`);
+      return;
+    }
     if (!confirm("Delete this coupon?")) return;
     try {
       await doDelete({ data: { id } });
@@ -2839,11 +2858,11 @@ function CouponsManager() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
           <h3 className="text-lg font-semibold">Coupon Codes</h3>
           <p className="text-sm text-muted-foreground">
-            Manage discount coupons for subscriptions.
+            Manage discount coupons for subscriptions. Student promos are founder-protected (vishwajeetsrk@gmail.com).
           </p>
         </div>
         <Button
@@ -2862,9 +2881,9 @@ function CouponsManager() {
           <Loader2 className="h-5 w-5 animate-spin" />
         </div>
       ) : coupons.length === 0 ? (
-        <p className="text-sm text-muted-foreground text-center py-10">No coupons yet.</p>
+        <p className="text-sm text-muted-foreground text-center py-10">No subscription coupons yet.</p>
       ) : (
-        <div className="rounded-xl border bg-card overflow-hidden">
+        <div className="rounded-xl border bg-card overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -2873,57 +2892,72 @@ function CouponsManager() {
                 <TableHead>Uses</TableHead>
                 <TableHead>Valid Until</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="w-24">Actions</TableHead>
+                <TableHead className="w-28">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {coupons.map((c: any) => (
-                <TableRow key={c.id}>
-                  <TableCell className="font-mono font-semibold">{c.code}</TableCell>
-                  <TableCell>
-                    {c.discount_percent
-                      ? `${c.discount_percent}%`
-                      : c.discount_amount_inr
-                        ? `₹${c.discount_amount_inr}`
-                        : "—"}
-                  </TableCell>
-                  <TableCell>
-                    {c.used_count ?? 0}
-                    {c.max_uses ? ` / ${c.max_uses}` : ""}
-                  </TableCell>
-                  <TableCell>
-                    {c.valid_until ? format(new Date(c.valid_until), "MMM d, yyyy") : "Never"}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={c.active ? "default" : "secondary"}>
-                      {c.active ? "Active" : "Inactive"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex gap-1">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7"
-                        onClick={() => {
-                          setEditing(c);
-                          setOpen(true);
-                        }}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7 text-destructive"
-                        onClick={() => handleDelete(c.id)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {coupons.map((c: any) => {
+                const isFounderLocked =
+                  String(c.code || "").toUpperCase().startsWith("STUDENT") && !isFounder;
+                return (
+                  <TableRow key={c.id}>
+                    <TableCell className="font-mono font-semibold">
+                      <div className="flex items-center gap-1.5">
+                        <span>{c.code}</span>
+                        {String(c.code || "").toUpperCase().startsWith("STUDENT") && (
+                          <Badge variant="outline" className="text-[9px]">Founder</Badge>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {c.discount_percent
+                        ? `${c.discount_percent}%`
+                        : c.discount_amount_inr
+                          ? `₹${c.discount_amount_inr}`
+                          : "—"}
+                    </TableCell>
+                    <TableCell>
+                      {c.used_count ?? 0}
+                      {c.max_uses ? ` / ${c.max_uses}` : ""}
+                    </TableCell>
+                    <TableCell>
+                      {c.valid_until ? format(new Date(c.valid_until), "MMM d, yyyy") : "Never"}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={c.active ? "default" : "secondary"}>
+                        {c.active ? "Active" : "Inactive"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {isFounderLocked ? (
+                        <span className="text-[11px] text-muted-foreground">Owner only</span>
+                      ) : (
+                        <div className="flex gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 cursor-pointer"
+                            onClick={() => {
+                              setEditing(c);
+                              setOpen(true);
+                            }}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-destructive cursor-pointer"
+                            onClick={() => handleDelete(c.id, c.code)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
@@ -3028,11 +3062,8 @@ function CouponsManager() {
                     size="sm"
                     className="text-destructive border-destructive/30"
                     onClick={() => {
-                      const confirmed = window.confirm("Delete this coupon?");
-                      if (confirmed) {
-                        handleDelete(editing.id);
-                        setOpen(false);
-                      }
+                      handleDelete(editing.id, editing.code);
+                      setOpen(false);
                     }}
                   >
                     <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete

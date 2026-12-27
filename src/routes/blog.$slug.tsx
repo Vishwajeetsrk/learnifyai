@@ -211,9 +211,10 @@ function BlogPostPage() {
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editCommentText, setEditCommentText] = useState("");
   const [likesOpen, setLikesOpen] = useState(false);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(0);
 
   useEffect(() => {
+    setNowMs(Date.now());
     const t = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, []);
@@ -499,12 +500,13 @@ function BlogPostPage() {
                 comments.map((c: any) => {
                   const isOwn = Boolean(user?.id && user.id === c.user_id);
                   const canDelete = isOwn || isAdmin;
-                  const remSec = isOwn
-                    ? Math.max(
-                        0,
-                        Math.ceil((30_000 - (nowMs - new Date(c.created_at).getTime())) / 1000),
-                      )
-                    : 0;
+                  const remSec =
+                    isOwn && nowMs > 0
+                      ? Math.max(
+                          0,
+                          Math.ceil((30_000 - (nowMs - new Date(c.created_at).getTime())) / 1000),
+                        )
+                      : 0;
                   const authorName = c.profiles?.full_name || "Learner";
                   return (
                     <div key={c.id} className="rounded-xl border bg-card p-4">
@@ -525,7 +527,10 @@ function BlogPostPage() {
                             <span className="font-medium">{authorName}</span>
                           )}
                           <span className="text-xs text-muted-foreground">
-                            · {formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}
+                            ·{" "}
+                            {nowMs > 0
+                              ? formatDistanceToNow(new Date(c.created_at), { addSuffix: true })
+                              : format(new Date(c.created_at), "MMM d, yyyy")}
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
@@ -629,7 +634,7 @@ const CANONICAL_RELATED_POSTS = [
     slug: "full-stack-ai-engineer-roadmap-2026",
     excerpt:
       "The definitive guide to mastering React 19, Supabase pgvector, LangChain, Groq, and autonomous agents in 2026.",
-    featured_image: "/illustrations/code_typing.svg",
+    featured_image: "/illustrations/Website_building.svg",
     published_at: "2026-07-20",
   },
   {
@@ -638,7 +643,7 @@ const CANONICAL_RELATED_POSTS = [
     slug: "ultimate-guide-free-courses-certificates-2026",
     excerpt:
       "Discover thousands of free learning resources and certificate opportunities from Google, Harvard CS50, freeCodeCamp, and more.",
-    featured_image: "/illustrations/certificate_isometric.svg",
+    featured_image: "/illustrations/Check-In_Stream.svg",
     published_at: "2026-08-01",
   },
   {
@@ -647,7 +652,7 @@ const CANONICAL_RELATED_POSTS = [
     slug: "autonomous-ai-agents-langgraph-python",
     excerpt:
       "Step-by-step architectural breakdown to engineering fault-tolerant multi-agent loops and human-in-the-loop workflows.",
-    featured_image: "/illustrations/smart_bot.svg",
+    featured_image: "/illustrations/AI_Spark_Interactive_Assistant.svg",
     published_at: "2026-07-18",
   },
   {
@@ -656,7 +661,8 @@ const CANONICAL_RELATED_POSTS = [
     slug: "cashfree-vs-razorpay-india-saas",
     excerpt:
       "Deep comparison of fees, recurring subscriptions, international payments, and GST compliance for Indian businesses.",
-    featured_image: "/illustrations/digital_wallet.svg",
+    featured_image:
+      "/illustrations/Payment_Card_Security_animation_Floating_Cards_Morphing_into_Padlock.svg",
     published_at: "2026-07-15",
   },
 ];

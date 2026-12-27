@@ -70,12 +70,30 @@ export function BlogPostContent({ content, postTitle }: BlogPostContentProps) {
             </h4>
           ),
 
-          // Comfortable paragraphs with responsive font & spacing
-          p: ({ children, ...props }) => (
-            <p className="font-sans text-base sm:text-[17px] leading-relaxed text-foreground/85 my-4 sm:my-5" {...props}>
-              {children}
-            </p>
-          ),
+          // Comfortable paragraphs; promote block media (<figure>/<img>/<div>) out of <p> to prevent SSR #418 hydration mismatches
+          p: ({ children, node, ...props }: any) => {
+            const hasBlockMedia = Array.isArray(node?.children)
+              ? node.children.some(
+                  (c: any) =>
+                    c?.type === "element" &&
+                    ["img", "figure", "div", "table", "pre", "blockquote"].includes(
+                      String(c?.tagName || "").toLowerCase(),
+                    ),
+                )
+              : false;
+            if (hasBlockMedia) {
+              return (
+                <div className="font-sans text-base sm:text-[17px] leading-relaxed text-foreground/85 my-4 sm:my-5">
+                  {children}
+                </div>
+              );
+            }
+            return (
+              <p className="font-sans text-base sm:text-[17px] leading-relaxed text-foreground/85 my-4 sm:my-5" {...props}>
+                {children}
+              </p>
+            );
+          },
 
           // Well-arranged bullets & list items
           ul: ({ children, ...props }) => (
@@ -313,14 +331,9 @@ function ResilientBlogFigure({
                 : alt || "Reference Illustration"}
             </p>
             {src && (
-              <a
-                href={src}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs text-[#38BDF8] hover:underline pt-1"
-              >
-                Open source reference <ExternalLink className="h-3 w-3" />
-              </a>
+              <span className="inline-flex items-center gap-1.5 text-xs text-[#38BDF8] pt-1 break-all">
+                Source: {src}
+              </span>
             )}
           </div>
         </div>

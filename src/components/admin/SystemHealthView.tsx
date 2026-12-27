@@ -50,6 +50,11 @@ import {
   type FeatureTelemetryMetric,
   type MobileWaitlistEntry,
 } from "@/lib/mobile-waitlist.functions";
+import {
+  getAdminContactMessages,
+  updateContactMessageStatus,
+  type ContactMessageRecord,
+} from "@/lib/feedback.functions";
 import { Input } from "@/components/ui/input";
 import { formatBytesCompact } from "@/lib/video-upload-pipeline";
 import { cn } from "@/lib/utils";
@@ -137,6 +142,8 @@ export function SystemHealthView() {
   const setDriveAccessFn = useServerFn(adminSetCreatorDriveAccess);
   const saveDriveOAuthFn = useServerFn(adminSaveCreatorDriveOAuthConfig);
   const telemetryWaitlistFn = useServerFn(getAdminFeatureTelemetryAndWaitlist);
+  const contactInboxFn = useServerFn(getAdminContactMessages);
+  const updateContactFn = useServerFn(updateContactMessageStatus);
   const [driveActingId, setDriveActingId] = useState<string | null>(null);
   const [showDriveOAuthForm, setShowDriveOAuthForm] = useState(false);
   const [driveClientId, setDriveClientId] = useState("");
@@ -152,6 +159,11 @@ export function SystemHealthView() {
     queryKey: ["admin-feature-telemetry-waitlist"],
     queryFn: () => telemetryWaitlistFn({}),
     refetchInterval: 60000,
+  });
+  const { data: contactInbox = [] } = useQuery({
+    queryKey: ["admin-contact-inbox"],
+    queryFn: () => contactInboxFn({}),
+    refetchInterval: 30000,
   });
 
   async function handleSaveDriveOAuth() {
@@ -970,6 +982,96 @@ export function SystemHealthView() {
           </div>
         </Card>
       )}
+
+      {/* Contact & Support Messages Inbox */}
+      <Card className="p-5 rounded-xl border shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-bold flex items-center gap-2">
+              <Mail className="h-4 w-4 text-[#1D4ED8]" /> Contact &amp; Support Inbox ({contactInbox.length})
+            </h4>
+            <p className="text-xs text-muted-foreground">
+              Every inquiry submitted from <span className="font-mono">/contact</span> is saved here and emailed to{" "}
+              <span className="font-medium text-foreground">vishwajeetsrk@gmail.com</span>.
+            </p>
+          </div>
+          <Badge variant="outline" className="text-[10px]">
+            {contactInbox.filter((m: ContactMessageRecord) => m.status === "unread").length} Unread
+          </Badge>
+        </div>
+        {contactInbox.length === 0 ? (
+          <div className="rounded-xl border border-dashed p-4 text-xs text-muted-foreground text-center">
+            No contact inquiries yet. Messages from the Contact page appear here immediately.
+          </div>
+        ) : (
+          <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+            {contactInbox.map((msg: ContactMessageRecord) => (
+              <div
+                key={msg.id}
+                className="rounded-xl border bg-background p-3.5 space-y-2 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-foreground">{msg.name}</span>
+                    <span className="text-muted-foreground font-mono text-[11px]">{msg.email}</span>
+                    <Badge
+                      variant={msg.status === "unread" ? "default" : "secondary"}
+                      className="text-[10px] capitalize"
+                    >
+                      {msg.status}
+                    </Badge>
+                  </div>
+                  <span className="text-[10px] text-muted-foreground">
+                    {new Date(msg.created_at).toLocaleString()}
+                  </span>
+                </div>
+                <div className="font-semibold text-foreground/90">{msg.subject}</div>
+                <p className="text-muted-foreground whitespace-pre-wrap leading-relaxed">{msg.message}</p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Button asChild size="sm" variant="outline" className="h-7 text-[11px]">
+                    <a
+                      href={`mailto:${msg.email}?subject=${encodeURIComponent(`Re: ${msg.subject}`)}`}
+                      onClick={() => {
+                        updateContactFn({ data: { id: msg.id, status: "replied" } }).then(() =>
+                          qc.invalidateQueries({ queryKey: ["admin-contact-inbox"] }),
+                        );
+                      }}
+                    >
+                      Reply via Email
+                    </a>
+                  </Button>
+                  {msg.status !== "resolved" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 text-[11px] text-emerald-600 cursor-pointer"
+                      onClick={async () => {
+                        await updateContactFn({ data: { id: msg.id, status: "resolved" } });
+                        qc.invalidateQueries({ queryKey: ["admin-contact-inbox"] });
+                        toast.success("Marked resolved");
+                      }}
+                    >
+                      <Check className="h-3 w-3 mr-1" /> Resolve
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-[11px] text-destructive cursor-pointer ml-auto"
+                    onClick={async () => {
+                      await updateContactFn({ data: { id: msg.id, status: "delete" } });
+                      qc.invalidateQueries({ queryKey: ["admin-contact-inbox"] });
+                      toast.success("Message removed");
+                    }}
+                  >
+                    <X className="h-3 w-3 mr-1" /> Delete
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
 
       {queue && (
         <Card className="p-4 rounded-xl border shadow-sm">

@@ -219,9 +219,9 @@ function UpdatesPage() {
         </section>
 
         {/* ─── Timeline Updates Feed with Connected Vertical Guide Rail ─── */}
-        <section className="container mx-auto px-6 max-w-5xl py-12 md:py-20 relative">
-          {/* Subtle Vertical Progress Spine (Desktop) */}
-          <div className="hidden md:block absolute left-8 top-16 bottom-16 w-0.5 bg-gradient-to-b from-sky-500/40 via-indigo-500/20 to-border/40 pointer-events-none" />
+        <section className="container mx-auto px-6 md:pl-14 max-w-5xl py-12 md:py-20 relative">
+          {/* Subtle Vertical Progress Spine in Left Gutter (Desktop — clear of all text) */}
+          <div className="hidden md:block absolute left-5 top-20 bottom-20 w-0.5 bg-gradient-to-b from-[#1D4ED8]/45 via-[#00A6FB]/25 to-border/40 pointer-events-none" />
 
           {filteredUpdates.length === 0 ? (
             <div className="text-center py-16 space-y-3">
@@ -253,6 +253,11 @@ function UpdatesPage() {
                     transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
                     className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 pb-16 md:pb-24 border-b border-border/40 last:border-b-0 items-start relative"
                   >
+                    {/* Rail milestone node */}
+                    <span
+                      aria-hidden="true"
+                      className="hidden md:block absolute -left-[41px] top-1.5 h-3 w-3 rounded-full bg-[#00A6FB] ring-4 ring-background shadow-[0_0_10px_rgba(0,166,251,0.55)]"
+                    />
                     {/* Left Column: Date Pill, Title, Summary, and Share Link */}
                     <div className="md:col-span-5 space-y-4 md:sticky md:top-28">
                       {/* Glowing Date Pill */}

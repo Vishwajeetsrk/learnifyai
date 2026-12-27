@@ -90,7 +90,28 @@ function CartPage() {
     },
     staleTime: 60_000,
   });
-  const coupons = couponsData ?? {};
+  const { data: studentVerified = false } = useQuery({
+    enabled: !!user?.id,
+    queryKey: ["cart-student-verified", user?.id],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("profiles")
+        .select("student_verified")
+        .eq("id", user!.id)
+        .maybeSingle();
+      return Boolean((data as any)?.student_verified);
+    },
+  });
+  const coupons = useMemo(() => {
+    const raw = couponsData ?? {};
+    const next: Record<string, CouponDef> = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (k === "VISH100") continue;
+      if (k.startsWith("STUDENT") && !studentVerified) continue;
+      next[k] = v;
+    }
+    return next;
+  }, [couponsData, studentVerified]);
 
   const discount = useMemo(() => {
     if (!appliedCoupon) return 0;
@@ -105,6 +126,14 @@ function CartPage() {
   const applyCoupon = () => {
     const code = couponInput.trim().toUpperCase();
     if (!code) return;
+    if (code === "VISH100") {
+      toast.error("Promo code VISH100 is no longer active");
+      return;
+    }
+    if (code.startsWith("STUDENT") && !studentVerified) {
+      toast.error("Student discount codes require verified student status (.edu / .ac.in)");
+      return;
+    }
     if (!coupons[code]) {
       toast.error("Invalid coupon code");
       return;

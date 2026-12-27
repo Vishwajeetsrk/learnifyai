@@ -49,6 +49,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { detectLanguageFromFilename } from "@/lib/playground/file-language";
 
 // Lazy load heavy IDE components (Sandpack ~2MB + Monaco ~10MB)
 const WebIDE = lazy(() =>
@@ -430,14 +431,8 @@ function PlaygroundEditor() {
       toast.error("Please enter a file name");
       return;
     }
-    const ext = trimmed.split(".").pop()?.toLowerCase();
-    let lang = "javascript";
-    if (ext === "ts" || ext === "tsx") lang = "typescript";
-    else if (ext === "py") lang = "python";
-    else if (ext === "html") lang = "html";
-    else if (ext === "css") lang = "css";
-    else if (ext === "json") lang = "json";
-    else if (ext === "sql") lang = "sql";
+    const detected = detectLanguageFromFilename(trimmed);
+    const lang = detected && detected !== "plaintext" ? detected : language || "javascript";
 
     const newFile = {
       id: Math.random().toString(),
@@ -448,9 +443,33 @@ function PlaygroundEditor() {
     };
     setFiles((prev) => [...prev, newFile]);
     setActiveFileId(newFile.id);
+    if (detected && detected !== "plaintext") {
+      setLanguage(detected);
+    }
     setIsNewFileModalOpen(false);
     setNewFileName("");
-    toast.success(`Created file ${trimmed}`);
+    toast.success(`Created ${trimmed} (${lang})`);
+  };
+
+  const handleRenameFile = (id: string, nextName: string, nextLang?: string) => {
+    setFiles((prev) =>
+      prev.map((f) =>
+        f.id === id ? { ...f, name: nextName, language: nextLang || f.language } : f,
+      ),
+    );
+    toast.success(`Renamed to ${nextName}`);
+  };
+
+  const handleUploadLocalFile = (uploaded: { name: string; content: string; language: string }) => {
+    const newFile = {
+      id: Math.random().toString(),
+      name: uploaded.name,
+      path: "/",
+      content: uploaded.content,
+      language: uploaded.language,
+    };
+    setFiles((prev) => [...prev, newFile]);
+    setActiveFileId(newFile.id);
   };
 
   const handleSaveChallengeAsProject = async () => {
@@ -859,6 +878,8 @@ function PlaygroundEditor() {
                       setActiveFileId(dup.id);
                       toast.success(`Duplicated ${file.name}`);
                     }}
+                    onRenameFile={handleRenameFile}
+                    onUploadFile={handleUploadLocalFile}
                     onReorderFiles={(next) => setFiles(next)}
                     language={language}
                     setLanguage={setLanguage}
@@ -960,13 +981,20 @@ function PlaygroundEditor() {
 
             <form onSubmit={handleConfirmCreateFile} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground">File Name</label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-semibold text-foreground">File Name</label>
+                  {newFileName.includes(".") && (
+                    <Badge variant="outline" className="text-[10px] text-[#1D4ED8] border-[#1D4ED8]/30 bg-[#1D4ED8]/10">
+                      Detected: {detectLanguageFromFilename(newFileName) || "custom"}
+                    </Badge>
+                  )}
+                </div>
                 <input
                   type="text"
                   autoFocus
                   value={newFileName}
                   onChange={(e) => setNewFileName(e.target.value)}
-                  placeholder="e.g. script.js, utils.ts, styles.css"
+                  placeholder="e.g. index.html, app.py, script.js, styles.css"
                   className="w-full h-10 px-3 text-xs bg-muted/60 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono text-foreground"
                 />
               </div>

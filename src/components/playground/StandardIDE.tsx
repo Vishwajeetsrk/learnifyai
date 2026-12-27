@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { CodeEditor } from "./CodeEditor";
 import { OutputConsole, EmptyOutput } from "./OutputConsole";
 import { LanguageSelector } from "./LanguageSelector";
@@ -23,11 +23,20 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   GripVertical,
+  Pencil,
+  Upload,
+  Download,
+  Check,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import * as ResizablePrimitive from "react-resizable-panels";
 import { DraggableWidgetGrid, type WidgetItem } from "@/components/ui/draggable-widget-grid";
 import { CopiedIcon } from "@/components/ui/animated-state-icons";
+import {
+  detectLanguageFromFilename,
+  rewriteFilenameExtension,
+} from "@/lib/playground/file-language";
+import { toast } from "sonner";
 
 interface File {
   id: string;
@@ -45,6 +54,8 @@ export function StandardIDE({
   onDeleteFile,
   onUpdateFile,
   onDuplicateFile,
+  onRenameFile,
+  onUploadFile,
   onReorderFiles,
   language,
   setLanguage,
@@ -63,6 +74,8 @@ export function StandardIDE({
   onDeleteFile: (id: string) => void;
   onUpdateFile: (id: string, content: string) => void;
   onDuplicateFile?: (file: File) => void;
+  onRenameFile?: (id: string, nextName: string, nextLanguage?: string) => void;
+  onUploadFile?: (file: { name: string; content: string; language: string }) => void;
   onReorderFiles?: (nextFiles: File[]) => void;
   language: string;
   setLanguage: (l: string) => void;
@@ -81,6 +94,9 @@ export function StandardIDE({
     x: number;
     y: number;
   } | null>(null);
+  const [renamingFileId, setRenamingFileId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const uploadInputRef = useRef<HTMLInputElement>(null);
   const [outputTab, setOutputTab] = useState<"output" | "terminal">("output");
   const [showExplorer, setShowExplorer] = useState(true);
   const [layoutMode, setLayoutMode] = useState<"standard" | "bottom" | "grid">("standard");
@@ -105,17 +121,107 @@ export function StandardIDE({
 
   const activeFile = files.find((f) => f.id === activeFileId) || files[0];
 
-  // Open file in tab
+  // Open file in tab and auto-detect language from filename
   const openInTab = useCallback(
     (fileId: string) => {
       setActiveFileId(fileId);
+      const target = files.find((f) => f.id === fileId);
+      if (target) {
+        const detected = detectLanguageFromFilename(target.name);
+        if (detected && detected !== "plaintext") {
+          setLanguage(detected);
+        } else if (target.language && target.language !== "plaintext") {
+          setLanguage(target.language);
+        }
+      }
       setOpenTabs((prev) => {
         if (prev.includes(fileId)) return prev;
         return [...prev, fileId];
       });
     },
-    [setActiveFileId],
+    [files, setActiveFileId, setLanguage],
   );
+
+  const startFileRename = useCallback(
+    (file: File) => {
+      setRenamingFileId(file.id);
+      setRenameValue(file.name);
+      closeContextMenu();
+    },
+    [],
+  );
+
+  const commitFileRename = useCallback(() => {
+    if (!renamingFileId) return;
+    const trimmed = renameValue.trim();
+    if (!trimmed) {
+      setRenamingFileId(null);
+      return;
+    }
+    const detected = detectLanguageFromFilename(trimmed);
+    const nextLang = detected && detected !== "plaintext" ? detected : language;
+    if (onRenameFile) {
+      onRenameFile(renamingFileId, trimmed, nextLang);
+    }
+    if (detected && detected !== "plaintext") {
+      setLanguage(detected);
+    }
+    setRenamingFileId(null);
+  }, [renamingFileId, renameValue, language, onRenameFile, setLanguage]);
+
+  const handleLanguageChange = useCallback(
+    (nextLang: string) => {
+      setLanguage(nextLang);
+      if (activeFile && onRenameFile) {
+        const currentDetected = detectLanguageFromFilename(activeFile.name);
+        const isGeneric =
+          !currentDetected ||
+          currentDetected === "plaintext" ||
+          activeFile.name.startsWith("main.") ||
+          activeFile.name.startsWith("untitled.");
+        if (isGeneric && currentDetected !== nextLang) {
+          const renamed = rewriteFilenameExtension(activeFile.name, nextLang);
+          onRenameFile(activeFile.id, renamed, nextLang);
+          toast.success(`Synced ${activeFile.name} → ${renamed} (${nextLang})`);
+        }
+      }
+    },
+    [activeFile, onRenameFile, setLanguage],
+  );
+
+  const handleUploadLocalFile = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const f = e.target.files?.[0];
+      e.target.value = "";
+      if (!f) return;
+      if (f.size > 1024 * 1024) {
+        toast.error("Code file must be under 1 MB");
+        return;
+      }
+      const content = await f.text();
+      const detected = detectLanguageFromFilename(f.name) || language;
+      if (onUploadFile) {
+        onUploadFile({ name: f.name, content, language: detected });
+      }
+      if (detected !== "plaintext") {
+        setLanguage(detected);
+      }
+      toast.success(`Imported ${f.name} (${detected})`);
+    },
+    [language, onUploadFile, setLanguage],
+  );
+
+  const handleDownloadActiveFile = useCallback(() => {
+    if (!activeFile) return;
+    const blob = new Blob([activeFile.content || ""], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = activeFile.name || "code.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Downloaded ${activeFile.name}`);
+  }, [activeFile]);
 
   // Close tab
   const closeTab = useCallback(
@@ -229,6 +335,49 @@ export function StandardIDE({
           New File
         </Button>
 
+        <input
+          ref={uploadInputRef}
+          type="file"
+          className="hidden"
+          onChange={handleUploadLocalFile}
+        />
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="cursor-pointer hidden sm:inline-flex"
+          onClick={() => uploadInputRef.current?.click()}
+          title="Upload local code file (auto-detects type & language)"
+        >
+          <Upload className="h-3.5 w-3.5 mr-1 text-[#1D4ED8]" />
+          Import
+        </Button>
+        {activeFile && (
+          <>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="cursor-pointer hidden sm:inline-flex"
+              onClick={() => startFileRename(activeFile)}
+              title="Rename active file & update extension"
+            >
+              <Pencil className="h-3.5 w-3.5 mr-1 text-[#1D4ED8]" />
+              Rename
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              className="h-8 w-8 cursor-pointer hidden md:inline-flex"
+              onClick={handleDownloadActiveFile}
+              title={`Download ${activeFile.name}`}
+            >
+              <Download className="h-3.5 w-3.5" />
+            </Button>
+          </>
+        )}
+
         {!isMobile && (
           <Button
             type="button"
@@ -248,7 +397,7 @@ export function StandardIDE({
 
         <div className="h-6 w-px bg-border mx-0.5 hidden sm:block" />
 
-        <LanguageSelector value={language} onChange={setLanguage} />
+        <LanguageSelector value={language} onChange={handleLanguageChange} />
 
         {/* IDE Layout Switcher & Drag Customizer */}
         {!isMobile && (
@@ -493,35 +642,82 @@ export function StandardIDE({
                     {files.map((f) => (
                       <div
                         key={f.id}
-                        draggable={Boolean(onReorderFiles)}
+                        draggable={Boolean(onReorderFiles) && renamingFileId !== f.id}
                         onDragStart={() => setDraggedFileId(f.id)}
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={() => handleDropFileOn(f.id)}
                         className={cn(
-                          "flex items-center justify-between group px-2 py-1.5 rounded-lg cursor-pointer text-xs transition-colors",
+                          "flex items-center justify-between group px-2 py-1.5 rounded-lg cursor-pointer text-xs transition-colors gap-1",
                           activeFileId === f.id
-                            ? "bg-[#1D4ED8]/12 text-[#1E40AF] dark:text-emerald-300 font-semibold"
+                            ? "bg-[#1D4ED8]/12 text-[#1E40AF] dark:text-[#60A5FA] font-semibold"
                             : "hover:bg-muted text-muted-foreground",
                         )}
-                        onClick={() => openInTab(f.id)}
+                        onClick={() => {
+                          if (renamingFileId !== f.id) openInTab(f.id);
+                        }}
+                        onDoubleClick={(e) => {
+                          e.stopPropagation();
+                          startFileRename(f);
+                        }}
                         onContextMenu={(e) => handleContextMenu(e, f.id)}
                       >
-                        <div className="flex items-center gap-2 overflow-hidden">
+                        <div className="flex items-center gap-2 overflow-hidden flex-1 min-w-0">
                           {getFileIcon(f.name)}
-                          <span className="truncate">{f.name}</span>
+                          {renamingFileId === f.id ? (
+                            <div className="flex items-center gap-1 flex-1 min-w-0" onClick={(e) => e.stopPropagation()}>
+                              <input
+                                autoFocus
+                                value={renameValue}
+                                onChange={(e) => setRenameValue(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") commitFileRename();
+                                  if (e.key === "Escape") setRenamingFileId(null);
+                                }}
+                                onBlur={commitFileRename}
+                                className="w-full h-6 px-1.5 rounded border border-[#1D4ED8] bg-background text-foreground font-mono text-[11px] outline-none"
+                              />
+                              <button
+                                type="button"
+                                onClick={commitFileRename}
+                                className="text-emerald-600 hover:text-emerald-500 shrink-0"
+                                title="Confirm rename"
+                              >
+                                <Check className="h-3 w-3" />
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="truncate">{f.name}</span>
+                          )}
                         </div>
-                        {files.length > 1 && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-5 w-5 opacity-0 group-hover:opacity-100 hover:text-destructive transition-opacity"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onDeleteFile(f.id);
-                            }}
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
+                        {renamingFileId !== f.id && (
+                          <div className="flex items-center gap-0.5 shrink-0">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-5 w-5 opacity-0 group-hover:opacity-100 hover:text-[#1D4ED8] transition-opacity"
+                              title="Rename file"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                startFileRename(f);
+                              }}
+                            >
+                              <Pencil className="h-2.5 w-2.5" />
+                            </Button>
+                            {files.length > 1 && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-5 w-5 opacity-0 group-hover:opacity-100 hover:text-destructive transition-opacity"
+                                title="Delete file"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onDeleteFile(f.id);
+                                }}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            )}
+                          </div>
                         )}
                       </div>
                     ))}
@@ -685,6 +881,16 @@ export function StandardIDE({
             >
               <FolderOpen className="h-4 w-4" />
               Open in Tab
+            </button>
+            <button
+              className="w-full px-3 py-1.5 text-sm text-left hover:bg-accent flex items-center gap-2"
+              onClick={() => {
+                const target = files.find((f) => f.id === contextMenu.fileId);
+                if (target) startFileRename(target);
+              }}
+            >
+              <Pencil className="h-4 w-4" />
+              Rename File
             </button>
             <button
               className="w-full px-3 py-1.5 text-sm text-left hover:bg-accent flex items-center gap-2"

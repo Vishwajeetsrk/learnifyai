@@ -841,17 +841,42 @@ export const exportBillingData = createServerFn({ method: "GET" })
 
 // ─── Coupon Management ───────────────────────────────────────
 
+const FOUNDER_ADMIN_EMAIL = "vishwajeetsrk@gmail.com";
+
+async function assertFounderForCouponCode(userId: string, code: string) {
+  const normalized = code.trim().toUpperCase();
+  if (normalized === "VISH100") {
+    throw new Error("Promo code VISH100 is permanently retired and cannot be created or used.");
+  }
+  if (normalized.startsWith("STUDENT")) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: prof } = await supabaseAdmin
+      .from("profiles")
+      .select("email")
+      .eq("id", userId)
+      .maybeSingle();
+    const email = (prof?.email || "").trim().toLowerCase();
+    if (email !== FOUNDER_ADMIN_EMAIL) {
+      throw new Error(
+        `Only the platform founder (${FOUNDER_ADMIN_EMAIL}) can create, edit, or delete ${normalized}.`,
+      );
+    }
+  }
+}
+
 export const getCoupons = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await checkAdmin(context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Auto-purge retired VISH100 if still present in database
+    await supabaseAdmin.from("coupon_codes").delete().ilike("code", "VISH100");
     const { data, error } = await supabaseAdmin
       .from("coupon_codes")
       .select("*")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    return data ?? [];
+    return (data ?? []).filter((c: any) => String(c.code || "").toUpperCase() !== "VISH100");
   });
 
 export const saveCoupon = createServerFn({ method: "POST" })
@@ -874,7 +899,7 @@ export const saveCoupon = createServerFn({ method: "POST" })
           id: z.string().uuid().optional(),
           code: z.string().min(1).max(50),
           description: z.string().optional(),
-          discount_percent: z.number().min(1).max(100).optional(),
+          discount_percent: z.number().min(1).max(99).optional(),
           discount_amount_inr: z.number().min(0).optional(),
           max_uses: z.number().min(1).optional(),
           applicable_plan_ids: z.array(z.string()).optional(),
@@ -886,9 +911,10 @@ export const saveCoupon = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await checkAdmin(context.userId);
+    await assertFounderForCouponCode(context.userId, data.code);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const payload: any = {
-      code: data.code.toUpperCase(),
+      code: data.code.trim().toUpperCase(),
       description: data.description ?? null,
       discount_percent: data.discount_percent ?? null,
       discount_amount_inr: data.discount_amount_inr ?? null,
@@ -900,6 +926,14 @@ export const saveCoupon = createServerFn({ method: "POST" })
     };
 
     if (data.id) {
+      const { data: existing } = await supabaseAdmin
+        .from("coupon_codes")
+        .select("code")
+        .eq("id", data.id)
+        .maybeSingle();
+      if (existing?.code) {
+        await assertFounderForCouponCode(context.userId, existing.code);
+      }
       const { error } = await supabaseAdmin.from("coupon_codes").update(payload).eq("id", data.id);
       if (error) throw new Error(error.message);
     } else {
@@ -915,6 +949,14 @@ export const deleteCoupon = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await checkAdmin(context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: existing } = await supabaseAdmin
+      .from("coupon_codes")
+      .select("code")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (existing?.code) {
+      await assertFounderForCouponCode(context.userId, existing.code);
+    }
     const { error } = await supabaseAdmin.from("coupon_codes").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };

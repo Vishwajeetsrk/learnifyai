@@ -418,3 +418,134 @@ export const moderateFeedbackSubmission = createServerFn({ method: "POST" })
 
     return { success: true };
   });
+
+const CONTACT_INBOX_KEY = "contact_messages_inbox";
+const SUPPORT_EMAIL = "support.learnifyai@gmail.com";
+
+export type ContactMessageRecord = {
+  id: string;
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  status: "unread" | "replied" | "resolved";
+  created_at: string;
+};
+
+async function readContactInbox(): Promise<ContactMessageRecord[]> {
+  const { data } = await (supabaseAdmin as any)
+    .from("site_settings")
+    .select("value")
+    .eq("key", CONTACT_INBOX_KEY)
+    .maybeSingle();
+  if (!data?.value) return [];
+  try {
+    const parsed = typeof data.value === "string" ? JSON.parse(data.value) : data.value;
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeContactInbox(items: ContactMessageRecord[]): Promise<void> {
+  await (supabaseAdmin as any)
+    .from("site_settings")
+    .upsert({ key: CONTACT_INBOX_KEY, value: JSON.stringify(items.slice(0, 500)) }, { onConflict: "key" });
+}
+
+/** Public contact form submission -> persisted in inbox + immediate email to Vishwajeet & Support */
+export const submitContactMessage = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        name: z.string().trim().min(1).max(120),
+        email: z.string().trim().email().max(200),
+        subject: z.string().trim().max(200).optional(),
+        message: z.string().trim().min(3).max(5000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const record: ContactMessageRecord = {
+      id: crypto.randomUUID(),
+      name: data.name,
+      email: data.email,
+      subject: data.subject?.trim() || "General Inquiry via Contact Page",
+      message: data.message,
+      status: "unread",
+      created_at: new Date().toISOString(),
+    };
+
+    const existing = await readContactInbox();
+    await writeContactInbox([record, ...existing]);
+
+    const safeText = (s: string) =>
+      s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch] || ch));
+
+    const html = `
+<!DOCTYPE html>
+<html><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:600px;margin:0 auto;padding:20px;background:#f8fafc;">
+  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+    <div style="background:linear-gradient(135deg,#0A1128,#1D4ED8);color:#fff;padding:20px 24px;">
+      <h2 style="margin:0;font-size:18px;">New Contact Inquiry — Learnify AI</h2>
+      <p style="margin:4px 0 0;font-size:12px;opacity:.85;">Submitted on learnifyai.in/contact</p>
+    </div>
+    <div style="padding:24px;color:#0f172a;font-size:14px;">
+      <p style="margin:0 0 8px;"><strong>From:</strong> ${safeText(record.name)} &lt;${safeText(record.email)}&gt;</p>
+      <p style="margin:0 0 16px;"><strong>Subject:</strong> ${safeText(record.subject)}</p>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px;white-space:pre-wrap;line-height:1.6;">${safeText(record.message)}</div>
+      <div style="margin-top:20px;">
+        <a href="mailto:${safeText(record.email)}?subject=Re:%20${encodeURIComponent(record.subject)}" style="display:inline-block;background:#1D4ED8;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;font-size:13px;">Reply to ${safeText(record.name)}</a>
+      </div>
+    </div>
+  </div>
+</body></html>`;
+
+    try {
+      await Promise.allSettled([
+        sendEmail({
+          to: ADMIN_EMAIL,
+          subject: `[Learnify Contact] ${record.subject} — ${record.name}`,
+          html,
+        }),
+        sendEmail({
+          to: SUPPORT_EMAIL,
+          subject: `[Learnify Contact] ${record.subject} — ${record.name}`,
+          html,
+        }),
+      ]);
+    } catch (err) {
+      console.error("[submitContactMessage] email notify error:", err);
+    }
+
+    return { ok: true, id: record.id };
+  });
+
+export const getAdminContactMessages = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<ContactMessageRecord[]> => {
+    await checkAdminRole(context.userId!);
+    return await readContactInbox();
+  });
+
+export const updateContactMessageStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: z.string().min(1),
+        status: z.enum(["unread", "replied", "resolved", "delete"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await checkAdminRole(context.userId!);
+    const list = await readContactInbox();
+    const nextStatus = data.status;
+    const updated: ContactMessageRecord[] =
+      nextStatus === "delete"
+        ? list.filter((m) => m.id !== data.id)
+        : list.map((m) => (m.id === data.id ? { ...m, status: nextStatus } : m));
+    await writeContactInbox(updated);
+    return { ok: true };
+  });

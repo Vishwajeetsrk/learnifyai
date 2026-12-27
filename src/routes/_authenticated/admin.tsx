@@ -35,7 +35,16 @@ import {
   Brain,
   Server,
   Compass,
+  GripVertical,
+  LayoutGrid,
+  RotateCcw,
+  EyeOff,
 } from "lucide-react";
+import {
+  DraggableWidgetGrid,
+  type WidgetItem,
+  type WidgetSize,
+} from "@/components/ui/draggable-widget-grid";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -175,6 +184,101 @@ function AdminOverview() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [forbidden, setForbidden] = useState(false);
+
+  // ───────── Customizable Admin Dashboard Widget Grid ─────────
+  const ADMIN_LAYOUT_KEY = "learnify_admin_dashboard_layout_v1";
+  const DEFAULT_ADMIN_WIDGETS: WidgetItem[] = useMemo(
+    () => [
+      { id: "kpi_revenue", size: "sm", label: "Total Revenue" },
+      { id: "kpi_students", size: "sm", label: "Active Students" },
+      { id: "kpi_courses", size: "sm", label: "Courses Created" },
+      { id: "kpi_promos", size: "sm", label: "Active Promos" },
+      { id: "metric_week", size: "wide", label: "This Week Revenue" },
+      { id: "metric_month", size: "wide", label: "This Month Revenue" },
+      { id: "chart_daily", size: "lg", label: "Daily Revenue" },
+      { id: "chart_weekly", size: "lg", label: "Weekly Revenue" },
+    ],
+    [],
+  );
+
+  const [customizeLayout, setCustomizeLayout] = useState(false);
+  const [gridVersion, setGridVersion] = useState(0);
+  const [adminWidgets, setAdminWidgets] = useState<WidgetItem[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem("learnify_admin_dashboard_layout_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed?.items) && parsed.items.length > 0) return parsed.items;
+        }
+      } catch {}
+    }
+    return [
+      { id: "kpi_revenue", size: "sm", label: "Total Revenue" },
+      { id: "kpi_students", size: "sm", label: "Active Students" },
+      { id: "kpi_courses", size: "sm", label: "Courses Created" },
+      { id: "kpi_promos", size: "sm", label: "Active Promos" },
+      { id: "metric_week", size: "wide", label: "This Week Revenue" },
+      { id: "metric_month", size: "wide", label: "This Month Revenue" },
+      { id: "chart_daily", size: "lg", label: "Daily Revenue" },
+      { id: "chart_weekly", size: "lg", label: "Weekly Revenue" },
+    ];
+  });
+  const [hiddenWidgetIds, setHiddenWidgetIds] = useState<string[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem("learnify_admin_dashboard_layout_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed?.hidden)) return parsed.hidden;
+        }
+      } catch {}
+    }
+    return [];
+  });
+
+  const persistAdminLayout = (nextItems: WidgetItem[], nextHidden: string[]) => {
+    try {
+      localStorage.setItem(
+        ADMIN_LAYOUT_KEY,
+        JSON.stringify({ items: nextItems, hidden: nextHidden }),
+      );
+    } catch {}
+  };
+
+  const visibleAdminWidgets = useMemo(
+    () => adminWidgets.filter((w) => !hiddenWidgetIds.includes(w.id)),
+    [adminWidgets, hiddenWidgetIds],
+  );
+
+  const cycleWidgetSize = (id: string) => {
+    const order: WidgetSize[] = ["sm", "wide", "tall", "lg"];
+    const next = adminWidgets.map((w) => {
+      if (w.id !== id) return w;
+      const idx = order.indexOf(w.size);
+      return { ...w, size: order[(idx + 1) % order.length] };
+    });
+    setAdminWidgets(next);
+    persistAdminLayout(next, hiddenWidgetIds);
+    setGridVersion((v) => v + 1);
+  };
+
+  const toggleHideWidget = (id: string) => {
+    const nextHidden = hiddenWidgetIds.includes(id)
+      ? hiddenWidgetIds.filter((x) => x !== id)
+      : [...hiddenWidgetIds, id];
+    setHiddenWidgetIds(nextHidden);
+    persistAdminLayout(adminWidgets, nextHidden);
+    setGridVersion((v) => v + 1);
+  };
+
+  const resetAdminLayout = () => {
+    setAdminWidgets(DEFAULT_ADMIN_WIDGETS);
+    setHiddenWidgetIds([]);
+    persistAdminLayout(DEFAULT_ADMIN_WIDGETS, []);
+    setGridVersion((v) => v + 1);
+    toast.success("Admin dashboard layout reset to default");
+  };
 
   // ───────── Date range filter (default last 30 days) ─────────
   const today = useMemo(() => new Date(), []);
@@ -1405,57 +1509,271 @@ function AdminOverview() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
-          {stats.map((s: any) => (
-            <div
-              key={s.label}
-              onClick={s.onClick}
-              className={cn(
-                "relative overflow-hidden rounded-xl border bg-card p-5 shadow-card transition-all",
-                s.onClick &&
-                  "cursor-pointer hover:border-primary/60 hover:shadow-lg active:scale-[0.99]"
+        {/* Customizable Drag & Drop Dashboard Grid */}
+        <div className="mt-6 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <LayoutGrid className="h-3.5 w-3.5 text-[#1D4ED8]" />
+              <span>
+                Drag any dashboard widget to rearrange ({visibleAdminWidgets.length} active · Alt+Arrow supported)
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {hiddenWidgetIds.length > 0 && (
+                <div className="flex items-center gap-1 flex-wrap">
+                  {hiddenWidgetIds.map((hid) => {
+                    const meta = DEFAULT_ADMIN_WIDGETS.find((d) => d.id === hid);
+                    return (
+                      <Button
+                        key={hid}
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-[11px] gap-1 cursor-pointer"
+                        onClick={() => toggleHideWidget(hid)}
+                      >
+                        <Eye className="h-3 w-3 text-[#1D4ED8]" /> Restore {meta?.label || hid}
+                      </Button>
+                    );
+                  })}
+                </div>
               )}
-              title={s.description || s.label}
-            >
-              <div
-                className={`absolute -top-12 -right-12 h-32 w-32 rounded-full bg-gradient-to-br ${s.tint} blur-2xl`}
-              />
-              <div className="flex items-center justify-between relative">
-                <s.icon className="h-5 w-5 text-primary" />
-                {s.onClick && (
-                  <Badge
-                    variant="outline"
-                    className="text-[9px] px-1.5 py-0 border-primary/30 text-primary bg-primary/5 font-semibold"
-                  >
-                    Filter View
-                  </Badge>
-                )}
-              </div>
-              <div className="mt-3 text-xl md:text-2xl font-display font-semibold relative">
-                {s.value}
-              </div>
-              <div className="text-xs text-muted-foreground mt-1 relative">{s.label}</div>
+              <Button
+                type="button"
+                size="sm"
+                variant={customizeLayout ? "default" : "outline"}
+                onClick={() => setCustomizeLayout((v) => !v)}
+                className="h-7 px-2.5 text-xs gap-1.5 cursor-pointer"
+              >
+                <Pencil className="h-3 w-3" />
+                {customizeLayout ? "Done Customizing" : "Customize Widgets"}
+              </Button>
+              {customizeLayout && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={resetAdminLayout}
+                  className="h-7 px-2 text-xs gap-1 cursor-pointer text-muted-foreground hover:text-foreground"
+                >
+                  <RotateCcw className="h-3 w-3" /> Reset
+                </Button>
+              )}
             </div>
-          ))}
-        </div>
+          </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
-          <div className="rounded-2xl border bg-card p-6 shadow-card">
-            <div className="text-xs uppercase tracking-widest text-muted-foreground">This week</div>
-            <div className="mt-2 text-3xl font-display font-semibold">{inr(weeklyRevenue)}</div>
-            <div className="text-xs text-muted-foreground mt-1">
-              Revenue since {fmtDate(startOfWeek(new Date(), { weekStartsOn: 1 }))}
-            </div>
-          </div>
-          <div className="rounded-2xl border bg-card p-6 shadow-card">
-            <div className="text-xs uppercase tracking-widest text-muted-foreground">
-              This month
-            </div>
-            <div className="mt-2 text-3xl font-display font-semibold">{inr(monthlyRevenue)}</div>
-            <div className="text-xs text-muted-foreground mt-1">
-              Revenue since {fmtDate(startOfMonth(new Date()))}
-            </div>
-          </div>
+          <DraggableWidgetGrid
+            key={`admin-grid-${gridVersion}-${visibleAdminWidgets.map((w) => `${w.id}:${w.size}`).join(",")}`}
+            items={visibleAdminWidgets}
+            maxColumns={4}
+            cellSize={210}
+            gap={16}
+            radius={16}
+            editable={true}
+            onChange={(nextOrder) => {
+              const hiddenItems = adminWidgets.filter((w) => hiddenWidgetIds.includes(w.id));
+              const merged = [...nextOrder, ...hiddenItems];
+              setAdminWidgets(merged);
+              persistAdminLayout(merged, hiddenWidgetIds);
+            }}
+            renderItem={(item) => {
+              const renderWidgetControls = (
+                <div
+                  className="flex items-center gap-1"
+                  data-no-drag
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  {customizeLayout && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => cycleWidgetSize(item.id)}
+                        className="px-1.5 py-0.5 rounded bg-[#1D4ED8]/10 text-[#1D4ED8] hover:bg-[#1D4ED8]/20 text-[10px] font-mono font-semibold uppercase cursor-pointer"
+                        title="Cycle widget size (sm / wide / tall / lg)"
+                      >
+                        {item.size}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleHideWidget(item.id)}
+                        className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-destructive cursor-pointer"
+                        title="Hide widget"
+                      >
+                        <EyeOff className="h-3 w-3" />
+                      </button>
+                    </>
+                  )}
+                  <GripVertical className="h-3.5 w-3.5 text-muted-foreground/60 cursor-grab active:cursor-grabbing" />
+                </div>
+              );
+
+              if (
+                item.id === "kpi_revenue" ||
+                item.id === "kpi_students" ||
+                item.id === "kpi_courses" ||
+                item.id === "kpi_promos"
+              ) {
+                const idxMap: Record<string, number> = {
+                  kpi_revenue: 0,
+                  kpi_students: 1,
+                  kpi_courses: 2,
+                  kpi_promos: 3,
+                };
+                const s: any = stats[idxMap[item.id]];
+                return (
+                  <div
+                    className={cn(
+                      "h-full relative overflow-hidden rounded-2xl border bg-card p-5 shadow-card flex flex-col justify-between transition-all",
+                      s?.onClick && "hover:border-primary/60",
+                    )}
+                  >
+                    <div
+                      className={`absolute -top-12 -right-12 h-32 w-32 rounded-full bg-gradient-to-br ${s?.tint || "from-primary/20 to-transparent"} blur-2xl pointer-events-none`}
+                    />
+                    <div className="flex items-center justify-between gap-2 relative">
+                      <div className="flex items-center gap-2">
+                        {s?.icon && <s.icon className="h-5 w-5 text-[#1D4ED8]" />}
+                        {s?.onClick && (
+                          <button
+                            type="button"
+                            data-no-drag
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={s.onClick}
+                            className="text-[10px] px-1.5 py-0.5 rounded border border-primary/30 text-primary bg-primary/5 font-semibold cursor-pointer hover:bg-primary/15"
+                          >
+                            Filter View
+                          </button>
+                        )}
+                      </div>
+                      {renderWidgetControls}
+                    </div>
+                    <div
+                      className={cn("relative", s?.onClick && "cursor-pointer")}
+                      data-no-drag={s?.onClick ? true : undefined}
+                      onClick={s?.onClick}
+                    >
+                      <div className="mt-3 text-xl md:text-2xl font-display font-semibold">
+                        {s?.value ?? "—"}
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-1">{s?.label}</div>
+                    </div>
+                  </div>
+                );
+              }
+
+              if (item.id === "metric_week" || item.id === "metric_month") {
+                const isWeek = item.id === "metric_week";
+                return (
+                  <div className="h-full rounded-2xl border bg-card p-5 shadow-card flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs uppercase tracking-widest text-muted-foreground">
+                        {isWeek ? "This week" : "This month"}
+                      </div>
+                      {renderWidgetControls}
+                    </div>
+                    <div>
+                      <div className="mt-2 text-2xl sm:text-3xl font-display font-semibold">
+                        {inr(isWeek ? weeklyRevenue : monthlyRevenue)}
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-1">
+                        Revenue since{" "}
+                        {fmtDate(
+                          isWeek
+                            ? startOfWeek(new Date(), { weekStartsOn: 1 })
+                            : startOfMonth(new Date()),
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+
+              if (item.id === "chart_daily") {
+                return (
+                  <div className="h-full rounded-2xl border bg-card p-5 shadow-card flex flex-col">
+                    <div className="flex items-center justify-between mb-3 gap-2">
+                      <div>
+                        <h2 className="font-display text-base font-semibold">Daily revenue</h2>
+                        <p className="text-[11px] text-muted-foreground">{rangeLabel}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <BarChart3 className="h-4 w-4 text-muted-foreground" />
+                        {renderWidgetControls}
+                      </div>
+                    </div>
+                    <div className="flex-1 min-h-[180px]" data-no-drag onPointerDown={(e) => e.stopPropagation()}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={dailySeries}>
+                          <defs>
+                            <linearGradient id="revWidget" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="oklch(0.72 0.18 245)" stopOpacity={0.6} />
+                              <stop offset="100%" stopColor="oklch(0.72 0.18 245)" stopOpacity={0} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" stroke="oklch(0 0 0 / 0.06)" />
+                          <XAxis dataKey="date" stroke="oklch(0.5 0.03 260)" fontSize={11} />
+                          <YAxis
+                            stroke="oklch(0.5 0.03 260)"
+                            fontSize={11}
+                            tickFormatter={(v) => `₹${v}`}
+                          />
+                          <Tooltip
+                            contentStyle={{
+                              borderRadius: 12,
+                              border: "1px solid var(--border)",
+                              background: "var(--card)",
+                            }}
+                            formatter={(v: number) => inr(v)}
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="revenue"
+                            stroke="oklch(0.72 0.18 245)"
+                            fill="url(#revWidget)"
+                            strokeWidth={2}
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="h-full rounded-2xl border bg-card p-5 shadow-card flex flex-col">
+                  <div className="flex items-center justify-between mb-3 gap-2">
+                    <div>
+                      <h2 className="font-display text-base font-semibold">Weekly revenue</h2>
+                      <p className="text-[11px] text-muted-foreground">Per-week totals in range</p>
+                    </div>
+                    {renderWidgetControls}
+                  </div>
+                  <div className="flex-1 min-h-[180px]" data-no-drag onPointerDown={(e) => e.stopPropagation()}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={weeklySeries}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="oklch(0 0 0 / 0.06)" />
+                        <XAxis dataKey="week" stroke="oklch(0.5 0.03 260)" fontSize={11} />
+                        <YAxis
+                          stroke="oklch(0.5 0.03 260)"
+                          fontSize={11}
+                          tickFormatter={(v) => `₹${v}`}
+                        />
+                        <Tooltip
+                          contentStyle={{
+                            borderRadius: 12,
+                            border: "1px solid var(--border)",
+                            background: "var(--card)",
+                          }}
+                          formatter={(v: number) => inr(v)}
+                        />
+                        <Bar dataKey="revenue" fill="oklch(0.55 0.22 260)" radius={[6, 6, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              );
+            }}
+          />
         </div>
 
         {/* AI demand forecast */}
@@ -1469,80 +1787,6 @@ function AdminOverview() {
           loading={aiCostQuery.isLoading}
           rangeLabel={rangeLabel}
         />
-
-        {/* Charts */}
-        <div className="mt-8 grid lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 rounded-2xl border bg-card p-6 shadow-card">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="font-display text-lg font-semibold">Daily revenue</h2>
-                <p className="text-xs text-muted-foreground">{rangeLabel}</p>
-              </div>
-              <BarChart3 className="h-4 w-4 text-muted-foreground" />
-            </div>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={dailySeries}>
-                  <defs>
-                    <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="oklch(0.72 0.18 245)" stopOpacity={0.6} />
-                      <stop offset="100%" stopColor="oklch(0.72 0.18 245)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="oklch(0 0 0 / 0.06)" />
-                  <XAxis dataKey="date" stroke="oklch(0.5 0.03 260)" fontSize={11} />
-                  <YAxis
-                    stroke="oklch(0.5 0.03 260)"
-                    fontSize={11}
-                    tickFormatter={(v) => `₹${v}`}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: 12,
-                      border: "1px solid var(--border)",
-                      background: "var(--card)",
-                    }}
-                    formatter={(v: number) => inr(v)}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="revenue"
-                    stroke="oklch(0.72 0.18 245)"
-                    fill="url(#rev)"
-                    strokeWidth={2}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border bg-card p-6 shadow-card">
-            <h2 className="font-display text-lg font-semibold">Weekly revenue</h2>
-            <p className="text-xs text-muted-foreground mb-4">Per-week totals in range</p>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={weeklySeries}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="oklch(0 0 0 / 0.06)" />
-                  <XAxis dataKey="week" stroke="oklch(0.5 0.03 260)" fontSize={11} />
-                  <YAxis
-                    stroke="oklch(0.5 0.03 260)"
-                    fontSize={11}
-                    tickFormatter={(v) => `₹${v}`}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: 12,
-                      border: "1px solid var(--border)",
-                      background: "var(--card)",
-                    }}
-                    formatter={(v: number) => inr(v)}
-                  />
-                  <Bar dataKey="revenue" fill="oklch(0.55 0.22 260)" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </div>
 
         {/* Recent transactions */}
         <div className="mt-8 rounded-2xl border bg-card shadow-card overflow-hidden">

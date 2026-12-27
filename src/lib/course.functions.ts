@@ -12,14 +12,14 @@ export type CouponDef = {
   active?: boolean;
 };
 
-// Fallback hardcoded coupons used only when DB fetch fails
+// Fallback hardcoded coupons used only when DB fetch fails (VISH100 permanently retired; STUDENT* is DB + verification gated)
 const FALLBACK_COUPONS: Record<string, CouponDef> = {
   WELCOME10: { type: "percent", value: 10, label: "10% off" },
   LEARN20: { type: "percent", value: 20, label: "20% off" },
-  STUDENT25: { type: "percent", value: 25, label: "25% student discount" },
 };
 
 async function loadCoupons(supabase: any): Promise<Record<string, CouponDef>> {
+  const map: Record<string, CouponDef> = {};
   try {
     const { data } = await supabase
       .from("site_settings")
@@ -28,17 +28,37 @@ async function loadCoupons(supabase: any): Promise<Record<string, CouponDef>> {
       .maybeSingle();
     if (data?.value) {
       const parsed = JSON.parse(data.value as string) as Array<CouponDef & { code: string }>;
-      const map: Record<string, CouponDef> = {};
       for (const c of parsed) {
-        if (c.active !== false)
-          map[c.code.toUpperCase()] = { type: c.type, value: c.value, label: c.label };
+        const code = String(c.code || "").trim().toUpperCase();
+        if (!code || code === "VISH100") continue;
+        if (c.active !== false) map[code] = { type: c.type, value: c.value, label: c.label };
       }
-      return Object.keys(map).length > 0 ? map : FALLBACK_COUPONS;
     }
   } catch {
-    /* fallback */
+    /* ignore */
   }
-  return FALLBACK_COUPONS;
+  try {
+    const { data: wcms } = await supabase
+      .from("wcms_sections")
+      .select("content")
+      .eq("key", "global_coupons")
+      .maybeSingle();
+    const creatorList = Array.isArray((wcms?.content as any)?.coupons)
+      ? (wcms.content as any).coupons
+      : [];
+    for (const c of creatorList) {
+      const code = String(c.code || "").trim().toUpperCase();
+      if (!code || code === "VISH100" || c.active === false) continue;
+      if (c.max_uses && Number(c.current_uses || 0) >= Number(c.max_uses)) continue;
+      const pct = Number(c.discount_percent || 0);
+      if (pct > 0 && pct < 100) {
+        map[code] = { type: "percent", value: pct, label: `${pct}% off` };
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return Object.keys(map).length > 0 ? map : FALLBACK_COUPONS;
 }
 
 /** Server fn to fetch active coupons for the cart page */
@@ -96,6 +116,23 @@ export const checkoutCart = createServerFn({ method: "POST" })
     }
 
     const allCoupons = await loadCoupons(supabase);
+    const requestedCode = data.coupon?.trim().toUpperCase();
+    if (requestedCode === "VISH100") {
+      throw new Error("Promo code VISH100 is no longer active.");
+    }
+    if (requestedCode?.startsWith("STUDENT")) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: prof } = await supabaseAdmin
+        .from("profiles")
+        .select("student_verified")
+        .eq("id", userId)
+        .maybeSingle();
+      if (!prof?.student_verified) {
+        throw new Error(
+          `${requestedCode} is reserved for verified students. Verify your .edu / .ac.in email first.`,
+        );
+      }
+    }
     const subtotal = items.reduce((s: number, c: any) => s + Number(c.courses?.price_inr ?? 0), 0);
     const { discount, coupon } = computeDiscount(subtotal, allCoupons, data.coupon);
     const total = Math.max(0, subtotal - discount);

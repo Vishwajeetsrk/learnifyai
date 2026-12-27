@@ -205,15 +205,24 @@ export const createSubscription = createServerFn({ method: "POST" })
     let appliedCoupon: string | null = null;
 
     // Auto-apply student discount for verified students
-    if (!data.couponCode) {
-      const { data: profileCheck } = await supabaseAdmin
-        .from("profiles")
-        .select("student_verified")
-        .eq("id", uid)
-        .single();
-      if (profileCheck?.student_verified) {
-        data.couponCode = "STUDENT20";
+    const { data: profileCheck } = await supabaseAdmin
+      .from("profiles")
+      .select("student_verified")
+      .eq("id", uid)
+      .single();
+
+    if (data.couponCode) {
+      const normCode = data.couponCode.trim().toUpperCase();
+      if (normCode === "VISH100") {
+        throw new Error("Promo code VISH100 is permanently retired.");
       }
+      if (normCode.startsWith("STUDENT") && !profileCheck?.student_verified) {
+        throw new Error(
+          `${normCode} is restricted to verified students (.edu / .ac.in). Complete verification first.`,
+        );
+      }
+    } else if (profileCheck?.student_verified) {
+      data.couponCode = "STUDENT20";
     }
 
     if (data.couponCode) {

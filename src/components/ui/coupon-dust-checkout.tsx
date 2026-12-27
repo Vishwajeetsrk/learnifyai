@@ -178,7 +178,7 @@ const SILVER: CouponStop[] = [
 
 const DEFAULT_COUPONS: CouponDustCoupon[] = [
   { code: "LEARN20", percent: 20, tint: HOLO },
-  { code: "STUDENT25", percent: 25, tint: LILAC },
+  { code: "WELCOME10", percent: 10, tint: LILAC },
   { code: "FIRST10", percent: 10, tint: SILVER },
 ]
 
