@@ -11,11 +11,11 @@ export const DOC_CONTENTS: Record<string, string> = {
 <h3>2. Learnify AI Services & Accounts</h3>
 <p>Learnify AI provides online learning resources, interactive coding playgrounds, project blueprinters, career tools (Resume Builder, ATS Checker, Mock Interviews), and AI-assisted educational mentorship. Users must provide accurate, current registration information and maintain password confidentiality.</p>
 
-<h3>3. Subscription Tiers & Billing Rules</h3>
-<p>Paid subscriptions (Pro at ₹199/month, Career Pro at ₹499/month) provide access to specified features and monthly AI credit quotas as detailed on our Pricing page. Payments are securely processed via Razorpay in Indian Rupees (INR ₹). Subscriptions auto-renew periodically unless cancelled via Account Settings.</p>
+<h3>3. Subscription Tiers, Monthly AI Credits &amp; Billing Rules</h3>
+<p>Paid subscriptions (Pro at ₹199/month with 10,000 AI credits/mo, Career Pro at ₹499/month with 25,000 AI credits/mo, and Free Tier at 100 AI credits/mo) provide metered access to AI tutoring, Career OS tools, and interactive courses as detailed on our Pricing page. Verified collegiate learners receive an automatic 20% Student Discount at checkout. All payments are processed securely via Razorpay in Indian Rupees (INR ₹) under SAC 998431 with itemized 18% GST invoices. Failed AI requests automatically release reserved credits back to your ledger.</p>
 
-<h3>4. Cancellation & Access Retention</h3>
-<p>When you cancel a subscription, your cancellation is scheduled immediately and auto-renewal is terminated. You will retain complete, uninterrupted access to all plan features until the end of your current paid billing period, after which your account seamlessly transitions to the Free tier without loss of progress or certificates.</p>
+<h3>4. Cancellation &amp; Access Retention</h3>
+<p>When you cancel a subscription, your cancellation takes effect at the end of the current billing cycle and future auto-renewal is stopped immediately. You retain uninterrupted access to all plan features and unused cycle credits until the end of your current paid period, after which your account transitions smoothly to the Free tier without loss of course progress or certificates.</p>
 
 <h3>5. User Conduct & Acceptable Use</h3>
 <p>You agree not to reverse engineer the Platform, scrape automated queries, bypass rate limits or AI quota guardrails, or submit unlawful, defamatory, or infringing content. Violations may result in immediate suspension or termination of access without liability.</p>
@@ -30,11 +30,12 @@ export const DOC_CONTENTS: Record<string, string> = {
 
 <h3>2. Information We Collect</h3>
 <ul>
-  <li><strong>Account Credentials:</strong> Name, verified email address, phone number (where provided), username, and profile visibility preferences.</li>
-  <li><strong>Learning Telemetry & Career Profile:</strong> Course completion rates, playground submissions, quiz scores, resume drafts, confirmed skills, roadmaps, and certificate verifications.</li>
-  <li><strong>AI Interaction & Interview Logs:</strong> Prompt topics, AI mentor conversations, memory settings (which you can clear or disable in Settings), token latency, and operation types necessary for credit ledger accounting and abuse prevention.</li>
-  <li><strong>Camera & Microphone Usage:</strong> Used strictly locally in your browser during live Mock Interview practice sessions when explicitly permitted by you; media permissions and device states are verified before capture.</li>
-  <li><strong>Billing Records:</strong> Transaction IDs, order identifiers, subscription status, and invoices returned by our certified payment processor (Razorpay). <em>We never store card numbers, CVVs, or bank passwords on our servers.</em></li>
+  <li><strong>Account &amp; Student Verification Records:</strong> Name, verified email address, optional verified academic email (<code class="font-mono">.edu</code> / <code class="font-mono">.ac.in</code>), username, and profile visibility preferences.</li>
+  <li><strong>Learning Telemetry &amp; Career Profile:</strong> Course completion rates, playground submissions, quiz scores, resume drafts, confirmed skills, roadmaps, and certificate verifications.</li>
+  <li><strong>Creator Google Drive Course Vault:</strong> When an Admin-approved Creator or Coach links Google Drive, Learnify AI strictly requests scoped <code class="font-mono">drive.file</code> permission only — creating isolated folders under <em>Learnify AI Courses</em> without accessing personal Drive files or granting other creators/users access to your Drive account.</li>
+  <li><strong>AI Interaction &amp; Interview Logs:</strong> Prompt topics, AI mentor conversations, memory settings (which you can clear or disable in Settings), token latency, and operation types necessary for atomic AI credit ledger accounting and abuse prevention.</li>
+  <li><strong>Camera &amp; Microphone Usage:</strong> Used strictly locally in your browser during live Mock Interview practice sessions when explicitly permitted by you; media permissions and device states are verified before capture.</li>
+  <li><strong>Billing Records &amp; Waitlists:</strong> Razorpay transaction IDs, order identifiers, subscription status, SAC 998431 GST invoices, and optional Mobile App Early Access waitlist emails. <em>We never store card numbers, CVVs, or bank passwords on our servers.</em></li>
 </ul>
 
 <h3>3. How We Use Information</h3>
@@ -145,8 +146,8 @@ export const DOC_CONTENTS: Record<string, string> = {
 <h3>1. Probabilistic Nature of AI</h3>
 <p>Learnify AI integrates generative artificial intelligence models to provide conversational tutoring, code analysis, resume tailoring, and interview simulations. Generative AI outputs are probabilistic and may occasionally contain factual errors, outdated library syntax, or logical flaws.</p>
 
-<h3>2. Human Verification Recommended</h3>
-<p>AI suggestions are intended as supplementary learning tools and do not substitute for official technical documentation or professional career counsel. Learners should review and verify AI-generated resumes, code snippets, and career roadmaps prior to submission to employers or academic institutions.</p>
+<h3>2. Human Verification &amp; Metered Credit Safeguard</h3>
+<p>AI suggestions are intended as supplementary learning tools and do not substitute for official technical documentation or professional career counsel. Learners should review and verify AI-generated resumes, code snippets, and career roadmaps prior to submission to employers or academic institutions. Every AI call reserves credits atomically and automatically restores reserved credits if an upstream model provider fails to respond.</p>
 `,
 
   grievance: `

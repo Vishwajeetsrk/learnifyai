@@ -207,15 +207,16 @@ export function BlogPostContent({ content, postTitle }: BlogPostContentProps) {
               return (
                 <div className="my-8 not-prose">
                   <Tabs defaultValue="interactive" className="w-full">
-                    <div className="flex items-center justify-between pb-2.5 border-b border-border/50">
-                      <div className="text-xs font-semibold uppercase tracking-wider text-primary font-display flex items-center gap-1.5">
-                        <GitBranch className="h-3.5 w-3.5" /> 2026 Production Architecture
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-border/50">
+                      <div className="text-xs font-semibold uppercase tracking-wider text-primary font-display flex items-center gap-1.5 min-w-0">
+                        <GitBranch className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">2026 Production Architecture</span>
                       </div>
-                      <TabsList className="h-8">
-                        <TabsTrigger value="interactive" className="text-xs px-3 h-6">
+                      <TabsList className="h-8 shrink-0">
+                        <TabsTrigger value="interactive" className="text-xs px-2.5 sm:px-3 h-6">
                           Interactive Blueprint
                         </TabsTrigger>
-                        <TabsTrigger value="schema" className="text-xs px-3 h-6">
+                        <TabsTrigger value="schema" className="text-xs px-2.5 sm:px-3 h-6">
                           ASCII Schema
                         </TabsTrigger>
                       </TabsList>

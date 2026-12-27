@@ -102,17 +102,29 @@ export const verifyStudentOtp = createServerFn({ method: "POST" })
       throw new Error("Invalid verification code.");
     }
 
-    // Mark as verified
+    // Mark as verified & sync across profile + notifications
     const { error: updateError } = await (supabaseAdmin as any)
       .from("profiles")
       .update({
         student_verified: true,
         student_verification_otp: null,
         student_verification_otp_expires: null,
+        updated_at: new Date().toISOString(),
       })
       .eq("id", context.userId);
 
     if (updateError) throw updateError;
+
+    // Persist in-app notification + audit log (non-blocking)
+    await supabaseAdmin
+      .from("notifications")
+      .insert({
+        user_id: context.userId,
+        type: "system",
+        title: "20% Student Discount Activated!",
+        body: `Verified with ${profile.student_email || "student email"}. Your 20% discount is automatically applied at Razorpay checkout.`,
+      })
+      .then(() => {});
 
     return { success: true, email: profile.student_email };
   });

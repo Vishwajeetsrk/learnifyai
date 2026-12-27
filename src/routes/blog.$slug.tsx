@@ -1,20 +1,34 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { format } from "date-fns";
-import { Loader2, Calendar, ArrowLeft, User, Heart, MessageCircle, Trash2 } from "lucide-react";
+import { format, formatDistanceToNow } from "date-fns";
+import { Loader2, Calendar, ArrowLeft, Heart, MessageCircle, Trash2, Pencil } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BlogPostContent } from "@/components/blog/BlogPostContent";
 import { FREE_COURSES_GUIDE_POST } from "@/lib/canonical-blog";
 import { BLOG_POSTS_DATA } from "@/lib/blog-posts-data";
 import { Clock, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  getBlogEngagement,
+  toggleBlogPostLike,
+  addBlogPostComment,
+  editBlogPostComment,
+  deleteBlogPostComment,
+} from "@/lib/blog-engagement.functions";
 
 const FALLBACK_POSTS: Record<string, any> = {
   "ultimate-guide-free-courses-certificates-2026": FREE_COURSES_GUIDE_POST,
@@ -191,9 +205,37 @@ export const Route = createFileRoute("/blog/$slug")({
 
 function BlogPostPage() {
   const { post } = (Route.useLoaderData() ?? {}) as { post: any };
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const qc = useQueryClient();
   const [commentText, setCommentText] = useState("");
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editCommentText, setEditCommentText] = useState("");
+  const [likesOpen, setLikesOpen] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  const getEngagementFn = useServerFn(getBlogEngagement);
+  const toggleLikeFn = useServerFn(toggleBlogPostLike);
+  const addCommentFn = useServerFn(addBlogPostComment);
+  const editCommentFn = useServerFn(editBlogPostComment);
+  const deleteCommentFn = useServerFn(deleteBlogPostComment);
+
+  const engagementKey = ["blog-engagement", post?.slug, post?.id];
+  const { data: engagement } = useQuery({
+    queryKey: engagementKey,
+    enabled: Boolean(post?.slug),
+    queryFn: async () =>
+      await getEngagementFn({
+        data: { postId: post?.id, slug: post?.slug },
+      }),
+  });
+
+  const likes: any[] = engagement?.likes ?? [];
+  const comments: any[] = engagement?.comments ?? [];
 
   if (!post) {
     return (
@@ -208,72 +250,70 @@ function BlogPostPage() {
     );
   }
 
-  const { data: likes = [] } = useQuery({
-    queryKey: ["blog-likes", post?.id],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("blog_likes")
-        .select("id, user_id")
-        .eq("post_id", post!.id);
-      return data ?? [];
-    },
-    enabled: !!post,
-  });
-
-  const { data: comments = [] } = useQuery({
-    queryKey: ["blog-comments", post?.id],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("blog_comments")
-        .select("id, content, user_id, created_at, profiles!user_id(full_name)")
-        .eq("post_id", post!.id)
-        .order("created_at", { ascending: true });
-      return data ?? [];
-    },
-    enabled: !!post,
-  });
-
   const userLike = likes.find((l: any) => l.user_id === user?.id);
 
   const toggleLike = useMutation({
     mutationFn: async () => {
       if (!user) return;
-      if (userLike) {
-        await supabase.from("blog_likes").delete().eq("id", userLike.id);
-      } else {
-        await supabase.from("blog_likes").insert({ post_id: post!.id, user_id: user.id });
-      }
+      return await toggleLikeFn({
+        data: {
+          postId: post.id,
+          slug: post.slug,
+          title: post.title,
+          excerpt: post.excerpt,
+          featured_image: post.featured_image,
+          content: post.content,
+        },
+      });
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["blog-likes", post?.id] });
+      qc.invalidateQueries({ queryKey: engagementKey });
     },
+    onError: (e: any) => toast.error(e?.message || "Failed to update like"),
   });
 
   const addComment = useMutation({
     mutationFn: async () => {
       if (!user || !commentText.trim()) return;
-      const { error } = await supabase.from("blog_comments").insert({
-        post_id: post!.id,
-        user_id: user.id,
-        content: commentText.trim(),
+      return await addCommentFn({
+        data: {
+          postId: post.id,
+          slug: post.slug,
+          title: post.title,
+          excerpt: post.excerpt,
+          featured_image: post.featured_image,
+          content: post.content,
+          commentContent: commentText.trim(),
+        },
       });
-      if (error) throw error;
     },
     onSuccess: () => {
       setCommentText("");
-      qc.invalidateQueries({ queryKey: ["blog-comments", post?.id] });
+      qc.invalidateQueries({ queryKey: engagementKey });
       toast.success("Comment posted");
     },
     onError: (e: any) => toast.error(e?.message || "Failed to post comment"),
   });
 
-  const deleteComment = useMutation({
-    mutationFn: async (commentId: string) => {
-      await supabase.from("blog_comments").delete().eq("id", commentId);
-    },
+  const editComment = useMutation({
+    mutationFn: async ({ id, text }: { id: string; text: string }) =>
+      await editCommentFn({ data: { commentId: id, commentContent: text } }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["blog-comments", post?.id] });
+      setEditingCommentId(null);
+      qc.invalidateQueries({ queryKey: engagementKey });
+      toast.success("Comment updated");
     },
+    onError: (e: any) => toast.error(e?.message || "Edit window expired"),
+  });
+
+  const deleteComment = useMutation({
+    mutationFn: async (commentId: string) =>
+      await deleteCommentFn({ data: { commentId } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: engagementKey });
+      toast.success("Comment deleted");
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to delete comment"),
   });
 
   if (!post) {
@@ -384,24 +424,64 @@ function BlogPostPage() {
           </div>
 
           <div className="mt-12 pt-8 border-t flex items-center gap-6">
-            <button
-              onClick={() => {
-                if (!user) {
-                  toast.error("Sign in to like posts");
-                  return;
-                }
-                toggleLike.mutate();
-              }}
-              className={`flex items-center gap-1.5 text-sm transition-colors ${userLike ? "text-red-500" : "text-muted-foreground hover:text-red-500"}`}
-            >
-              <Heart className={`h-5 w-5 ${userLike ? "fill-current" : ""}`} />
-              <span>{likes.length}</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!user) {
+                    toast.error("Sign in to like posts");
+                    return;
+                  }
+                  toggleLike.mutate();
+                }}
+                className={`flex items-center gap-1.5 text-sm transition-colors cursor-pointer ${userLike ? "text-red-500" : "text-muted-foreground hover:text-red-500"}`}
+                title={userLike ? "Unlike post" : "Like post"}
+              >
+                <Heart className={`h-5 w-5 ${userLike ? "fill-current" : ""}`} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setLikesOpen(true)}
+                className="text-sm text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
+                title="View who liked this post"
+              >
+                {likes.length} {likes.length === 1 ? "like" : "likes"}
+              </button>
+            </div>
             <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <MessageCircle className="h-5 w-5" />
               <span>{comments.length}</span>
             </span>
           </div>
+
+          <Dialog open={likesOpen} onOpenChange={setLikesOpen}>
+            <DialogContent className="max-w-sm rounded-2xl">
+              <DialogHeader>
+                <DialogTitle className="text-sm font-display flex items-center gap-2">
+                  <Heart className="h-4 w-4 text-red-500 fill-red-500" />
+                  Liked by ({likes.length})
+                </DialogTitle>
+              </DialogHeader>
+              {likes.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-4">No likes yet.</p>
+              ) : (
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                  {likes.map((l: any) => (
+                    <Link
+                      key={l.id}
+                      to="/u/$id"
+                      params={{ id: l.user_id }}
+                      onClick={() => setLikesOpen(false)}
+                      className="flex items-center justify-between gap-2 rounded-xl border p-2.5 bg-muted/20 hover:border-primary/40"
+                    >
+                      <span className="text-xs font-semibold">{l.user?.full_name || "Learner"}</span>
+                      <span className="text-[11px] text-primary font-medium">View profile →</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
 
           {/* Comments Section */}
           <div className="mt-10">
@@ -416,30 +496,95 @@ function BlogPostPage() {
                   No comments yet. Be the first to share your thoughts!
                 </p>
               ) : (
-                comments.map((c: any) => (
-                  <div key={c.id} className="rounded-xl border bg-card p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2 text-sm">
-                        <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-medium text-primary">
-                          {(c.profiles?.full_name || "A")[0]}
+                comments.map((c: any) => {
+                  const isOwn = Boolean(user?.id && user.id === c.user_id);
+                  const canDelete = isOwn || isAdmin;
+                  const remSec = isOwn
+                    ? Math.max(
+                        0,
+                        Math.ceil((30_000 - (nowMs - new Date(c.created_at).getTime())) / 1000),
+                      )
+                    : 0;
+                  const authorName = c.profiles?.full_name || "Learner";
+                  return (
+                    <div key={c.id} className="rounded-xl border bg-card p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-2 text-sm min-w-0">
+                          <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-medium text-primary shrink-0">
+                            {authorName[0]}
+                          </div>
+                          {c.user_id ? (
+                            <Link
+                              to="/u/$id"
+                              params={{ id: c.user_id }}
+                              className="font-medium hover:underline truncate"
+                            >
+                              {authorName}
+                            </Link>
+                          ) : (
+                            <span className="font-medium">{authorName}</span>
+                          )}
+                          <span className="text-xs text-muted-foreground">
+                            · {formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}
+                          </span>
                         </div>
-                        <span className="font-medium">{c.profiles?.full_name || "Anonymous"}</span>
-                        <span className="text-muted-foreground">
-                          · {format(new Date(c.created_at), "PPp")}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          {isOwn && remSec > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingCommentId(c.id);
+                                setEditCommentText(c.content);
+                              }}
+                              className="text-xs text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Pencil className="h-3 w-3" /> Edit ({remSec}s)
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => deleteComment.mutate(c.id)}
+                              className="text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                              title="Delete comment"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      {c.user_id === user?.id && (
-                        <button
-                          onClick={() => deleteComment.mutate(c.id)}
-                          className="text-muted-foreground hover:text-destructive transition-colors"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                      {editingCommentId === c.id ? (
+                        <div className="space-y-2">
+                          <Textarea
+                            rows={2}
+                            value={editCommentText}
+                            onChange={(e) => setEditCommentText(e.target.value)}
+                          />
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              disabled={!editCommentText.trim() || editComment.isPending}
+                              onClick={() =>
+                                editComment.mutate({ id: c.id, text: editCommentText.trim() })
+                              }
+                            >
+                              Save
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setEditingCommentId(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-foreground/90 whitespace-pre-wrap">{c.content}</p>
                       )}
                     </div>
-                    <p className="text-sm text-foreground/90 whitespace-pre-wrap">{c.content}</p>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
 
@@ -523,19 +668,27 @@ function RelatedArticles({
   currentPostId?: string;
   currentSlug?: string;
 }) {
+  const isUuid = Boolean(
+    currentPostId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(currentPostId),
+  );
   const { data: related = [] } = useQuery({
-    queryKey: ["related-blog-posts", currentPostId],
+    queryKey: ["related-blog-posts", currentPostId, currentSlug],
     queryFn: async () => {
-      const { data } = await supabase
+      let query = supabase
         .from("blog_posts")
         .select("id, title, slug, excerpt, featured_image, published_at, created_at")
-        .eq("published", true)
-        .neq("id", currentPostId || "")
+        .eq("published", true);
+      if (isUuid && currentPostId) {
+        query = query.neq("id", currentPostId);
+      } else if (currentSlug) {
+        query = query.neq("slug", currentSlug);
+      }
+      const { data } = await query
         .order("published_at", { ascending: false })
         .limit(3);
       return data ?? [];
     },
-    enabled: !!currentPostId,
+    enabled: Boolean(currentPostId || currentSlug),
   });
 
   const displayPosts =
@@ -549,7 +702,7 @@ function RelatedArticles({
 
   return (
     <div className="mt-16 pt-12 border-t">
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-8">
         <div>
           <h3 className="text-2xl font-bold tracking-tight">Related Articles</h3>
           <p className="text-sm text-muted-foreground">
@@ -562,7 +715,7 @@ function RelatedArticles({
       </div>
 
       <div className="grid gap-6 md:grid-cols-3">
-        {related.map((rel: any) => (
+        {displayPosts.map((rel: any) => (
           <Link
             key={rel.id}
             to="/blog/$slug"

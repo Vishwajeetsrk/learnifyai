@@ -285,15 +285,15 @@ export function N8nWorkflowBlock({
   return (
     <div className="relative w-full overflow-hidden rounded-2xl border border-border/60 bg-card/80 backdrop-blur-md p-4 sm:p-6 shadow-xl my-8 not-prose">
       {/* Header */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <Badge
             variant="outline"
-            className="rounded-full border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-primary"
+            className="rounded-full border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[10px] sm:text-xs font-semibold uppercase tracking-[0.14em] text-primary shrink-0"
           >
             Live Blueprint
           </Badge>
-          <span className="text-xs sm:text-sm font-display font-bold uppercase tracking-[0.15em] text-foreground/80">
+          <span className="text-xs sm:text-sm font-display font-bold uppercase tracking-wider text-foreground/85 truncate max-w-[230px] sm:max-w-none">
             {title}
           </span>
         </div>

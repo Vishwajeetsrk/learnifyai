@@ -43,6 +43,7 @@ import {
   Layers,
   User,
   MessageSquare,
+  CheckCircle2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -58,6 +59,7 @@ import {
 } from "@/components/ui/dialog";
 import { FaqDrawer, type FaqCard } from "@/components/ui/faq-drawer";
 import { getPublicFaqs } from "@/lib/admin-content.functions";
+import { getStudentVerificationStatus } from "@/lib/student-verification.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
@@ -415,6 +417,15 @@ function PricingPage() {
   const doInitiateCheckout = useServerFn(initiateCheckout);
   const doVerifyPayment = useServerFn(verifyClientPayment);
   const doCancel = useServerFn(cancelUserSubscription);
+  const getStudentStatusFn = useServerFn(getStudentVerificationStatus);
+
+  const { data: studentStatus } = useQuery({
+    enabled: !!user,
+    queryKey: ["student-verification-status", user?.id],
+    queryFn: () => getStudentStatusFn({ data: undefined }),
+    staleTime: 60_000,
+  });
+  const isStudentVerified = Boolean(studentStatus?.verified);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -1331,24 +1342,37 @@ function PricingPage() {
 
         {/* ========== STUDENT DISCOUNT ========== */}
         <section className="container mx-auto px-6 pb-4 max-w-4xl">
-          <div className="rounded-2xl border-2 border-violet-500/20 bg-gradient-to-r from-violet-50 via-background to-violet-50 dark:from-violet-950/20 dark:to-violet-950/20 p-6 md:p-8 flex flex-col md:flex-row items-center gap-6">
-            <div className="w-16 h-16 rounded-2xl bg-violet-500/10 flex items-center justify-center shrink-0">
-              <GraduationCap className="w-8 h-8 text-violet-600" />
+          <div className="rounded-2xl border-2 border-[#1D4ED8]/25 bg-gradient-to-r from-[#0A1128]/[0.04] via-background to-[#00A6FB]/[0.06] dark:from-[#0A1128]/70 dark:to-[#1D4ED8]/15 p-6 md:p-8 flex flex-col md:flex-row items-center gap-6">
+            <div className="w-16 h-16 rounded-2xl bg-[#1D4ED8]/12 flex items-center justify-center shrink-0 border border-[#1D4ED8]/25">
+              {isStudentVerified ? (
+                <CheckCircle2 className="w-8 h-8 text-[#1D4ED8] dark:text-[#00A6FB]" />
+              ) : (
+                <GraduationCap className="w-8 h-8 text-[#1D4ED8] dark:text-[#00A6FB]" />
+              )}
             </div>
             <div className="flex-1 text-center md:text-left">
-              <h3 className="text-lg font-bold mb-1">Student Discount Available</h3>
+              <h3 className="text-lg font-bold mb-1">
+                {isStudentVerified
+                  ? "20% Student Discount Active!"
+                  : "Student Discount Available"}
+              </h3>
               <p className="text-sm text-muted-foreground">
-                Verify your student email or upload your college ID and get an additional 20% off on
-                all paid plans.
+                {isStudentVerified
+                  ? `Verified with ${studentStatus?.email || "your academic email"} — 20% academic savings is automatically applied at Razorpay checkout.`
+                  : "Verify your student email (.edu, .ac.in, .edu.in) and get 20% off on all paid plans automatically."}
               </p>
             </div>
             <Button
               asChild
-              variant="outline"
-              className="shrink-0 h-10 rounded-xl border-violet-500/30 text-violet-700 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-violet-950/40"
+              variant={isStudentVerified ? "default" : "outline"}
+              className={
+                isStudentVerified
+                  ? "shrink-0 h-10 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
+                  : "shrink-0 h-10 rounded-xl border-[#1D4ED8]/35 text-[#1D4ED8] hover:bg-[#1D4ED8]/10 dark:text-[#00A6FB]"
+              }
             >
               <Link to="/verify-student">
-                Verify Now
+                {isStudentVerified ? "Verified Status" : "Verify Now"}
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Link>
             </Button>

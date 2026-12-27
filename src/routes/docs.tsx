@@ -357,7 +357,7 @@ function DocsPage() {
         {/* CONTENT */}
         <section className="container mx-auto px-4 md:px-6 py-10 max-w-5xl space-y-8">
           {/* Unified Learnify PlatedTabBar for Docs Categories */}
-          <div className="flex justify-center">
+          <div className="w-full overflow-hidden flex justify-start md:justify-center">
             <PlatedTabBar
               items={DOC_TABS}
               value={activeTab}
