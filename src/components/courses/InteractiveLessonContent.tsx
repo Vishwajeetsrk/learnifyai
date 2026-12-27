@@ -30,7 +30,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { polishLessonPresentation } from "@/lib/lesson-polish";
 import { DesignThinkingStudio } from "./DesignThinkingStudio";
+import { CourseBrandLogo } from "./CourseBrandLogo";
 
 interface InteractiveLessonContentProps {
   content: string;
@@ -49,6 +51,31 @@ interface ParsedPoll {
   id: string;
   question: string;
   options: string[];
+}
+
+interface InfographicStep {
+  badge: string;
+  title: string;
+  description: string;
+  duration: string;
+}
+
+interface MetricItem {
+  label: string;
+  value: string;
+}
+
+interface ToolItem {
+  name: string;
+  badge: string;
+  description: string;
+}
+
+interface CompareData {
+  leftTitle: string;
+  rightTitle: string;
+  leftItems: string[];
+  rightItems: string[];
 }
 
 export function InteractiveLessonContent({
@@ -74,8 +101,18 @@ export function InteractiveLessonContent({
   };
 
   // Pre-process content to extract or tag custom interactive blocks
-  const { renderedContent, quizzes, polls, designStudios } = useMemo(() => {
+  const { renderedContent, quizzes, polls, designStudios, infographics, metrics, tools, compares } = useMemo(() => {
     let processed = content || "";
+
+    // 0. Auto-enrich plain unformatted Course Overview / UI-UX Overview walls of text cleanly at render time
+    if (
+      !/^#{1,3}\s/m.test(processed) &&
+      !processed.includes(":::infographic") &&
+      /course overview/i.test(processed) &&
+      /module\s*1/i.test(processed)
+    ) {
+      processed = polishLessonPresentation(processed);
+    }
 
     // 1. Normalize unspaced headers: "mouse is the slow path.## First Understanding" -> "mouse is the slow path.\n\n## First Understanding"
     processed = processed.replace(/([^\n])(#{1,6}\s)/g, "$1\n\n$2");
@@ -281,6 +318,96 @@ export function InteractiveLessonContent({
       }
     );
 
+    const extractedInfographics: Record<string, InfographicStep[]> = {};
+    let infoCounter = 0;
+    processed = processed.replace(/:::infographic([\s\S]*?):::/gi, (_m, body) => {
+      const steps: InfographicStep[] = body
+        .trim()
+        .split("\n")
+        .map((line: string) => line.trim())
+        .filter(Boolean)
+        .map((line: string) => {
+          const [badge, title, description, duration] = line.split("|").map((s) => s.trim());
+          return {
+            badge: badge || "Step",
+            title: title || "Module",
+            description: description || "",
+            duration: duration || "",
+          };
+        });
+      if (!steps.length) return _m;
+      infoCounter++;
+      const id = `infographic-${infoCounter}`;
+      extractedInfographics[id] = steps;
+      return `\n\n<div data-infographic-id="${id}"></div>\n\n`;
+    });
+
+    const extractedMetrics: Record<string, MetricItem[]> = {};
+    let metricsCounter = 0;
+    processed = processed.replace(/:::metrics([\s\S]*?):::/gi, (_m, body) => {
+      const items: MetricItem[] = body
+        .trim()
+        .split("\n")
+        .map((line: string) => line.trim())
+        .filter(Boolean)
+        .map((line: string) => {
+          const [label, value] = line.split("|").map((s) => s.trim());
+          return { label: label || "Highlight", value: value || "" };
+        });
+      if (!items.length) return _m;
+      metricsCounter++;
+      const id = `metrics-${metricsCounter}`;
+      extractedMetrics[id] = items;
+      return `\n\n<div data-metrics-id="${id}"></div>\n\n`;
+    });
+
+    const extractedTools: Record<string, ToolItem[]> = {};
+    let toolsCounter = 0;
+    processed = processed.replace(/:::tools([\s\S]*?):::/gi, (_m, body) => {
+      const items: ToolItem[] = body
+        .trim()
+        .split("\n")
+        .map((line: string) => line.trim())
+        .filter(Boolean)
+        .map((line: string) => {
+          const [name, badge, description] = line.split("|").map((s) => s.trim());
+          return { name: name || "Tool", badge: badge || "", description: description || "" };
+        });
+      if (!items.length) return _m;
+      toolsCounter++;
+      const id = `tools-${toolsCounter}`;
+      extractedTools[id] = items;
+      return `\n\n<div data-tools-id="${id}"></div>\n\n`;
+    });
+
+    const extractedCompares: Record<string, CompareData> = {};
+    let compareCounter = 0;
+    processed = processed.replace(/:::compare([\s\S]*?):::/gi, (_m, body) => {
+      const lines = body
+        .trim()
+        .split("\n")
+        .map((l: string) => l.trim())
+        .filter(Boolean);
+      if (lines.length < 2) return _m;
+      const [leftTitleRaw, rightTitleRaw] = lines[0].split("|").map((s: string) => s.replace(/\*\*/g, "").trim());
+      const leftItems: string[] = [];
+      const rightItems: string[] = [];
+      for (let i = 1; i < lines.length; i++) {
+        const [l, r] = lines[i].split("|").map((s: string) => s.replace(/^[-*]\s*/, "").trim());
+        if (l) leftItems.push(l);
+        if (r) rightItems.push(r);
+      }
+      compareCounter++;
+      const id = `compare-${compareCounter}`;
+      extractedCompares[id] = {
+        leftTitle: leftTitleRaw || "Recommended Practice",
+        rightTitle: rightTitleRaw || "Avoid",
+        leftItems,
+        rightItems,
+      };
+      return `\n\n<div data-compare-id="${id}"></div>\n\n`;
+    });
+
     // Auto-detect UI/UX and Design Thinking topics
     const lowerContent = processed.toLowerCase();
     const isDesignTopic =
@@ -311,6 +438,10 @@ export function InteractiveLessonContent({
       quizzes: extractedQuizzes,
       polls: extractedPolls,
       designStudios: extractedDesignStudios,
+      infographics: extractedInfographics,
+      metrics: extractedMetrics,
+      tools: extractedTools,
+      compares: extractedCompares,
     };
   }, [content]);
 
@@ -319,8 +450,8 @@ export function InteractiveLessonContent({
       {/* Compact Notes Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DBEAFE] dark:border-border/60 bg-[#F8FAFC] dark:bg-muted/20 px-3 py-2">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-[#1E40AF] dark:text-emerald-300">
-            <BookOpen className="h-3.5 w-3.5 text-[#1D4ED8]" />
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#1D4ED8] dark:text-[#38BDF8]">
+            <BookOpen className="h-3.5 w-3.5 text-[#1D4ED8] dark:text-[#00A6FB]" />
             Study Guide
           </span>
           <span aria-hidden="true">·</span>
@@ -333,11 +464,11 @@ export function InteractiveLessonContent({
           variant="ghost"
           size="sm"
           onClick={copyAllNotes}
-          className="h-7 px-2.5 text-xs font-medium text-[#1E40AF] dark:text-emerald-300 hover:bg-[#1D4ED8]/10 gap-1.5 cursor-pointer"
+          className="h-7 px-2.5 text-xs font-medium text-[#1D4ED8] dark:text-[#38BDF8] hover:bg-[#1D4ED8]/10 gap-1.5 cursor-pointer"
         >
           {copiedNotes ? (
             <>
-              <Check className="h-3.5 w-3.5 text-[#1D4ED8]" /> Copied
+              <Check className="h-3.5 w-3.5 text-[#00A6FB]" /> Copied
             </>
           ) : (
             <>
@@ -352,7 +483,7 @@ export function InteractiveLessonContent({
           "prose prose-sm dark:prose-invert max-w-none space-y-4",
           "prose-headings:font-display prose-headings:font-bold prose-headings:tracking-tight",
           "prose-p:leading-relaxed prose-p:text-foreground/90",
-          "prose-strong:text-[#0A1128] dark:prose-strong:text-emerald-300 prose-strong:font-semibold",
+          "prose-strong:text-[#0A1128] dark:prose-strong:text-[#38BDF8] prose-strong:font-semibold",
         )}
       >
         <ReactMarkdown
@@ -376,7 +507,7 @@ export function InteractiveLessonContent({
             },
             h3({ children }: any) {
               return (
-                <h3 className="font-display text-sm sm:text-base font-bold text-[#1E40AF] dark:text-emerald-300 mt-5 mb-2 flex items-center gap-2">
+                <h3 className="font-display text-sm sm:text-base font-bold text-[#1D4ED8] dark:text-[#38BDF8] mt-5 mb-2 flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-[#FF8A45] shrink-0" />
                   <span>{children}</span>
                 </h3>
@@ -385,11 +516,24 @@ export function InteractiveLessonContent({
             p({ children }: any) {
               return <p className="text-sm leading-7 text-foreground/90 my-2.5">{children}</p>;
             },
-            ul({ children, className }: any) {
+            ul({ children, className, ...props }: any) {
+              const listStyle = props["data-list-style"] as string | undefined;
+              const styleClasses: Record<string, string> = {
+                circle: "list-disc [&>li]:before:hidden [&>li]:pl-1 [&_li]:list-[circle] pl-6 marker:text-[#00A6FB]",
+                square: "list-[square] [&>li]:before:hidden [&>li]:pl-1 pl-6 marker:text-[#1D4ED8]",
+                check:
+                  "[&>li]:before:content-['✔'] [&>li]:before:bg-transparent [&>li]:before:text-[#00A6FB] [&>li]:before:font-bold [&>li]:before:top-0 [&>li]:before:h-auto [&>li]:before:w-auto [&>li]:pl-6",
+                arrow:
+                  "[&>li]:before:content-['➔'] [&>li]:before:bg-transparent [&>li]:before:text-[#FF8A45] [&>li]:before:font-bold [&>li]:before:top-0 [&>li]:before:h-auto [&>li]:before:w-auto [&>li]:pl-6",
+                star:
+                  "[&>li]:before:content-['★'] [&>li]:before:bg-transparent [&>li]:before:text-amber-500 [&>li]:before:top-0 [&>li]:before:h-auto [&>li]:before:w-auto [&>li]:pl-6",
+              };
               return (
                 <ul
+                  data-list-style={listStyle}
                   className={cn(
                     "my-3 space-y-2 list-none pl-1 [&_ul]:mt-2 [&_ul]:pl-4 [&_ul]:border-l-2 [&_ul]:border-[#1D4ED8]/25 [&_ul]:space-y-1.5",
+                    listStyle ? styleClasses[listStyle] || "" : "",
                     className,
                   )}
                 >
@@ -397,11 +541,22 @@ export function InteractiveLessonContent({
                 </ul>
               );
             },
-            ol({ children, className }: any) {
+            ol({ children, className, ...props }: any) {
+              const listStyle = props["data-list-style"] as string | undefined;
+              const styleClasses: Record<string, string> = {
+                "lower-alpha": "list-[lower-alpha]",
+                "upper-alpha": "list-[upper-alpha]",
+                "lower-roman": "list-[lower-roman]",
+                "upper-roman": "list-[upper-roman]",
+                "leading-zero": "list-[decimal-leading-zero]",
+                "step-badges": "list-decimal marker:text-white marker:bg-[#1D4ED8] pl-6 space-y-2.5",
+              };
               return (
                 <ol
+                  data-list-style={listStyle}
                   className={cn(
-                    "my-3 space-y-2 list-decimal pl-5 marker:font-bold marker:text-[#1D4ED8] [&_ol]:mt-1.5 [&_ol]:pl-5",
+                    "my-3 space-y-2 list-decimal pl-5 marker:font-bold marker:text-[#1D4ED8] dark:marker:text-[#38BDF8] [&_ol]:mt-1.5 [&_ol]:pl-5",
+                    listStyle ? styleClasses[listStyle] || "" : "",
                     className,
                   )}
                 >
@@ -419,7 +574,7 @@ export function InteractiveLessonContent({
                 );
               }
               return (
-                <li className="relative pl-5 text-sm text-foreground/90 leading-relaxed [&_p]:my-0.5 [&_strong]:text-[#0A1128] dark:[&_strong]:text-emerald-300 before:content-[''] before:absolute before:left-1 before:top-[0.6em] before:h-2 before:w-2 before:rounded-full before:bg-[#1D4ED8]/80 [&_li]:before:bg-transparent [&_li]:before:border-2 [&_li]:before:border-[#FF8A45]">
+                <li className="relative pl-5 text-sm text-foreground/90 leading-relaxed [&_p]:my-0.5 [&_strong]:text-[#0A1128] dark:[&_strong]:text-[#38BDF8] before:content-[''] before:absolute before:left-1 before:top-[0.6em] before:h-2 before:w-2 before:rounded-full before:bg-[#1D4ED8]/80 [&_li]:before:bg-transparent [&_li]:before:border-2 [&_li]:before:border-[#FF8A45]">
                   {children}
                 </li>
               );
@@ -520,6 +675,26 @@ export function InteractiveLessonContent({
             const designStudioId = props["data-design-studio-id"];
             if (designStudioId && designStudios && designStudios[designStudioId]) {
               return <DesignThinkingStudio onOpenIde={onRunInIde} />;
+            }
+
+            const infographicId = props["data-infographic-id"];
+            if (infographicId && infographics[infographicId]) {
+              return <InteractiveInfographicBlock steps={infographics[infographicId]} />;
+            }
+
+            const metricsId = props["data-metrics-id"];
+            if (metricsId && metrics[metricsId]) {
+              return <InteractiveMetricsStrip items={metrics[metricsId]} />;
+            }
+
+            const toolsId = props["data-tools-id"];
+            if (toolsId && tools[toolsId]) {
+              return <InteractiveToolsShowcase items={tools[toolsId]} />;
+            }
+
+            const compareId = props["data-compare-id"];
+            if (compareId && compares[compareId]) {
+              return <InteractiveCompareBlock data={compares[compareId]} />;
             }
 
             return <div className={className} {...props} />;
@@ -1270,10 +1445,171 @@ function InteractivePollCard({ poll }: { poll: ParsedPoll }) {
 // ---------------- Callout Block (GitHub / MS Word style) ----------------
 function InteractiveCalloutBlock({ children }: { children: React.ReactNode }) {
   return (
-    <div className="not-prose my-4 rounded-xl border-l-4 border-l-indigo-500 border border-border/70 bg-indigo-500/5 p-4 text-xs leading-relaxed text-foreground shadow-sm">
+    <div className="not-prose my-4 rounded-xl border-l-4 border-l-[#1D4ED8] border border-[#1D4ED8]/25 bg-[#1D4ED8]/5 p-4 text-xs leading-relaxed text-foreground shadow-sm">
       <div className="flex items-start gap-2.5">
-        <Lightbulb className="h-4 w-4 text-indigo-500 shrink-0 mt-0.5" />
+        <Lightbulb className="h-4 w-4 text-[#FF8A45] shrink-0 mt-0.5" />
         <div className="space-y-1 text-foreground/90">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Visual Infographic Roadmap Block ----------------
+function InteractiveInfographicBlock({ steps }: { steps: InfographicStep[] }) {
+  const palette = [
+    "from-[#0A1128] to-[#1D4ED8]",
+    "from-[#1D4ED8] to-[#00A6FB]",
+    "from-[#1E3A8A] to-[#6366F1]",
+    "from-[#1D4ED8] to-[#FF8A45]",
+  ];
+  return (
+    <div className="not-prose my-6 rounded-2xl border border-[#1D4ED8]/25 bg-gradient-to-br from-[#0A1128]/[0.04] via-card to-[#00A6FB]/[0.05] p-4 sm:p-5 shadow-sm space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center gap-2">
+          <div className="h-7 w-7 rounded-lg bg-[#1D4ED8]/15 text-[#1D4ED8] dark:text-[#38BDF8] flex items-center justify-center">
+            <Layers className="h-4 w-4" />
+          </div>
+          <span className="font-display font-bold text-sm text-foreground">
+            Interactive Learning Roadmap Infographic
+          </span>
+        </div>
+        <Badge variant="outline" className="text-[10px] border-[#00A6FB]/40 text-[#1D4ED8] dark:text-[#38BDF8]">
+          {steps.length} Visual Stages
+        </Badge>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {steps.map((step, i) => (
+          <div
+            key={`${step.badge}-${i}`}
+            className="rounded-xl border border-border/80 bg-card p-3.5 shadow-xs hover:border-[#00A6FB]/60 transition-all space-y-2 relative overflow-hidden"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className={cn(
+                  "px-2.5 py-0.5 rounded-full text-[10px] font-extrabold text-white uppercase tracking-wider bg-gradient-to-r shadow-xs",
+                  palette[i % palette.length],
+                )}
+              >
+                {step.badge}
+              </span>
+              {step.duration && (
+                <span className="text-[10px] font-mono text-muted-foreground bg-muted px-2 py-0.5 rounded-md">
+                  {step.duration}
+                </span>
+              )}
+            </div>
+            <h4 className="font-display font-bold text-sm text-foreground leading-snug">
+              {step.title}
+            </h4>
+            {step.description && (
+              <p className="text-xs text-muted-foreground leading-relaxed">{step.description}</p>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Course KPI / Snapshot Metrics Strip ----------------
+function InteractiveMetricsStrip({ items }: { items: MetricItem[] }) {
+  return (
+    <div className="not-prose my-5 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      {items.map((m, idx) => (
+        <div
+          key={idx}
+          className="rounded-xl border border-[#1D4ED8]/25 bg-gradient-to-br from-[#0A1128]/[0.03] to-[#00A6FB]/[0.05] p-3 text-center shadow-2xs"
+        >
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            {m.label}
+          </span>
+          <span className="block font-display font-extrabold text-xs sm:text-sm text-[#1D4ED8] dark:text-[#38BDF8] mt-1">
+            {m.value}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------------- Real Tool & Tech Stack Showcase Cards ----------------
+function renderToolLogo(name: string) {
+  const n = name.toLowerCase();
+  if (n.includes("figma") || n.includes("figjam")) return <CourseBrandLogo brand="figma" size={20} />;
+  if (n.includes("html")) return <CourseBrandLogo brand="html5" size={20} />;
+  if (n.includes("css")) return <CourseBrandLogo brand="css3" size={20} />;
+  if (n.includes("react")) return <CourseBrandLogo brand="react" size={20} />;
+  if (n.includes("git")) return <CourseBrandLogo brand="git" size={20} />;
+  if (n.includes("python")) return <CourseBrandLogo brand="python" size={20} />;
+  if (n.includes("pwa") || n.includes("web")) return <Sparkles className="h-4 w-4 text-[#00A6FB]" />;
+  return <Layers className="h-4 w-4 text-[#1D4ED8]" />;
+}
+
+function InteractiveToolsShowcase({ items }: { items: ToolItem[] }) {
+  return (
+    <div className="not-prose my-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {items.map((tool, i) => (
+        <div
+          key={i}
+          className="rounded-xl border border-border/80 bg-card p-3.5 flex items-start gap-3 shadow-xs hover:border-[#1D4ED8]/45 transition-all"
+        >
+          <div className="h-10 w-10 rounded-xl bg-[#0A1128]/5 dark:bg-[#0A1128] border border-[#1D4ED8]/20 flex items-center justify-center shrink-0">
+            {renderToolLogo(tool.name)}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="font-display font-bold text-sm text-foreground">{tool.name}</span>
+              {tool.badge && (
+                <Badge className="bg-[#1D4ED8]/10 text-[#1D4ED8] dark:text-[#38BDF8] border-[#1D4ED8]/25 text-[10px]">
+                  {tool.badge}
+                </Badge>
+              )}
+            </div>
+            {tool.description && (
+              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                {tool.description}
+              </p>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------------- Side-by-Side Comparison Infographic ----------------
+function InteractiveCompareBlock({ data }: { data: CompareData }) {
+  return (
+    <div className="not-prose my-5 grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="rounded-2xl border border-[#1D4ED8]/35 bg-[#1D4ED8]/[0.05] p-4 space-y-2.5">
+        <div className="flex items-center gap-2 text-xs font-display font-bold text-[#1D4ED8] dark:text-[#38BDF8] uppercase tracking-wider">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#00A6FB]" />
+          <span>{data.leftTitle}</span>
+        </div>
+        <ul className="space-y-1.5 text-xs text-foreground/90">
+          {data.leftItems.map((it, idx) => (
+            <li key={idx} className="flex items-start gap-2">
+              <Check className="h-3.5 w-3.5 text-[#00A6FB] shrink-0 mt-0.5" />
+              <span>{it}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="rounded-2xl border border-rose-500/30 bg-rose-500/[0.04] p-4 space-y-2.5">
+        <div className="flex items-center gap-2 text-xs font-display font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider">
+          <XCircle className="h-4 w-4 shrink-0" />
+          <span>{data.rightTitle}</span>
+        </div>
+        <ul className="space-y-1.5 text-xs text-foreground/90">
+          {data.rightItems.map((it, idx) => (
+            <li key={idx} className="flex items-start gap-2">
+              <XCircle className="h-3.5 w-3.5 text-rose-500 shrink-0 mt-0.5" />
+              <span>{it}</span>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );

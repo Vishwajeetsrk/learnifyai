@@ -162,6 +162,7 @@ const courseUrlForSlug = (slug: string) => {
 };
 
 const validateLessonVideoUrl = (value: string) => {
+  if (!value || !value.trim()) return null;
   const result = buildCourseVideoEmbedUrl(value);
   return result.ok ? null : result.message;
 };
@@ -2974,6 +2975,10 @@ function LessonForm({
             </div>
             {videoError && !uploadingVideo ? (
               <p className="text-[11px] text-destructive">{videoError}</p>
+            ) : !draft.videoUrl.trim() ? (
+              <p className="text-[11px] text-muted-foreground">
+                No video attached — saves cleanly as an interactive reading, infographic, or Watch &amp; Code lesson (or paste YouTube / Drive / upload MP4 above).
+              </p>
             ) : draft.videoUrl && !videoError ? (
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -3111,7 +3116,7 @@ function LessonForm({
 
                   <div className="relative h-2.5 w-full rounded-full bg-muted overflow-hidden">
                     <motion.div
-                      className="h-full rounded-full bg-gradient-to-r from-[#1D4ED8] via-emerald-500 to-teal-400"
+                      className="h-full rounded-full bg-gradient-to-r from-[#0A1128] via-[#1D4ED8] to-[#00A6FB]"
                       initial={{ width: "4%" }}
                       animate={{ width: `${Math.max(4, uploadProgress?.percent ?? 5)}%` }}
                       transition={{ duration: 0.25, ease: "easeOut" }}
@@ -3169,6 +3174,7 @@ function LessonForm({
               onAiGenerate={handleAiWriteNotes}
               isAiGenerating={generatingNotes}
               lessonTitle={draft.title}
+              courseTitle={courseTitle}
             />
           </div>
 
