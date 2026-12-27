@@ -160,9 +160,20 @@ export const updateInvoiceContent = createServerFn({ method: "POST" })
       id: string;
       invoice_number?: string;
       total_inr?: number;
+      subtotal_inr?: number;
+      tax_inr?: number;
+      tax_mode?: string;
       status?: string;
       description?: string;
       due_date?: string;
+      customer_name?: string;
+      customer_phone?: string;
+      customer_address?: string;
+      gstin?: string;
+      place_of_supply?: string;
+      payment_method?: string;
+      payment_gateway?: string;
+      transaction_id?: string;
       line_items?: any;
     }) =>
       z
@@ -170,9 +181,20 @@ export const updateInvoiceContent = createServerFn({ method: "POST" })
           id: z.string(),
           invoice_number: z.string().optional(),
           total_inr: z.number().optional(),
+          subtotal_inr: z.number().optional(),
+          tax_inr: z.number().optional(),
+          tax_mode: z.string().optional(),
           status: z.string().optional(),
           description: z.string().optional(),
           due_date: z.string().optional(),
+          customer_name: z.string().optional(),
+          customer_phone: z.string().optional(),
+          customer_address: z.string().optional(),
+          gstin: z.string().optional(),
+          place_of_supply: z.string().optional(),
+          payment_method: z.string().optional(),
+          payment_gateway: z.string().optional(),
+          transaction_id: z.string().optional(),
           line_items: z.any().optional(),
         })
         .parse(d),
@@ -188,9 +210,20 @@ export const updateInvoiceContent = createServerFn({ method: "POST" })
       updatePayload.total_inr = data.total_inr;
       updatePayload.amount_inr = data.total_inr;
     }
+    if (data.subtotal_inr !== undefined) updatePayload.subtotal_inr = data.subtotal_inr;
+    if (data.tax_inr !== undefined) updatePayload.tax_inr = data.tax_inr;
+    if (data.tax_mode !== undefined) updatePayload.tax_mode = data.tax_mode;
     if (data.status !== undefined) updatePayload.status = data.status;
     if (data.description !== undefined) updatePayload.description = data.description;
-    if (data.due_date !== undefined) updatePayload.due_date = data.due_date;
+    if (data.due_date !== undefined) updatePayload.due_date = data.due_date || null;
+    if (data.customer_name !== undefined) updatePayload.customer_name = data.customer_name;
+    if (data.customer_phone !== undefined) updatePayload.customer_phone = data.customer_phone;
+    if (data.customer_address !== undefined) updatePayload.customer_address = data.customer_address;
+    if (data.gstin !== undefined) updatePayload.gstin = data.gstin;
+    if (data.place_of_supply !== undefined) updatePayload.place_of_supply = data.place_of_supply;
+    if (data.payment_method !== undefined) updatePayload.payment_method = data.payment_method;
+    if (data.payment_gateway !== undefined) updatePayload.payment_gateway = data.payment_gateway;
+    if (data.transaction_id !== undefined) updatePayload.transaction_id = data.transaction_id;
     if (data.line_items !== undefined) updatePayload.line_items = data.line_items;
 
     const { error } = await supabaseAdmin
@@ -235,6 +268,9 @@ export const updateBillingSetting = createServerFn({ method: "POST" })
       company_name: "branding",
       legal_name: "branding",
       company_logo_url: "branding",
+      invoice_logo_url: "branding",
+      show_invoice_logo: "branding",
+      show_invoice_company_name: "branding",
       logo_url: "branding",
       brand_color: "branding",
       primary_color: "branding",
@@ -242,6 +278,7 @@ export const updateBillingSetting = createServerFn({ method: "POST" })
       success_color: "branding",
       warning_color: "branding",
       danger_color: "branding",
+      pan: "tax",
       gst_enabled: "tax",
       gstin: "tax",
       cgst_rate: "tax",
@@ -253,6 +290,7 @@ export const updateBillingSetting = createServerFn({ method: "POST" })
       hsn_code: "tax",
       sac_code: "tax",
       invoice_prefix: "invoice",
+      invoice_template: "invoice",
       prefix: "invoice",
       invoice_footer: "invoice",
       footer: "invoice",
@@ -287,10 +325,13 @@ export const updateBillingSetting = createServerFn({ method: "POST" })
       existing?.value && typeof existing.value === "object" ? existing.value : {};
     const newValue = { ...existingValue, [data.key]: data.value };
 
+    // Use explicit onConflict: "key" to prevent duplicate key value violates unique constraint "billing_settings_key_key"
     const { error } = await supabaseAdmin
       .from("billing_settings")
-      .upsert({ key: group, value: newValue, updated_at: new Date().toISOString() })
-      .eq("key", group);
+      .upsert(
+        { key: group, value: newValue, updated_at: new Date().toISOString() },
+        { onConflict: "key" },
+      );
     if (error) throw new Error(error.message);
     return { ok: true };
   });

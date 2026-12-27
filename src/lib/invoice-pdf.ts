@@ -131,15 +131,35 @@ export async function downloadInvoicePdf(
   };
   if (typeof window !== "undefined") {
     try {
-      const { data } = await supabase
-        .from("site_settings")
-        .select("key,value")
-        .or("key.like.invoice_%,key.in.(show_invoice_logo,show_invoice_company_name,company_name,legal_name,gstin,support_email,support_address,company_logo_url,brand_color)");
+      const [{ data }, { data: billingRows }] = await Promise.all([
+        supabase
+          .from("site_settings")
+          .select("key,value")
+          .or(
+            "key.like.invoice_%,key.in.(show_invoice_logo,show_invoice_company_name,company_name,legal_name,gstin,support_email,support_address,company_logo_url,brand_color)",
+          ),
+        supabase.from("billing_settings").select("*"),
+      ]);
+
+      const map: Record<string, string> = {};
       if (data && data.length > 0) {
-        const map: Record<string, string> = {};
         data.forEach((r) => {
           map[r.key] = r.value || "";
         });
+      }
+      if (billingRows && billingRows.length > 0) {
+        for (const row of billingRows) {
+          if (row.value && typeof row.value === "object") {
+            for (const [k, v] of Object.entries(row.value)) {
+              if (v !== undefined && v !== null) {
+                map[k] = typeof v === "string" ? v : JSON.stringify(v);
+              }
+            }
+          }
+        }
+      }
+
+      if (Object.keys(map).length > 0) {
         if (map.show_invoice_logo === "false") dbShowLogo = false;
         if (map.show_invoice_company_name === "false") dbShowCompanyName = false;
         dbSettings = {
@@ -152,10 +172,10 @@ export async function downloadInvoicePdf(
           contact: cleanStr(map.invoice_contact || map.support_email),
           primary_color: cleanStr(map.invoice_primary_color || map.brand_color),
           secondary_color: cleanStr(map.invoice_secondary_color),
-          address: cleanStr(map.invoice_address || map.support_address),
+          address: cleanStr(map.invoice_address || map.support_address || map.address),
           website: cleanStr(map.invoice_website),
           signature: cleanStr(map.invoice_signature),
-          terms: cleanStr(map.invoice_terms),
+          terms: cleanStr(map.invoice_terms || map.terms),
           refund_policy: cleanStr(map.invoice_refund_policy),
           template: cleanStr(map.invoice_template),
           qr_enabled: cleanStr(map.invoice_qr_enabled),
@@ -195,8 +215,8 @@ export async function downloadInvoicePdf(
     primaryHex = "#1e293b";
     secondaryHex = "#475569";
   } else if (templateStyle === "luxury") {
-    primaryHex = "#0f1b3d";
-    secondaryHex = "#d4af37";
+    primaryHex = "#0A1128";
+    secondaryHex = "#00A6FB";
   } else if (templateStyle === "dark") {
     primaryHex = "#0f172a";
     secondaryHex = "#38bdf8";
@@ -221,11 +241,11 @@ export async function downloadInvoicePdf(
     doc.setLineWidth(0.8);
     doc.line(margin, 24, pageW - margin, 24);
   } else if (templateStyle === "luxury") {
-    // Luxury top line with gold borders
-    doc.setFillColor(15, 27, 61); // deep navy
+    // Learnify Signature Midnight Navy + Cyan/Blue ribbon
+    doc.setFillColor(10, 17, 40);
     doc.rect(0, 0, pageW, 46, "F");
-    doc.setFillColor(212, 175, 55); // gold accent bar
-    doc.rect(0, 46, pageW, 3, "F");
+    doc.setFillColor(0, 166, 251);
+    doc.rect(0, 46, pageW, 2.5, "F");
   } else {
     // Solid header with primary color (Modern/Dark/Corporate)
     doc.setFillColor(primary[0], primary[1], primary[2]);
@@ -271,16 +291,30 @@ export async function downloadInvoicePdf(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
   const titleY = templateStyle === "minimal" ? 14 : 18;
+  const companyDisplay = String(branding.company_name || "Learnify AI").trim();
+  const legalDisplay = String(branding.legal_name || "").trim();
+  const showDistinctLegal =
+    legalDisplay.length > 0 && legalDisplay.toLowerCase() !== companyDisplay.toLowerCase();
+
   if (showCompanyName) {
-    doc.text(String(branding.company_name || "Learnify AI"), textStartX, titleY);
+    doc.text(companyDisplay, textStartX, titleY);
   }
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
   doc.setTextColor(isDarkT ? 210 : 100, isDarkT ? 210 : 110, isDarkT ? 255 : 120);
-  doc.text(String(branding.legal_name || ""), textStartX, titleY + 6);
-  if (branding.gstin) doc.text(`GSTIN: ${branding.gstin}`, textStartX, titleY + 12);
-  if (branding.contact) doc.text(String(branding.contact), textStartX, titleY + 18);
+  let headerLineOffset = showCompanyName ? 6 : 0;
+  if (showDistinctLegal) {
+    doc.text(legalDisplay, textStartX, titleY + headerLineOffset);
+    headerLineOffset += 6;
+  }
+  if (branding.gstin) {
+    doc.text(`GSTIN: ${branding.gstin}`, textStartX, titleY + headerLineOffset);
+    headerLineOffset += 6;
+  }
+  if (branding.contact) {
+    doc.text(String(branding.contact), textStartX, titleY + headerLineOffset);
+  }
 
   // ─── 4. TAX INVOICE LABEL + INVOICE # (top-right) ─────────────────────────
   doc.setFont("helvetica", "bold");
@@ -431,14 +465,15 @@ export async function downloadInvoicePdf(
 
   const rawTotal = Number(inv.total_inr || inv.amount_inr || 0);
   const taxMode = inv.tax_mode || "cgst_sgst";
+  const calcSubtotal =
+    taxMode === "none" ? rawTotal : rawTotal > 0 ? Math.round((rawTotal / 1.18) * 100) / 100 : 0;
   const subtotal = Number(
-    inv.subtotal_inr ??
-      (taxMode === "none" ? rawTotal : rawTotal > 0 ? Math.round((rawTotal / 1.18) * 100) / 100 : 0),
+    inv.subtotal_inr && inv.subtotal_inr > 0 && inv.subtotal_inr < rawTotal
+      ? inv.subtotal_inr
+      : calcSubtotal,
   );
-  const tax = Number(
-    inv.tax_inr ??
-      (taxMode === "none" ? 0 : rawTotal > 0 ? Math.round((rawTotal - subtotal) * 100) / 100 : 0),
-  );
+  const calcTax = taxMode === "none" ? 0 : Math.round((rawTotal - subtotal) * 100) / 100;
+  const tax = Number(inv.tax_inr && inv.tax_inr > 0 ? inv.tax_inr : calcTax);
   const cgst = Math.round((tax / 2) * 100) / 100;
   const sgst = Math.round((tax - cgst) * 100) / 100;
 
@@ -606,12 +641,14 @@ export async function downloadInvoicePdf(
   doc.setFontSize(7);
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "normal");
-  doc.text(
-    `© ${new Date().getFullYear()} ${branding.company_name || "Learnify AI"} · ${branding.legal_name || ""}`,
-    pageW / 2,
-    294,
-    { align: "center" },
-  );
+  const footerCompany = branding.company_name || "Learnify AI";
+  const footerLegal =
+    branding.legal_name && branding.legal_name.toLowerCase() !== footerCompany.toLowerCase()
+      ? ` · ${branding.legal_name}`
+      : "";
+  doc.text(`© ${new Date().getFullYear()} ${footerCompany}${footerLegal}`, pageW / 2, 294, {
+    align: "center",
+  });
 
   // ─── 14. WATERMARK ────────────────────────────────────────────────────────
   if (branding.watermark) {

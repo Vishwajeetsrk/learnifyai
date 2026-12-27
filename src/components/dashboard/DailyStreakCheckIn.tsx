@@ -199,7 +199,9 @@ export function DailyStreakCheckIn({
         setLocalXp(res.xp);
         setWeekCheckIns((prev) => (prev.includes(todayStr) ? prev : [...prev, todayStr]));
 
-        // Refresh global profile/leaderboard/streak queries immediately
+        // Refresh global profile/dashboard/leaderboard/streak queries immediately
+        qc.invalidateQueries({ queryKey: ["my-profile-dash"] });
+        qc.invalidateQueries({ queryKey: ["my-weekly-activity"] });
         qc.invalidateQueries({ queryKey: ["user-profile"] });
         qc.invalidateQueries({ queryKey: ["profile"] });
         qc.invalidateQueries({ queryKey: ["leaderboard"] });
@@ -315,8 +317,8 @@ export function DailyStreakCheckIn({
           </div>
 
           {hasCheckedIn ? (
-            <Badge className="bg-[#1D4ED8]/15 text-[#1E40AF] dark:text-emerald-300 border border-[#1D4ED8]/30 text-[11px] font-semibold py-0.5 px-2.5 whitespace-nowrap shrink-0">
-              <CheckCircle2 className="h-3 w-3 mr-1 text-[#1D4ED8]" />
+            <Badge className="bg-[#1D4ED8]/15 text-[#1D4ED8] dark:text-[#38BDF8] border border-[#1D4ED8]/30 text-[11px] font-semibold py-0.5 px-2.5 whitespace-nowrap shrink-0">
+              <CheckCircle2 className="h-3 w-3 mr-1 text-[#00A6FB]" />
               Completed Today
             </Badge>
           ) : (
@@ -406,16 +408,16 @@ export function DailyStreakCheckIn({
                       className={cn(
                         "w-full aspect-square rounded-xl flex items-center justify-center text-xs font-bold transition-all duration-200 border",
                         isMarkedDone
-                          ? "bg-emerald-500/20 text-emerald-500 border-emerald-500/40 shadow-sm"
+                          ? "bg-[#1D4ED8]/15 text-[#1D4ED8] dark:text-[#38BDF8] border-[#1D4ED8]/40 shadow-sm"
                           : isToday
-                            ? "bg-orange-500/20 text-orange-500 border-orange-500/60 ring-2 ring-orange-500/30 animate-pulse"
+                            ? "bg-[#FF8A45]/20 text-[#FF8A45] border-[#FF8A45]/60 ring-2 ring-[#FF8A45]/30 animate-pulse"
                             : "bg-muted/40 text-muted-foreground/50 border-border/40"
                       )}
                     >
                       {isMarkedDone ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#00A6FB]" />
                       ) : isToday ? (
-                        <Flame className="h-3.5 w-3.5 text-orange-500 fill-orange-500" />
+                        <Flame className="h-3.5 w-3.5 text-[#FF8A45] fill-[#FF8A45]" />
                       ) : (
                         <span className="text-[11px] opacity-40 font-mono">·</span>
                       )}
@@ -464,13 +466,13 @@ export function DailyStreakCheckIn({
             className={cn(
               "rounded-xl font-semibold px-4 h-9 text-xs transition-all duration-300 shadow-sm",
               hasCheckedIn
-                ? "bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/20 cursor-default"
-                : "bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 hover:from-orange-600 hover:to-amber-600 text-white shadow-orange-500/20 active:scale-95 cursor-pointer"
+                ? "bg-[#1D4ED8]/15 text-[#1D4ED8] dark:text-[#38BDF8] border border-[#1D4ED8]/30 hover:bg-[#1D4ED8]/20 cursor-default"
+                : "bg-gradient-to-r from-[#FF8A45] via-amber-500 to-orange-600 hover:from-orange-600 hover:to-[#FF8A45] text-white shadow-orange-500/20 active:scale-95 cursor-pointer"
             )}
           >
             {hasCheckedIn ? (
               <>
-                <CheckCircle2 className="h-3.5 w-3.5 mr-1.5 text-emerald-500" />
+                <CheckCircle2 className="h-3.5 w-3.5 mr-1.5 text-[#00A6FB]" />
                 Streak Maintained Today
               </>
             ) : (

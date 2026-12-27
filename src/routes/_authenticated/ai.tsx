@@ -18,6 +18,10 @@ import {
   FolderPlus,
   Folder,
   FolderInput,
+  Search,
+  Tag,
+  Pencil,
+  MoreVertical,
 } from "lucide-react";
 import { ChatGptBadgeLogo } from "@/components/icons/BrandIcons";
 import ReactMarkdown from "react-markdown";
@@ -86,6 +90,8 @@ type TutorOrgState = {
   pinnedIds: string[];
   folders: ChatFolder[];
   folderMap: Record<string, string>;
+  tagMap: Record<string, string[]>;
+  renameMap: Record<string, string>;
 };
 
 const MODELS = [
@@ -173,13 +179,26 @@ function AIPage() {
   const [credits, setCredits] = useState<number | null>(null);
   const [creditLimitModalOpen, setCreditLimitModalOpen] = useState(false);
   const [activeFolderFilter, setActiveFolderFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeKeywordFilter, setActiveKeywordFilter] = useState<string | null>(null);
   const [newFolderName, setNewFolderName] = useState("");
   const [showNewFolderInput, setShowNewFolderInput] = useState(false);
   const [moveMenuConvoId, setMoveMenuConvoId] = useState<string | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    convoId: string;
+  } | null>(null);
+  const [renamingConvoId, setRenamingConvoId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [taggingConvoId, setTaggingConvoId] = useState<string | null>(null);
+  const [tagDraft, setTagDraft] = useState("");
   const [orgState, setOrgState] = useState<TutorOrgState>({
     pinnedIds: [],
     folders: [],
     folderMap: {},
+    tagMap: {},
+    renameMap: {},
   });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -196,10 +215,23 @@ function AIPage() {
           pinnedIds: Array.isArray(parsed.pinnedIds) ? parsed.pinnedIds : [],
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           folderMap: parsed.folderMap && typeof parsed.folderMap === "object" ? parsed.folderMap : {},
+          tagMap: parsed.tagMap && typeof parsed.tagMap === "object" ? parsed.tagMap : {},
+          renameMap: parsed.renameMap && typeof parsed.renameMap === "object" ? parsed.renameMap : {},
         });
       }
     } catch {}
   }, [orgStorageKey]);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    window.addEventListener("click", close);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      window.removeEventListener("click", close);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [contextMenu]);
 
   const persistOrg = (updater: (prev: TutorOrgState) => TutorOrgState) => {
     setOrgState((prev) => {
@@ -212,6 +244,63 @@ function AIPage() {
       return next;
     });
   };
+
+  const getDisplayTitle = (c: Conversation) =>
+    orgState.renameMap[c.id] || c.title || `Chat ${c.id.slice(0, 6)}`;
+
+  const saveRenameChat = async (convoId: string) => {
+    const clean = renameDraft.trim();
+    if (!clean) {
+      setRenamingConvoId(null);
+      return;
+    }
+    persistOrg((prev) => ({
+      ...prev,
+      renameMap: { ...prev.renameMap, [convoId]: clean },
+    }));
+    setConversations((prev) => prev.map((c) => (c.id === convoId ? { ...c, title: clean } : c)));
+    setRenamingConvoId(null);
+    if (user) {
+      await supabase
+        .from("chat_conversations")
+        .update({ title: clean })
+        .eq("id", convoId)
+        .eq("user_id", user.id);
+    }
+    toast.success("Chat renamed");
+  };
+
+  const addKeywordTag = (convoId: string, rawTag?: string) => {
+    const clean = (rawTag ?? tagDraft).trim().toLowerCase().replace(/^#/, "");
+    if (!clean) return;
+    persistOrg((prev) => {
+      const cur = prev.tagMap[convoId] ?? [];
+      if (cur.includes(clean)) return prev;
+      return {
+        ...prev,
+        tagMap: { ...prev.tagMap, [convoId]: [...cur, clean] },
+      };
+    });
+    setTagDraft("");
+    setTaggingConvoId(null);
+    toast.success(`Added keyword #${clean}`);
+  };
+
+  const removeKeywordTag = (convoId: string, tag: string) => {
+    persistOrg((prev) => ({
+      ...prev,
+      tagMap: {
+        ...prev.tagMap,
+        [convoId]: (prev.tagMap[convoId] ?? []).filter((t) => t !== tag),
+      },
+    }));
+  };
+
+  const allKeywords = useMemo(() => {
+    const set = new Set<string>();
+    Object.values(orgState.tagMap).forEach((arr) => arr.forEach((t) => set.add(t)));
+    return Array.from(set).sort();
+  }, [orgState.tagMap]);
 
   const togglePinChat = (id: string) => {
     const isPinned = orgState.pinnedIds.includes(id);
@@ -269,10 +358,26 @@ function AIPage() {
   };
 
   const visibleConversations = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     const list = conversations.filter((c) => {
-      if (activeFolderFilter === "all") return true;
-      if (activeFolderFilter === "pinned") return orgState.pinnedIds.includes(c.id);
-      return orgState.folderMap[c.id] === activeFolderFilter;
+      if (activeFolderFilter === "pinned" && !orgState.pinnedIds.includes(c.id)) return false;
+      if (
+        activeFolderFilter !== "all" &&
+        activeFolderFilter !== "pinned" &&
+        orgState.folderMap[c.id] !== activeFolderFilter
+      ) {
+        return false;
+      }
+      const tags = orgState.tagMap[c.id] ?? [];
+      if (activeKeywordFilter && !tags.includes(activeKeywordFilter)) return false;
+      if (q) {
+        const title = getDisplayTitle(c).toLowerCase();
+        const folderName =
+          orgState.folders.find((f) => f.id === orgState.folderMap[c.id])?.name.toLowerCase() ?? "";
+        const tagMatch = tags.some((t) => t.includes(q));
+        if (!title.includes(q) && !folderName.includes(q) && !tagMatch) return false;
+      }
+      return true;
     });
     return [...list].sort((a, b) => {
       const ap = orgState.pinnedIds.includes(a.id) ? 1 : 0;
@@ -280,7 +385,7 @@ function AIPage() {
       if (ap !== bp) return bp - ap;
       return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
     });
-  }, [conversations, activeFolderFilter, orgState]);
+  }, [conversations, activeFolderFilter, activeKeywordFilter, searchQuery, orgState]);
 
   const loadCredits = async () => {
     if (!user) return;
@@ -738,6 +843,26 @@ function AIPage() {
               </Button>
             </div>
 
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search chats & keywords..."
+                className="w-full h-8 rounded-lg border border-input bg-background pl-8 pr-7 text-xs focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/40"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+
             {showNewFolderInput && (
               <div className="flex items-center gap-1.5 pt-1">
                 <input
@@ -809,6 +934,31 @@ function AIPage() {
               ))}
             </div>
 
+            {allKeywords.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                <Tag className="h-3 w-3 text-[#00A6FB] shrink-0" />
+                {allKeywords.map((kw) => (
+                  <button
+                    key={kw}
+                    type="button"
+                    onClick={() => setActiveKeywordFilter((cur) => (cur === kw ? null : kw))}
+                    className={cn(
+                      "px-1.5 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors",
+                      activeKeywordFilter === kw
+                        ? "bg-[#00A6FB] text-white"
+                        : "bg-[#1D4ED8]/10 text-[#1D4ED8] dark:text-[#38BDF8] hover:bg-[#1D4ED8]/20",
+                    )}
+                  >
+                    #{kw}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <p className="text-[10px] text-muted-foreground px-0.5">
+              Tip: Right-click any chat to pin, add keywords, move folders, or delete.
+            </p>
+
             {conversations.length > 0 && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
@@ -853,14 +1003,25 @@ function AIPage() {
                   const isPinned = orgState.pinnedIds.includes(c.id);
                   const folderId = orgState.folderMap[c.id];
                   const folderObj = orgState.folders.find((f) => f.id === folderId);
+                  const tags = orgState.tagMap[c.id] ?? [];
+                  const displayTitle = getDisplayTitle(c);
                   return (
                     <div key={c.id} className="space-y-1">
                       <div
                         className={cn(
                           "group flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs cursor-pointer transition-colors hover:bg-accent",
-                          activeId === c.id && "bg-[#1D4ED8]/12 text-[#1E40AF] dark:text-emerald-300 font-semibold",
+                          activeId === c.id && "bg-[#1D4ED8]/12 text-[#1D4ED8] dark:text-[#38BDF8] font-semibold",
                         )}
                         onClick={() => void selectConversation(c.id)}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setContextMenu({
+                            x: Math.min(e.clientX, window.innerWidth - 220),
+                            y: Math.min(e.clientY, window.innerHeight - 260),
+                            convoId: c.id,
+                          });
+                        }}
                       >
                         {isPinned ? (
                           <Pin className="h-3.5 w-3.5 shrink-0 text-[#FF8A45]" />
@@ -868,11 +1029,47 @@ function AIPage() {
                           <MessageSquare className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                         )}
                         <div className="min-w-0 flex-1">
-                          <span className="truncate block">{c.title}</span>
-                          {folderObj && (
-                            <span className="text-[10px] text-muted-foreground inline-flex items-center gap-0.5">
-                              <Folder className="h-2.5 w-2.5" /> {folderObj.name}
-                            </span>
+                          {renamingConvoId === c.id ? (
+                            <input
+                              autoFocus
+                              value={renameDraft}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={(e) => setRenameDraft(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") void saveRenameChat(c.id);
+                                if (e.key === "Escape") setRenamingConvoId(null);
+                              }}
+                              onBlur={() => void saveRenameChat(c.id)}
+                              className="w-full h-6 rounded border border-[#1D4ED8] bg-background px-1.5 text-xs"
+                            />
+                          ) : (
+                            <span className="truncate block">{displayTitle}</span>
+                          )}
+                          {(folderObj || tags.length > 0) && (
+                            <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                              {folderObj && (
+                                <span className="text-[10px] text-muted-foreground inline-flex items-center gap-0.5">
+                                  <Folder className="h-2.5 w-2.5" /> {folderObj.name}
+                                </span>
+                              )}
+                              {tags.map((kw) => (
+                                <span
+                                  key={kw}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-0.5 px-1 rounded bg-[#1D4ED8]/10 text-[#1D4ED8] dark:text-[#38BDF8] text-[9px] font-mono"
+                                >
+                                  #{kw}
+                                  <button
+                                    type="button"
+                                    onClick={() => removeKeywordTag(c.id, kw)}
+                                    aria-label={`Remove keyword ${kw}`}
+                                    className="hover:text-destructive"
+                                  >
+                                    ×
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
                           )}
                         </div>
                         <div className="flex items-center gap-0.5 shrink-0">
@@ -880,47 +1077,44 @@ function AIPage() {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              togglePinChat(c.id);
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              setContextMenu({
+                                x: Math.min(rect.left, window.innerWidth - 220),
+                                y: Math.min(rect.bottom + 4, window.innerHeight - 260),
+                                convoId: c.id,
+                              });
                             }}
-                            title={isPinned ? "Unpin chat" : "Pin chat"}
-                            aria-label={isPinned ? "Unpin chat" : "Pin chat"}
-                            className={cn(
-                              "p-1 rounded hover:bg-background cursor-pointer",
-                              isPinned
-                                ? "text-[#FF8A45]"
-                                : "opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground",
-                            )}
+                            title="Chat options (Pin, Move, Keywords, Rename, Delete)"
+                            aria-label="Chat options"
+                            className="p-1 rounded hover:bg-background text-muted-foreground hover:text-foreground cursor-pointer"
                           >
-                            {isPinned ? <PinOff className="h-3 w-3" /> : <Pin className="h-3 w-3" />}
-                          </button>
-                          {orgState.folders.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setMoveMenuConvoId((cur) => (cur === c.id ? null : c.id));
-                              }}
-                              title="Move to folder"
-                              aria-label="Move conversation to folder"
-                              className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-background text-muted-foreground hover:text-[#1D4ED8] cursor-pointer"
-                            >
-                              <FolderInput className="h-3 w-3" />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void deleteConversation(c.id);
-                            }}
-                            title="Delete conversation"
-                            aria-label="Delete conversation"
-                            className="opacity-70 group-hover:opacity-100 p-1 rounded hover:bg-background text-muted-foreground hover:text-destructive cursor-pointer"
-                          >
-                            <Trash2 className="h-3 w-3" />
+                            <MoreVertical className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
+                      {taggingConvoId === c.id && (
+                        <div className="ml-4 flex items-center gap-1 rounded-lg border bg-card p-1.5 shadow-sm">
+                          <input
+                            autoFocus
+                            value={tagDraft}
+                            onChange={(e) => setTagDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") addKeywordTag(c.id);
+                              if (e.key === "Escape") setTaggingConvoId(null);
+                            }}
+                            placeholder="Keyword (e.g. react, exam)"
+                            className="flex-1 h-6 rounded border px-1.5 text-[11px] bg-background"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => addKeywordTag(c.id)}
+                            className="h-6 px-2 text-[10px] bg-[#1D4ED8] text-white"
+                          >
+                            Add
+                          </Button>
+                        </div>
+                      )}
                       {moveMenuConvoId === c.id && (
                         <div className="ml-4 rounded-lg border bg-card p-1.5 shadow-sm flex flex-wrap gap-1">
                           {orgState.folders.map((fld) => (
@@ -974,7 +1168,7 @@ function AIPage() {
                       ? "border-destructive/40 bg-destructive/10 text-destructive"
                       : credits < 50
                         ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+                        : "border-[#00A6FB]/35 bg-[#1D4ED8]/10 text-[#1D4ED8] dark:text-[#38BDF8]",
                 )}
                 title="AI credits remaining (free 500 / account)"
               >
@@ -1225,6 +1419,87 @@ function AIPage() {
           </div>
         </div>
       </div>
+
+      {/* Right-Click / Three-Dot Floating Context Menu */}
+      {contextMenu && (() => {
+        const target = conversations.find((c) => c.id === contextMenu.convoId);
+        if (!target) return null;
+        const isPinned = orgState.pinnedIds.includes(target.id);
+        return (
+          <div
+            className="fixed z-50 w-52 rounded-xl border border-[#1D4ED8]/25 bg-popover text-popover-foreground shadow-xl p-1.5 space-y-0.5 text-xs"
+            style={{ left: contextMenu.x, top: contextMenu.y }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setRenamingConvoId(target.id);
+                setRenameDraft(getDisplayTitle(target));
+                setContextMenu(null);
+              }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-accent text-left cursor-pointer"
+            >
+              <Pencil className="h-3.5 w-3.5 text-[#1D4ED8]" /> Rename Chat
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                togglePinChat(target.id);
+                setContextMenu(null);
+              }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-accent text-left cursor-pointer"
+            >
+              {isPinned ? (
+                <>
+                  <PinOff className="h-3.5 w-3.5 text-[#FF8A45]" /> Unpin Chat
+                </>
+              ) : (
+                <>
+                  <Pin className="h-3.5 w-3.5 text-[#FF8A45]" /> Pin to Top
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTaggingConvoId(target.id);
+                setTagDraft("");
+                setContextMenu(null);
+              }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-accent text-left cursor-pointer"
+            >
+              <Tag className="h-3.5 w-3.5 text-[#00A6FB]" /> Add Keyword Tag
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (orgState.folders.length === 0) {
+                  setShowNewFolderInput(true);
+                  toast.info("Create a folder first using the sidebar + folder button");
+                } else {
+                  setMoveMenuConvoId(target.id);
+                }
+                setContextMenu(null);
+              }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-accent text-left cursor-pointer"
+            >
+              <FolderInput className="h-3.5 w-3.5 text-[#1D4ED8]" /> Move to Folder
+            </button>
+            <div className="my-1 border-t border-border/60" />
+            <button
+              type="button"
+              onClick={() => {
+                setContextMenu(null);
+                void deleteConversation(target.id);
+              }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-destructive/10 text-destructive text-left cursor-pointer font-medium"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Delete Chat
+            </button>
+          </div>
+        );
+      })()}
     </AppShell>
   );
 }

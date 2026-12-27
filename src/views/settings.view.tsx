@@ -620,12 +620,18 @@ export default function SettingsPage() {
   }
 
   const currentCartoonUrl = buildCartoonUrl();
-  const [previewNonce, setPreviewNonce] = useState(0);
+  const buildSwatchUrl = (overrides: any) =>
+    buildCartoonUrl({
+      seed: "LearnifyPreview",
+      skinColor: "ffdbb4",
+      hairColor: "4a3728",
+      clothingColor: "3c4f76",
+      avatarBackgroundColor: "transparent",
+      profileBorder: "none",
+      ...overrides,
+    });
   useEffect(() => {
     setAvatarPreviewError(false);
-  }, [currentCartoonUrl]);
-  useEffect(() => {
-    setPreviewNonce((n) => n + 1);
   }, [currentCartoonUrl]);
   const doSaveField = useServerFn(saveProfileField);
   const doCheckUsername = useServerFn(checkUsernameAvailability);
@@ -636,6 +642,7 @@ export default function SettingsPage() {
     setSavingCartoon(true);
     try {
       await doSaveField({ data: { field: "avatar_url", value: currentCartoonUrl } });
+      await supabase.auth.updateUser({ data: { avatar_url: currentCartoonUrl } }).catch(() => {});
       setAvatarSignedUrl(currentCartoonUrl);
       const borderMatch = currentCartoonUrl.match(/[?&]profile_border=([^&]+)/);
       if (borderMatch) setProfileBorder(decodeURIComponent(borderMatch[1]));
@@ -1750,25 +1757,30 @@ export default function SettingsPage() {
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-6 py-4">
                     {/* Left Column: Live Preview & Style Selector */}
                     <div className="md:col-span-5 flex flex-col items-center gap-4 bg-muted/30 p-4 rounded-xl border">
-                      {/* Live Preview */}
-                      <Avatar
+                      {/* Live Preview using stable <img> so Radix doesn't hide during every feature edit */}
+                      <div
                         className={cn(
-                          "h-40 w-40 border-4 border-card shadow-lg shrink-0",
+                          "h-40 w-40 rounded-full border-4 border-card shadow-lg shrink-0 overflow-hidden bg-slate-100 dark:bg-slate-900 flex items-center justify-center relative",
                           getProfileBorderClass(currentCartoonUrl),
                         )}
                       >
                         {avatarPreviewError ? (
-                          <AvatarFallback className="text-4xl bg-gradient-to-br from-purple-500 to-indigo-600 text-white">
+                          <div className="text-4xl font-bold bg-gradient-to-br from-[#0A1128] to-[#1D4ED8] text-white w-full h-full flex items-center justify-center">
                             {(seed || "L").charAt(0).toUpperCase()}
-                          </AvatarFallback>
+                          </div>
                         ) : (
-                          <AvatarImage
-                            key={`avatar-${previewNonce}`}
+                          <img
                             src={currentCartoonUrl}
+                            alt="Character live preview"
+                            className="w-full h-full object-contain transition-opacity duration-150"
+                            onLoad={() => setAvatarPreviewError(false)}
                             onError={() => setAvatarPreviewError(true)}
                           />
                         )}
-                      </Avatar>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground text-center">
+                        Live preview updates as you click options on the right
+                      </p>
 
                       <div className="w-full space-y-3">
                         {/* Character Style Selection */}
@@ -2099,7 +2111,7 @@ export default function SettingsPage() {
                                   >
                                     <div className="w-full aspect-square bg-muted/50 rounded-lg overflow-hidden flex items-center justify-center">
                                       <img
-                                        src={buildCartoonUrl({
+                                        src={buildSwatchUrl({
                                           eyebrowsStyle: eb.id,
                                           ...(selectedStyle === "avataaars"
                                             ? { hairStyle: "noHair" }
@@ -2150,7 +2162,7 @@ export default function SettingsPage() {
                                 >
                                   <div className="w-full aspect-square bg-muted/50 rounded-lg overflow-hidden flex items-center justify-center">
                                     <img
-                                      src={buildCartoonUrl({
+                                      src={buildSwatchUrl({
                                         eyesStyle: eye.id,
                                         ...(selectedStyle === "avataaars"
                                           ? { hairStyle: "noHair" }
@@ -2199,7 +2211,7 @@ export default function SettingsPage() {
                                   >
                                     <div className="w-full aspect-square bg-muted/50 rounded-lg overflow-hidden flex items-center justify-center">
                                       <img
-                                        src={buildCartoonUrl({ noseStyle: n.id })}
+                                        src={buildSwatchUrl({ noseStyle: n.id })}
                                         className="w-full h-full object-cover scale-[3] translate-y-1"
                                         alt={n.label}
                                         loading="lazy"
@@ -2245,7 +2257,7 @@ export default function SettingsPage() {
                                 >
                                   <div className="w-full aspect-square bg-muted/50 rounded-lg overflow-hidden flex items-center justify-center">
                                     <img
-                                      src={buildCartoonUrl({
+                                      src={buildSwatchUrl({
                                         mouthStyle: m.id,
                                         ...(selectedStyle === "avataaars"
                                           ? { hairStyle: "noHair" }
@@ -2308,7 +2320,7 @@ export default function SettingsPage() {
                                   >
                                     <div className="w-full aspect-square bg-muted/50 rounded-lg overflow-hidden flex items-center justify-center">
                                       <img
-                                        src={buildCartoonUrl({
+                                        src={buildSwatchUrl({
                                           accessoriesStyle: acc.id,
                                           ...(selectedStyle === "avataaars"
                                             ? { hairStyle: "noHair" }
@@ -2367,7 +2379,7 @@ export default function SettingsPage() {
                                   >
                                     <div className="w-full aspect-square bg-muted/50 rounded-lg overflow-hidden flex items-center justify-center">
                                       <img
-                                        src={buildCartoonUrl({
+                                        src={buildSwatchUrl({
                                           clothingStyle: c.id,
                                           ...(selectedStyle === "avataaars"
                                             ? { hairStyle: "noHair" }
@@ -2520,7 +2532,7 @@ export default function SettingsPage() {
                       <Button
                         onClick={saveCartoonAvatar}
                         disabled={savingCartoon}
-                        className="text-xs h-9"
+                        className="text-xs h-9 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
                       >
                         {savingCartoon ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
                         Use Character Avatar

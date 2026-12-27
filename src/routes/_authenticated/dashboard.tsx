@@ -64,7 +64,7 @@ function DashboardPage() {
     const lastLog = localStorage.getItem("last_daily_log");
     if (lastLog === today) return;
     localStorage.setItem("last_daily_log", today);
-    logDailyFn({ data: { actions_count: 1, xp_earned: 10, notes: "Dashboard visit" } }).catch(
+    logDailyFn({ data: { actions_count: 1, xp_earned: 0, notes: "Dashboard visit" } }).catch(
       () => {},
     );
   }, [user, logDailyFn]);
@@ -211,14 +211,14 @@ function DashboardPage() {
       <div className="px-4 sm:px-6 lg:px-10 py-8 max-w-6xl">
         <div className="flex flex-col lg:flex-row items-start gap-6 mb-8">
           {/* Resume Learning Hero */}
-          <div className="flex-1 w-full bg-gradient-to-br from-[#0A1128] via-[#1c5229] to-[#1E40AF] text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-[#1D4ED8]/45 relative overflow-hidden group">
-            <div className="absolute inset-0 bg-gradient-to-r from-[#1D4ED8]/20 via-transparent to-[#FF8A45]/10 transition-opacity group-hover:opacity-100 opacity-70 pointer-events-none" />
+          <div className="flex-1 w-full bg-gradient-to-br from-[#0A1128] via-[#1E3A8A] to-[#1D4ED8] text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-[#00A6FB]/35 relative overflow-hidden group">
+            <div className="absolute inset-0 bg-gradient-to-r from-[#00A6FB]/15 via-transparent to-[#FF8A45]/12 transition-opacity group-hover:opacity-100 opacity-75 pointer-events-none" />
             <div className="relative z-10 flex flex-col justify-between gap-5">
               <div>
                 <h1 className="text-2xl sm:text-4xl font-display font-bold tracking-tight mb-1.5 text-white">
                   {greetingText}
                 </h1>
-                <p className="text-emerald-100/85 font-medium text-sm sm:text-base">
+                <p className="text-[#DBEAFE]/90 font-medium text-sm sm:text-base">
                   Ready to crush your goals today?
                 </p>
               </div>
@@ -226,27 +226,27 @@ function DashboardPage() {
               {/* Daily Momentum & Focus Metrics */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-1">
                 <div className="bg-white/8 border border-white/15 rounded-2xl p-3.5 backdrop-blur-sm">
-                  <span className="text-[11px] font-semibold text-emerald-200 uppercase tracking-wider block">Daily Target</span>
+                  <span className="text-[11px] font-semibold text-[#7DD3FC] uppercase tracking-wider block">Daily Target</span>
                   <div className="flex items-center gap-1.5 mt-1">
-                    <Target className="h-4 w-4 text-emerald-300 shrink-0" />
+                    <Target className="h-4 w-4 text-[#00A6FB] shrink-0" />
                     <span className="font-display font-bold text-lg text-white">1 Lesson</span>
                   </div>
-                  <span className="text-[11px] text-emerald-100/70 mt-0.5 block">~15 mins study</span>
+                  <span className="text-[11px] text-[#DBEAFE]/75 mt-0.5 block">~15 mins study</span>
                 </div>
 
                 <div className="bg-white/8 border border-white/15 rounded-2xl p-3.5 backdrop-blur-sm">
-                  <span className="text-[11px] font-semibold text-emerald-200 uppercase tracking-wider block">Total Earned</span>
+                  <span className="text-[11px] font-semibold text-[#7DD3FC] uppercase tracking-wider block">Total Earned</span>
                   <div className="flex items-center gap-1.5 mt-1">
                     <Sparkles className="h-4 w-4 text-[#FF8A45] shrink-0" />
                     <span className="font-display font-bold text-lg text-white">
                       {(profileQ.data?.xp ?? 0).toLocaleString()} XP
                     </span>
                   </div>
-                  <span className="text-[11px] text-emerald-100/70 mt-0.5 block">Keep leveling up</span>
+                  <span className="text-[11px] text-[#DBEAFE]/75 mt-0.5 block">Keep leveling up</span>
                 </div>
 
                 <div className="bg-white/8 border border-white/15 rounded-2xl p-3.5 backdrop-blur-sm">
-                  <span className="text-[11px] font-semibold text-emerald-200 uppercase tracking-wider block">Active Streak</span>
+                  <span className="text-[11px] font-semibold text-[#7DD3FC] uppercase tracking-wider block">Active Streak</span>
                   <div className="flex items-center gap-1.5 mt-1">
                     <Flame className="h-4 w-4 text-[#FF8A45] fill-[#FF8A45] shrink-0" />
                     <span className="font-display font-bold text-lg text-white">
@@ -254,7 +254,7 @@ function DashboardPage() {
                       {(profileQ.data?.current_streak ?? 1) === 1 ? "Day" : "Days"}
                     </span>
                   </div>
-                  <span className="text-[11px] text-emerald-100/70 mt-0.5 block">Flame maintained</span>
+                  <span className="text-[11px] text-[#DBEAFE]/75 mt-0.5 block">Flame maintained</span>
                 </div>
               </div>
 
@@ -262,7 +262,7 @@ function DashboardPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Link to="/courses" className="inline-block">
                   <Button size="sm" variant="outline" className="rounded-full text-xs bg-white/10 border-white/20 text-white hover:bg-white/20 h-8 px-3.5 cursor-pointer">
-                    <BookOpen className="h-3.5 w-3.5 mr-1.5 text-emerald-200" /> All Courses
+                    <BookOpen className="h-3.5 w-3.5 mr-1.5 text-[#00A6FB]" /> All Courses
                   </Button>
                 </Link>
                 <Link to="/interview" className="inline-block">
@@ -277,14 +277,14 @@ function DashboardPage() {
                 </Link>
                 <Link to="/career-studio" className="inline-block">
                   <Button size="sm" variant="outline" className="rounded-full text-xs bg-white/10 border-white/20 text-white hover:bg-white/20 h-8 px-3.5 cursor-pointer">
-                    <Target className="h-3.5 w-3.5 mr-1.5 text-emerald-300" /> Career Studio
+                    <Target className="h-3.5 w-3.5 mr-1.5 text-[#38BDF8]" /> Career Studio
                   </Button>
                 </Link>
               </div>
 
               {latestCourse ? (
-                <div className="bg-black/25 backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-white/15 mt-1">
-                  <div className="text-[11px] font-bold uppercase tracking-widest mb-2.5 text-emerald-200 flex items-center gap-2">
+                <div className="bg-[#0A1128]/55 backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-[#00A6FB]/25 mt-1">
+                  <div className="text-[11px] font-bold uppercase tracking-widest mb-2.5 text-[#7DD3FC] flex items-center gap-2">
                     <Sparkles className="h-3.5 w-3.5 text-[#FF8A45] animate-pulse" /> Resume
                     Learning
                   </div>
@@ -300,7 +300,7 @@ function DashboardPage() {
                             style={{ width: `${latestCourse.progress_pct}%` }}
                           />
                         </div>
-                        <span className="text-sm font-semibold text-emerald-100">
+                        <span className="text-sm font-semibold text-[#DBEAFE]">
                           {latestCourse.progress_pct}%
                         </span>
                       </div>
@@ -311,7 +311,7 @@ function DashboardPage() {
                     >
                       <Button
                         variant="secondary"
-                        className="rounded-full shadow-lg gap-2 text-[#0A1128] font-bold bg-white hover:bg-emerald-50 w-full sm:w-auto hover:scale-105 transition duration-200 cursor-pointer"
+                        className="rounded-full shadow-lg gap-2 text-[#0A1128] font-bold bg-white hover:bg-[#EFF6FF] w-full sm:w-auto hover:scale-105 transition duration-200 cursor-pointer"
                       >
                         <PlayCircle className="h-4 w-4 text-[#1D4ED8]" /> Continue
                       </Button>

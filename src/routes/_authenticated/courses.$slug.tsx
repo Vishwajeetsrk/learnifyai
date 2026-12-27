@@ -43,6 +43,8 @@ import {
   GraduationCap,
   Zap,
   BookOpen,
+  Eye,
+  Pencil,
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -104,6 +106,7 @@ import {
 } from "@/lib/course-player";
 import { VisualLearningPanel } from "@/components/visual-learning/VisualLearningPanel";
 import { ScrimbaWorkspace } from "@/components/courses/ScrimbaWorkspace";
+import { EngravedCertificateTemplate } from "@/components/certificate/EngravedCertificateTemplate";
 
 type CourseTab = "notes" | "summary" | "doubt" | "exercise" | "playground" | "visual";
 const VALID_TABS: CourseTab[] = ["notes", "summary", "doubt", "exercise", "playground", "visual"];
@@ -329,6 +332,20 @@ function CourseDetail() {
   const creatorId = course?.created_by;
   const isCreator = !!user && creatorId === user.id;
   const canManageCertTemplate = !!user && (isAdmin || isCreator);
+  const [certPreviewOpen, setCertPreviewOpen] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
+  const [tplDraft, setTplDraft] = useState<{
+    id?: string;
+    name: string;
+    title_text: string;
+    subtitle: string;
+    signatory_name: string;
+    signatory_title: string;
+    bg_color: string;
+    accent_color: string;
+    accent_color_2: string;
+    text_color: string;
+  } | null>(null);
 
   const certTemplatesQuery = useQuery({
     enabled: canManageCertTemplate,
@@ -367,6 +384,99 @@ function CourseDetail() {
     } else {
       toast.success("Certificate template updated");
       qc.invalidateQueries({ queryKey: ["course", slug] });
+    }
+  };
+
+  const openFullCertPreview = () => {
+    const selectedId = (course as any)?.certificate_template_id ?? "";
+    const list = certTemplatesQuery.data ?? [];
+    const activeTpl =
+      list.find((t: any) => t.id === selectedId) ||
+      list.find((t: any) => t.is_default) ||
+      list[0];
+    setTplDraft(
+      activeTpl
+        ? {
+            id: activeTpl.id,
+            name: activeTpl.name || "Learnify Official Certificate",
+            title_text: activeTpl.title_text || "Certificate of Completion",
+            subtitle: activeTpl.subtitle || course?.title || "Verified Technical Mastery",
+            signatory_name: activeTpl.signatory_name || course?.instructor || "Learnify AI",
+            signatory_title: activeTpl.signatory_title || "Principal & Academic Director",
+            bg_color: activeTpl.bg_color || "#F8FAFC",
+            accent_color: activeTpl.accent_color || "#1D4ED8",
+            accent_color_2: activeTpl.accent_color_2 || "#FF8A45",
+            text_color: activeTpl.text_color || "#0A1128",
+          }
+        : {
+            name: "Default Platform Certificate",
+            title_text: "Certificate of Completion",
+            subtitle: course?.title || "Verified Technical Mastery",
+            signatory_name: course?.instructor || "Learnify AI",
+            signatory_title: "Academic Director",
+            bg_color: "#F8FAFC",
+            accent_color: "#1D4ED8",
+            accent_color_2: "#FF8A45",
+            text_color: "#0A1128",
+          },
+    );
+    setCertPreviewOpen(true);
+  };
+
+  const saveCertTemplateDraft = async () => {
+    if (!tplDraft || !user) return;
+    if (!canManageCertTemplate) return;
+    setSavingTemplate(true);
+    try {
+      if (tplDraft.id) {
+        let q = supabase
+          .from("certificate_templates")
+          .update({
+            name: tplDraft.name.trim() || "Certificate Template",
+            title_text: tplDraft.title_text.trim(),
+            subtitle: tplDraft.subtitle.trim(),
+            signatory_name: tplDraft.signatory_name.trim(),
+            signatory_title: tplDraft.signatory_title.trim(),
+            bg_color: tplDraft.bg_color,
+            accent_color: tplDraft.accent_color,
+            accent_color_2: tplDraft.accent_color_2,
+            text_color: tplDraft.text_color,
+          } as any)
+          .eq("id", tplDraft.id);
+        if (!isAdmin) q = q.eq("created_by", user.id);
+        const { error } = await q;
+        if (error) throw error;
+        toast.success("Certificate template updated live!");
+      } else {
+        const { data: created, error } = await supabase
+          .from("certificate_templates")
+          .insert({
+            name: tplDraft.name.trim() || `${course?.title || "Custom"} Certificate`,
+            title_text: tplDraft.title_text.trim(),
+            subtitle: tplDraft.subtitle.trim(),
+            signatory_name: tplDraft.signatory_name.trim(),
+            signatory_title: tplDraft.signatory_title.trim(),
+            bg_color: tplDraft.bg_color,
+            accent_color: tplDraft.accent_color,
+            accent_color_2: tplDraft.accent_color_2,
+            text_color: tplDraft.text_color,
+            created_by: user.id,
+          } as any)
+          .select("id")
+          .single();
+        if (error) throw error;
+        if (created?.id) {
+          await updateCourseTemplate(created.id);
+          setTplDraft((d) => (d ? { ...d, id: created.id } : d));
+        }
+        toast.success("Created & assigned custom certificate template!");
+      }
+      qc.invalidateQueries({ queryKey: ["cert-templates-list"] });
+      qc.invalidateQueries({ queryKey: ["course", slug] });
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to save certificate template");
+    } finally {
+      setSavingTemplate(false);
     }
   };
 
@@ -876,13 +986,254 @@ function CourseDetail() {
               Keep Learning
             </Button>
             <Link to="/pricing" className="flex-1">
-              <Button className="rounded-xl w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-lg font-bold">
+              <Button className="rounded-xl w-full bg-gradient-to-r from-[#1D4ED8] to-[#00A6FB] text-white shadow-lg font-bold">
                 Upgrade Now
               </Button>
             </Link>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Full Interactive Certificate Preview & Admin/Creator Template Editor */}
+      {canManageCertTemplate && (
+        <Dialog open={certPreviewOpen} onOpenChange={setCertPreviewOpen}>
+          <DialogContent className="max-w-5xl max-h-[92vh] overflow-y-auto p-0 bg-card border-border rounded-2xl shadow-2xl">
+            <DialogHeader className="px-6 py-4 bg-gradient-to-r from-[#0A1128] via-[#1E40AF] to-[#1D4ED8] text-white sticky top-0 z-20">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <DialogTitle className="text-base sm:text-lg font-display font-bold flex items-center gap-2 text-white">
+                    <Award className="h-5 w-5 text-[#FF8A45]" />
+                    Full Certificate Preview &amp; Template Manager
+                  </DialogTitle>
+                  <DialogDescription className="text-xs text-[#DBEAFE]/90 mt-0.5">
+                    Preview the high-resolution engraved certificate, switch templates for this course, or edit branding live.
+                  </DialogDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <select
+                    aria-label="Switch course certificate template"
+                    className="h-8 rounded-lg border border-white/25 bg-[#0A1128] text-white px-2.5 text-xs cursor-pointer"
+                    value={(course as any)?.certificate_template_id ?? ""}
+                    onChange={(e) => {
+                      const nextId = e.target.value || null;
+                      void updateCourseTemplate(nextId);
+                      const found = (certTemplatesQuery.data ?? []).find((t: any) => t.id === nextId);
+                      if (found) {
+                        setTplDraft({
+                          id: found.id,
+                          name: found.name || "",
+                          title_text: found.title_text || "Certificate of Completion",
+                          subtitle: found.subtitle || course?.title || "",
+                          signatory_name: found.signatory_name || course?.instructor || "Learnify AI",
+                          signatory_title: found.signatory_title || "Academic Director",
+                          bg_color: found.bg_color || "#F8FAFC",
+                          accent_color: found.accent_color || "#1D4ED8",
+                          accent_color_2: found.accent_color_2 || "#FF8A45",
+                          text_color: found.text_color || "#0A1128",
+                        });
+                      }
+                    }}
+                  >
+                    <option value="">Default Platform Certificate (Automatic)</option>
+                    {(certTemplatesQuery.data ?? []).map((t: any) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} {t.is_default ? "(Default)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </DialogHeader>
+
+            <div className="p-5 sm:p-6 space-y-6">
+              {/* Custom Template Hero Banner + Interactive Engraved Preview */}
+              {tplDraft && (
+                <div
+                  className="rounded-2xl border-2 p-6 sm:p-8 shadow-md relative overflow-hidden"
+                  style={{
+                    background: tplDraft.bg_color || "#F8FAFC",
+                    color: tplDraft.text_color || "#0A1128",
+                    borderColor: tplDraft.accent_color || "#1D4ED8",
+                  }}
+                >
+                  <div
+                    className="absolute inset-2.5 rounded-xl border pointer-events-none"
+                    style={{ borderColor: `${tplDraft.accent_color || "#1D4ED8"}45` }}
+                  />
+                  <div className="relative z-10 text-center space-y-3 py-2">
+                    <div className="flex items-center justify-between text-xs font-bold uppercase tracking-widest opacity-80">
+                      <span
+                        className="px-2.5 py-1 rounded-full"
+                        style={{
+                          background: `${tplDraft.accent_color}18`,
+                          color: tplDraft.accent_color,
+                        }}
+                      >
+                        Learnify AI · Official Credential Preview
+                      </span>
+                      <span
+                        className="px-2.5 py-1 rounded-full text-white text-[10px]"
+                        style={{ background: tplDraft.accent_color_2 || "#FF8A45" }}
+                      >
+                        QR Verified
+                      </span>
+                    </div>
+                    <p
+                      className="text-sm sm:text-base font-bold uppercase tracking-[0.2em] pt-2"
+                      style={{ color: tplDraft.accent_color }}
+                    >
+                      {tplDraft.title_text || "Certificate of Completion"}
+                    </p>
+                    <h3 className="text-2xl sm:text-4xl font-display font-extrabold tracking-tight">
+                      Priya Sharma (Sample Learner)
+                    </h3>
+                    <p className="text-xs sm:text-sm opacity-80 max-w-xl mx-auto">
+                      For successfully completing <strong className="opacity-100">{course?.title}</strong> — {tplDraft.subtitle || "Verified Technical Mastery"}
+                    </p>
+                    <div className="pt-4 mt-4 border-t border-current/15 flex items-center justify-between text-xs max-w-lg mx-auto">
+                      <div className="text-left">
+                        <div className="font-bold">{tplDraft.signatory_name || "Learnify AI"}</div>
+                        <div className="text-[11px] opacity-70">{tplDraft.signatory_title || "Academic Director"}</div>
+                      </div>
+                      <div className="font-mono text-[11px] opacity-75">
+                        ID: LNF-2026-SAMPLE · 99.8%Verified
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Full Interactive Guilloche Rosette Specimen Preview */}
+              <div className="rounded-2xl border border-border/80 bg-muted/20 p-3 sm:p-4 overflow-hidden">
+                <div className="text-xs font-semibold text-muted-foreground mb-3 flex items-center justify-between">
+                  <span>High-Resolution Engraved Guilloche Specimen View</span>
+                  <Link
+                    to={isAdmin ? "/admin/content" : "/studio"}
+                    className="text-[#1D4ED8] hover:underline font-semibold"
+                  >
+                    Open Full Studio Designer →
+                  </Link>
+                </div>
+                <EngravedCertificateTemplate
+                  initialRecipientName="Priya Sharma (Sample Learner)"
+                  initialCourseTitle={course?.title || "Verified Course"}
+                  initialSignatoryName={tplDraft?.signatory_name || course?.instructor || "Vishwajeet"}
+                  initialSignatoryTitle={tplDraft?.signatory_title || "Director, Learnify AI"}
+                  initialTheme="learnify"
+                  allowCustomize={isAdmin}
+                  allowDownload={isAdmin}
+                  isDemo={true}
+                />
+              </div>
+
+              {/* Admin / Owner Quick Edit Controls */}
+              {tplDraft && (isAdmin || !tplDraft.id || certTemplatesQuery.data?.some((t: any) => t.id === tplDraft.id && t.created_by === user?.id)) && (
+                <div className="rounded-2xl border border-[#1D4ED8]/25 bg-[#1D4ED8]/[0.04] p-4 sm:p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-display font-bold text-sm flex items-center gap-2">
+                      <Pencil className="h-4 w-4 text-[#1D4ED8]" />
+                      Edit Template Details &amp; Colors
+                    </h4>
+                    <Badge variant="outline" className="text-[10px]">
+                      {tplDraft.id ? "Editing Saved Template" : "Creating New Custom Template"}
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                    <div className="space-y-1">
+                      <span className="font-semibold text-muted-foreground">Template Name</span>
+                      <Input
+                        value={tplDraft.name}
+                        onChange={(e) => setTplDraft({ ...tplDraft, name: e.target.value })}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="font-semibold text-muted-foreground">Certificate Heading</span>
+                      <Input
+                        value={tplDraft.title_text}
+                        onChange={(e) => setTplDraft({ ...tplDraft, title_text: e.target.value })}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="font-semibold text-muted-foreground">Subtitle</span>
+                      <Input
+                        value={tplDraft.subtitle}
+                        onChange={(e) => setTplDraft({ ...tplDraft, subtitle: e.target.value })}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="font-semibold text-muted-foreground">Signatory Name</span>
+                      <Input
+                        value={tplDraft.signatory_name}
+                        onChange={(e) => setTplDraft({ ...tplDraft, signatory_name: e.target.value })}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="font-semibold text-muted-foreground">Signatory Title</span>
+                      <Input
+                        value={tplDraft.signatory_title}
+                        onChange={(e) => setTplDraft({ ...tplDraft, signatory_title: e.target.value })}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="flex items-center gap-3 pt-4">
+                      <label className="flex items-center gap-1.5 text-[11px] font-medium">
+                        <input
+                          type="color"
+                          value={tplDraft.accent_color}
+                          onChange={(e) => setTplDraft({ ...tplDraft, accent_color: e.target.value })}
+                          className="h-7 w-7 rounded cursor-pointer border"
+                        />
+                        Accent
+                      </label>
+                      <label className="flex items-center gap-1.5 text-[11px] font-medium">
+                        <input
+                          type="color"
+                          value={tplDraft.bg_color}
+                          onChange={(e) => setTplDraft({ ...tplDraft, bg_color: e.target.value })}
+                          className="h-7 w-7 rounded cursor-pointer border"
+                        />
+                        Surface
+                      </label>
+                      <label className="flex items-center gap-1.5 text-[11px] font-medium">
+                        <input
+                          type="color"
+                          value={tplDraft.text_color}
+                          onChange={(e) => setTplDraft({ ...tplDraft, text_color: e.target.value })}
+                          className="h-7 w-7 rounded cursor-pointer border"
+                        />
+                        Ink
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <DialogFooter className="px-6 py-4 border-t border-border/60 flex items-center justify-between gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setCertPreviewOpen(false)}>
+                Close
+              </Button>
+              {tplDraft && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={savingTemplate}
+                  onClick={saveCertTemplateDraft}
+                  className="bg-[#1D4ED8] hover:bg-[#1E40AF] text-white gap-1.5"
+                >
+                  {savingTemplate && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {tplDraft.id ? "Save Template Changes" : "Save & Assign New Template"}
+                </Button>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {course && (
         <script
@@ -1006,7 +1357,7 @@ function CourseDetail() {
         {/* Enrollment CTA */}
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {isEnrolled ? (
-            <Badge className="bg-emerald-500 hover:bg-emerald-500 text-white">
+            <Badge className="bg-[#1D4ED8] hover:bg-[#1D4ED8] text-white">
               Enrolled · Continue learning
             </Badge>
           ) : isFree ? (
@@ -1035,14 +1386,23 @@ function CourseDetail() {
                   <Award className="h-4 w-4 text-[#1D4ED8]" /> Certificate Template
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#1D4ED8]/12 text-[#1E40AF] dark:text-emerald-300 uppercase tracking-wider font-bold">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#1D4ED8]/12 text-[#1D4ED8] dark:text-[#38BDF8] uppercase tracking-wider font-bold">
                     {isAdmin ? "Admin Access" : "Creator Mode"}
                   </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={openFullCertPreview}
+                    className="h-7 px-2.5 text-[11px] font-semibold gap-1 border-[#1D4ED8]/35 text-[#1D4ED8] dark:text-[#38BDF8] hover:bg-[#1D4ED8]/10 cursor-pointer"
+                  >
+                    <Eye className="h-3 w-3" /> Full Preview &amp; Edit
+                  </Button>
                   <Link
                     to={isAdmin ? "/admin/content" : "/studio"}
                     className="text-[11px] font-semibold text-[#1D4ED8] hover:underline"
                   >
-                    Edit Templates
+                    Studio Designer
                   </Link>
                 </div>
               </div>
@@ -1069,9 +1429,12 @@ function CourseDetail() {
 
                 return (
                   <div className="grid grid-cols-1 sm:grid-cols-[170px_1fr] gap-3 items-center">
-                    {/* Small Live Certificate Preview */}
-                    <div
-                      className="relative aspect-[1.42/1] w-full max-w-[200px] rounded-xl overflow-hidden shadow-sm border p-2.5 flex flex-col justify-between select-none"
+                    {/* Small Live Certificate Preview — Click for Full Preview */}
+                    <button
+                      type="button"
+                      onClick={openFullCertPreview}
+                      title="Click to open Full Certificate Preview & Edit"
+                      className="relative aspect-[1.42/1] w-full max-w-[200px] rounded-xl overflow-hidden shadow-sm border p-2.5 flex flex-col justify-between select-none text-left group/cert cursor-pointer hover:ring-2 hover:ring-[#1D4ED8]/50 transition-all"
                       style={{
                         background: bg,
                         color: ink,
@@ -1082,7 +1445,7 @@ function CourseDetail() {
                         className="absolute inset-1 rounded-lg border pointer-events-none"
                         style={{ borderColor: `${accent}55` }}
                       />
-                      <div className="relative flex items-center justify-between gap-1">
+                      <div className="relative flex items-center justify-between gap-1 w-full">
                         <span
                           className="text-[7px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded"
                           style={{ background: `${accent}18`, color: accent }}
@@ -1094,7 +1457,7 @@ function CourseDetail() {
                           style={{ background: accent2 }}
                         />
                       </div>
-                      <div className="relative text-center space-y-0.5 px-1">
+                      <div className="relative text-center space-y-0.5 px-1 w-full">
                         <p
                           className="text-[9px] font-bold uppercase tracking-wider truncate"
                           style={{ color: accent }}
@@ -1106,7 +1469,7 @@ function CourseDetail() {
                         </p>
                         <p className="text-[7.5px] opacity-75 truncate">{subTxt}</p>
                       </div>
-                      <div className="relative flex items-center justify-between text-[7px] opacity-80 pt-1 border-t border-current/15">
+                      <div className="relative flex items-center justify-between text-[7px] opacity-80 pt-1 border-t border-current/15 w-full">
                         <span className="truncate max-w-[85px] font-semibold">{sigName}</span>
                         <span
                           className="font-mono font-bold px-1 rounded"
@@ -1115,7 +1478,10 @@ function CourseDetail() {
                           QR
                         </span>
                       </div>
-                    </div>
+                      <span className="absolute inset-0 bg-[#0A1128]/50 opacity-0 group-hover/cert:opacity-100 transition-opacity flex items-center justify-center text-[10px] font-bold text-white gap-1">
+                        <Eye className="h-3.5 w-3.5" /> Full Preview
+                      </span>
+                    </button>
 
                     <div className="space-y-1.5 min-w-0">
                       <select
@@ -1191,7 +1557,7 @@ function CourseDetail() {
                   )}
                 </div>
                 {!hasPlayablePlayerVideo && isTechCourse && (
-                  <Badge variant="outline" className="bg-[#1D4ED8]/10 text-[#1E40AF] dark:text-emerald-300 border-[#1D4ED8]/30 text-xs font-mono">
+                  <Badge variant="outline" className="bg-[#1D4ED8]/10 text-[#1D4ED8] dark:text-[#38BDF8] border-[#1D4ED8]/30 text-xs font-mono">
                     <Sparkles className="h-3 w-3 mr-1 text-[#FF8A45]" />
                     Learnify AI (Watch &amp; Code)
                   </Badge>

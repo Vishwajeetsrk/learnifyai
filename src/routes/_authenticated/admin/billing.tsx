@@ -383,25 +383,46 @@ function BillingOSPage() {
     }
   }
 
-  async function handleSaveInvoiceEdit(e: React.FormEvent) {
+  async function handleSaveInvoiceEdit(e: React.FormEvent, openPreviewAfter = false) {
     e.preventDefault();
     if (!editingInvoice) return;
     setSavingInvoiceEdit(true);
     try {
-      await updateInvoiceContent({
-        data: {
-          id: editingInvoice.id,
-          invoice_number: editingInvoice.invoice_number,
-          total_inr: parseFloat(editingInvoice.total_inr),
-          status: editingInvoice.status,
-          description: editingInvoice.description,
-          due_date: editingInvoice.due_date,
-        } as any,
-      });
+      const nextTotal = parseFloat(editingInvoice.total_inr || 0);
+      const nextTaxMode = editingInvoice.tax_mode || "cgst_sgst";
+      const nextSubtotal =
+        nextTaxMode === "none" ? nextTotal : Math.round((nextTotal / 1.18) * 100) / 100;
+      const nextTax = nextTaxMode === "none" ? 0 : Math.round((nextTotal - nextSubtotal) * 100) / 100;
+
+      const updatedPayload = {
+        id: editingInvoice.id,
+        invoice_number: editingInvoice.invoice_number,
+        total_inr: nextTotal,
+        subtotal_inr: nextSubtotal,
+        tax_inr: nextTax,
+        tax_mode: nextTaxMode,
+        status: editingInvoice.status,
+        description: editingInvoice.description,
+        due_date: editingInvoice.due_date || "",
+        customer_name: editingInvoice.customer_name || "",
+        customer_phone: editingInvoice.customer_phone || "",
+        customer_address: editingInvoice.customer_address || "",
+        gstin: editingInvoice.gstin || "",
+        place_of_supply: editingInvoice.place_of_supply || "Karnataka (State Code: 29)",
+        payment_method: editingInvoice.payment_method || "",
+        payment_gateway: editingInvoice.payment_gateway || "Razorpay",
+        transaction_id: editingInvoice.transaction_id || "",
+      };
+
+      await updateInvoiceContent({ data: updatedPayload as any });
       toast.success("Invoice updated successfully");
       queryClient.invalidateQueries({ queryKey: ["billing-invoices"] });
       queryClient.invalidateQueries({ queryKey: ["billing-overview"] });
+      const merged = { ...editingInvoice, ...updatedPayload };
       setEditingInvoice(null);
+      if (openPreviewAfter) {
+        setPreviewInvoice(merged);
+      }
     } catch (err: any) {
       toast.error(err.message || "Failed to update invoice");
     } finally {
@@ -1055,49 +1076,67 @@ function BillingOSPage() {
 
             {/* Editable Content Manage Invoice Dialog */}
             <Dialog open={!!editingInvoice} onOpenChange={(open) => !open && setEditingInvoice(null)}>
-              <DialogContent className="max-w-md p-0 overflow-hidden bg-card border border-border shadow-2xl rounded-2xl">
-                <DialogHeader className="px-6 py-4 bg-gradient-to-r from-[#0A1128] via-[#1E40AF] to-[#1D4ED8] text-white">
+              <DialogContent className="max-w-xl max-h-[92vh] overflow-y-auto p-0 bg-card border border-border shadow-2xl rounded-2xl">
+                <DialogHeader className="px-6 py-4 bg-gradient-to-r from-[#0A1128] via-[#1E40AF] to-[#1D4ED8] text-white sticky top-0 z-10">
                   <DialogTitle className="text-base font-bold flex items-center gap-2 text-white">
                     <Pencil className="h-4 w-4 text-[#FF8A45]" />
-                    Edit Invoice Content (Admin Only)
+                    Edit Invoice Ledger Content (Admin Only)
                   </DialogTitle>
                   <DialogDescription className="text-xs text-[#DBEAFE]/90">
-                    Update invoice ledger fields, status, amount, and line descriptions.
+                    Edit every field on the invoice — invoice number, customer billing info, GST tax mode, payment gateway, and line item description.
                   </DialogDescription>
                 </DialogHeader>
 
                 {editingInvoice && (
-                  <form onSubmit={handleSaveInvoiceEdit} className="space-y-4 p-6">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Invoice Number</Label>
-                      <Input
-                        value={editingInvoice.invoice_number || ""}
-                        onChange={(e) => setEditingInvoice({ ...editingInvoice, invoice_number: e.target.value })}
-                        required
-                        className="font-mono text-xs"
-                      />
+                  <form onSubmit={(e) => handleSaveInvoiceEdit(e, true)} className="space-y-4 p-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Invoice Number</Label>
+                        <Input
+                          value={editingInvoice.invoice_number || ""}
+                          onChange={(e) => setEditingInvoice({ ...editingInvoice, invoice_number: e.target.value })}
+                          required
+                          className="font-mono text-xs"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Account Email</Label>
+                        <Input
+                          value={editingInvoice.user?.email || editingInvoice.user_id || "customer@learnifyai.in"}
+                          disabled
+                          className="text-xs bg-muted/50 cursor-not-allowed"
+                        />
+                      </div>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Customer / User</Label>
-                      <Input
-                        value={editingInvoice.user?.full_name || editingInvoice.user?.email || editingInvoice.user_id || "Customer"}
-                        disabled
-                        className="text-xs bg-muted/50 cursor-not-allowed"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="space-y-1.5">
                         <Label className="text-xs font-semibold">Total Amount (₹)</Label>
                         <Input
                           type="number"
                           step="0.01"
-                          value={editingInvoice.total_inr || ""}
+                          value={editingInvoice.total_inr ?? ""}
                           onChange={(e) => setEditingInvoice({ ...editingInvoice, total_inr: e.target.value })}
                           required
                           className="font-mono text-xs"
                         />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Tax Mode (SAC 998431)</Label>
+                        <Select
+                          value={editingInvoice.tax_mode || "cgst_sgst"}
+                          onValueChange={(val) => setEditingInvoice({ ...editingInvoice, tax_mode: val })}
+                        >
+                          <SelectTrigger className="text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="cgst_sgst">CGST 9% + SGST 9% (18%)</SelectItem>
+                            <SelectItem value="igst">IGST 18% (Interstate)</SelectItem>
+                            <SelectItem value="none">No GST Tax (Exempt)</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div className="space-y-1.5">
                         <Label className="text-xs font-semibold">Payment Status</Label>
@@ -1118,22 +1157,101 @@ function BillingOSPage() {
                       </div>
                     </div>
 
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Customer Name (Bill To)</Label>
+                        <Input
+                          value={editingInvoice.customer_name || editingInvoice.user?.full_name || ""}
+                          onChange={(e) => setEditingInvoice({ ...editingInvoice, customer_name: e.target.value })}
+                          placeholder="Full Name or Company"
+                          className="text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Customer Phone</Label>
+                        <Input
+                          value={editingInvoice.customer_phone || ""}
+                          onChange={(e) => setEditingInvoice({ ...editingInvoice, customer_phone: e.target.value })}
+                          placeholder="+91 98765 43210"
+                          className="text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Customer GSTIN (Optional)</Label>
+                        <Input
+                          value={editingInvoice.gstin || ""}
+                          onChange={(e) => setEditingInvoice({ ...editingInvoice, gstin: e.target.value })}
+                          placeholder="29XXXXX1234X1Z5"
+                          className="font-mono text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Place of Supply</Label>
+                        <Input
+                          value={editingInvoice.place_of_supply || "Karnataka (State Code: 29)"}
+                          onChange={(e) => setEditingInvoice({ ...editingInvoice, place_of_supply: e.target.value })}
+                          className="text-xs"
+                        />
+                      </div>
+                    </div>
+
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Due Date</Label>
+                      <Label className="text-xs font-semibold">Customer Billing Address</Label>
                       <Input
-                        type="date"
-                        value={editingInvoice.due_date ? format(new Date(editingInvoice.due_date), "yyyy-MM-dd") : ""}
-                        onChange={(e) => setEditingInvoice({ ...editingInvoice, due_date: e.target.value })}
+                        value={editingInvoice.customer_address || ""}
+                        onChange={(e) => setEditingInvoice({ ...editingInvoice, customer_address: e.target.value })}
+                        placeholder="Street, City, State, PIN"
                         className="text-xs"
                       />
                     </div>
 
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Gateway</Label>
+                        <Input
+                          value={editingInvoice.payment_gateway || "Razorpay"}
+                          onChange={(e) => setEditingInvoice({ ...editingInvoice, payment_gateway: e.target.value })}
+                          className="text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Payment Method</Label>
+                        <Input
+                          value={editingInvoice.payment_method || "UPI (Instant)"}
+                          onChange={(e) => setEditingInvoice({ ...editingInvoice, payment_method: e.target.value })}
+                          className="text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Due Date</Label>
+                        <Input
+                          type="date"
+                          value={editingInvoice.due_date ? format(new Date(editingInvoice.due_date), "yyyy-MM-dd") : ""}
+                          onChange={(e) => setEditingInvoice({ ...editingInvoice, due_date: e.target.value })}
+                          className="text-xs"
+                        />
+                      </div>
+                    </div>
+
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Description / Notes</Label>
+                      <Label className="text-xs font-semibold">Transaction ID</Label>
+                      <Input
+                        value={editingInvoice.transaction_id || editingInvoice.razorpay_payment_id || ""}
+                        onChange={(e) => setEditingInvoice({ ...editingInvoice, transaction_id: e.target.value })}
+                        placeholder="pay_..."
+                        className="font-mono text-xs"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Item Description / Notes</Label>
                       <Textarea
                         value={editingInvoice.description || ""}
                         onChange={(e: any) => setEditingInvoice({ ...editingInvoice, description: e.target.value })}
-                        placeholder="e.g. Pro Annual Subscription • SAC 998431"
+                        placeholder="e.g. Career Pro Plan Subscription (month) • SAC 998431"
                         rows={2}
                         className="text-xs"
                       />
@@ -1152,10 +1270,10 @@ function BillingOSPage() {
                         type="submit"
                         size="sm"
                         disabled={savingInvoiceEdit}
-                        className="gap-1.5"
+                        className="gap-1.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
                       >
                         {savingInvoiceEdit && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                        Save Changes
+                        Save &amp; Preview Invoice
                       </Button>
                     </DialogFooter>
                   </form>
@@ -1207,15 +1325,18 @@ function BillingOSPage() {
 
                 {previewInvoice && invoicePreviewMode === "tax" && (() => {
                   const total = Number(previewInvoice.total_inr || previewInvoice.amount_inr || 0);
-                  const taxableVal = +(total / 1.18).toFixed(2);
-                  const cgst = +((total - taxableVal) / 2).toFixed(2);
-                  const sgst = +(total - taxableVal - cgst).toFixed(2);
+                  const taxMode = previewInvoice.tax_mode || "cgst_sgst";
+                  const taxableVal = taxMode === "none" ? total : +(total / 1.18).toFixed(2);
+                  const cgst = taxMode === "cgst_sgst" ? +((total - taxableVal) / 2).toFixed(2) : 0;
+                  const sgst = taxMode === "cgst_sgst" ? +(total - taxableVal - cgst).toFixed(2) : 0;
+                  const igst = taxMode === "igst" ? +(total - taxableVal).toFixed(2) : 0;
                   const invoiceNum = previewInvoice.invoice_number || previewInvoice.id;
                   const bs = billingSettings.data;
                   const showLogo = cleanSetting(bs?.show_invoice_logo, "true") !== "false";
                   const showCompanyName = cleanSetting(bs?.show_invoice_company_name, "true") !== "false";
                   const companyName = cleanSetting(bs?.company_name, "Learnify AI");
                   const legalName = cleanSetting(bs?.legal_name, "Learnify EdTech Pvt. Ltd.");
+                  const showDistinctLegal = legalName.trim().toLowerCase() !== companyName.trim().toLowerCase();
                   const gstin = cleanSetting(bs?.gstin, "29XXXXX1234X1Z5");
                   const pan = cleanSetting(bs?.pan, "AABCL1234K");
                   const address = cleanSetting(bs?.support_address || bs?.address, "Bangalore, Karnataka, 560102, India");
@@ -1252,7 +1373,7 @@ function BillingOSPage() {
                           className="absolute inset-0 flex items-center justify-center pointer-events-none select-none overflow-hidden"
                           style={{ opacity: 0.04 }}
                         >
-                          <span className="text-[100px] font-black tracking-widest text-emerald-500 rotate-12">
+                          <span className="text-[100px] font-black tracking-widest text-[#1D4ED8] rotate-12">
                             {(previewInvoice.status || "PAID").toUpperCase()}
                           </span>
                         </div>
@@ -1276,9 +1397,11 @@ function BillingOSPage() {
                                   {companyName}
                                 </h3>
                               )}
-                              <p className="text-[11px] text-muted-foreground mt-0.5 font-medium">
-                                {legalName}
-                              </p>
+                              {showDistinctLegal && (
+                                <p className="text-[11px] text-muted-foreground mt-0.5 font-medium">
+                                  {legalName}
+                                </p>
+                              )}
                               <p className="text-[10px] font-mono text-muted-foreground mt-0.5">
                                 GSTIN: <span className="font-bold text-foreground">{gstin}</span> · PAN: <span className="font-bold text-foreground">{pan}</span>
                               </p>
@@ -1286,7 +1409,7 @@ function BillingOSPage() {
                           </div>
 
                           <div className="text-right">
-                            <span className="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 uppercase">
+                            <span className="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold tracking-wider bg-[#1D4ED8]/15 text-[#1D4ED8] dark:text-[#38BDF8] border border-[#1D4ED8]/30 uppercase">
                               OFFICIAL TAX INVOICE
                             </span>
                             <div className="font-mono text-xs font-bold text-foreground mt-2">
@@ -1308,13 +1431,15 @@ function BillingOSPage() {
                         </div>
                         <div>
                           <span className="text-[9px] uppercase font-bold text-muted-foreground block">Payment Status</span>
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/10 text-emerald-600 mt-0.5">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#1D4ED8]/12 text-[#1D4ED8] dark:text-[#38BDF8] mt-0.5">
                             {(previewInvoice.status || "PAID").toUpperCase()}
                           </span>
                         </div>
                         <div>
                           <span className="text-[9px] uppercase font-bold text-muted-foreground block">Place of Supply</span>
-                          <strong className="text-foreground mt-0.5 block">Karnataka (State Code: 29)</strong>
+                          <strong className="text-foreground mt-0.5 block">
+                            {previewInvoice.place_of_supply || "Karnataka (State Code: 29)"}
+                          </strong>
                         </div>
                       </div>
 
@@ -1341,15 +1466,16 @@ function BillingOSPage() {
                             Bill To (Customer)
                           </span>
                           <strong className="block text-xs">
-                            {previewInvoice.user?.full_name || previewInvoice.customer_name || "Valued Subscriber"}
+                            {previewInvoice.customer_name || previewInvoice.user?.full_name || "Valued Subscriber"}
                           </strong>
                           <p className="text-[10px] text-muted-foreground leading-relaxed">
-                            {previewInvoice.user?.email || "customer@learnifyai.com"}
+                            {previewInvoice.user?.email || "customer@learnifyai.in"}
+                            {previewInvoice.customer_phone ? ` · ${previewInvoice.customer_phone}` : ""}
                             <br />
-                            {previewInvoice.customer_address || "H.No. 405, Sector 4, HSR Layout, Bangalore, Karnataka, 560102"}
+                            {previewInvoice.customer_address || "India"}
                           </p>
                           <span className="text-[10px] text-muted-foreground block mt-1">
-                            Place of Supply: State Code 29 (KA) · HSN/SAC: 998431
+                            {previewInvoice.gstin ? `Buyer GSTIN: ${previewInvoice.gstin} · ` : ""}HSN/SAC: 998431
                           </span>
                         </div>
                       </div>
@@ -1357,13 +1483,19 @@ function BillingOSPage() {
                       {/* Line Items Table */}
                       <div className="border border-border/70 rounded-xl overflow-hidden relative z-10">
                         <table className="w-full text-left border-collapse text-xs">
-                          <thead className="bg-muted/70 text-muted-foreground font-semibold text-[10px] uppercase tracking-wider">
+                          <thead className="bg-[#0A1128] text-white font-semibold text-[10px] uppercase tracking-wider">
                             <tr>
                               <th className="p-2.5">Item Description</th>
                               <th className="p-2.5 text-center">SAC</th>
                               <th className="p-2.5 text-right">Taxable Value</th>
-                              <th className="p-2.5 text-right">CGST (9%)</th>
-                              <th className="p-2.5 text-right">SGST (9%)</th>
+                              {taxMode === "igst" ? (
+                                <th className="p-2.5 text-right">IGST (18%)</th>
+                              ) : (
+                                <>
+                                  <th className="p-2.5 text-right">CGST (9%)</th>
+                                  <th className="p-2.5 text-right">SGST (9%)</th>
+                                </>
+                              )}
                               <th className="p-2.5 text-right">Total (INR)</th>
                             </tr>
                           </thead>
@@ -1376,12 +1508,20 @@ function BillingOSPage() {
                               <td className="p-2.5 text-right font-mono">
                                 INR {taxableVal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                               </td>
-                              <td className="p-2.5 text-right font-mono text-muted-foreground">
-                                INR {cgst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                              </td>
-                              <td className="p-2.5 text-right font-mono text-muted-foreground">
-                                INR {sgst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                              </td>
+                              {taxMode === "igst" ? (
+                                <td className="p-2.5 text-right font-mono text-muted-foreground">
+                                  INR {igst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                                </td>
+                              ) : (
+                                <>
+                                  <td className="p-2.5 text-right font-mono text-muted-foreground">
+                                    INR {cgst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                                  </td>
+                                  <td className="p-2.5 text-right font-mono text-muted-foreground">
+                                    INR {sgst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                                  </td>
+                                </>
+                              )}
                               <td className="p-2.5 text-right font-mono font-bold text-foreground">
                                 INR {total.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                               </td>
@@ -1397,13 +1537,13 @@ function BillingOSPage() {
                             Payment Details
                           </span>
                           <p className="text-[10px] text-muted-foreground leading-relaxed">
-                            Gateway: <strong>{previewInvoice.cashfree_order_id ? "Cashfree Payments" : "Razorpay"}</strong>
+                            Gateway: <strong>{previewInvoice.payment_gateway || "Razorpay"}</strong>
                             <br />
-                            Transaction ID: <strong>{previewInvoice.cashfree_order_id || previewInvoice.razorpay_payment_id || previewInvoice.id}</strong>
+                            Transaction ID: <strong>{previewInvoice.transaction_id || previewInvoice.razorpay_payment_id || previewInvoice.id}</strong>
                             <br />
                             Method: <strong>{previewInvoice.payment_method || "UPI (Instant)"}</strong>
                           </p>
-                          <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1">
+                          <div className="text-[10px] text-[#1D4ED8] dark:text-[#38BDF8] font-semibold mt-1">
                             ✓ Reverse Charge: Applicable (No) · Digitally Signed
                           </div>
                         </div>
@@ -1413,17 +1553,26 @@ function BillingOSPage() {
                             <span>Subtotal (Taxable):</span>
                             <span>INR {taxableVal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
                           </div>
-                          <div className="flex justify-between text-muted-foreground text-[10px]">
-                            <span>CGST @ 9%:</span>
-                            <span>INR {cgst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
-                          </div>
-                          <div className="flex justify-between text-muted-foreground text-[10px]">
-                            <span>SGST @ 9%:</span>
-                            <span>INR {sgst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
-                          </div>
+                          {taxMode === "igst" ? (
+                            <div className="flex justify-between text-muted-foreground text-[10px]">
+                              <span>IGST @ 18%:</span>
+                              <span>INR {igst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+                            </div>
+                          ) : taxMode === "cgst_sgst" ? (
+                            <>
+                              <div className="flex justify-between text-muted-foreground text-[10px]">
+                                <span>CGST @ 9%:</span>
+                                <span>INR {cgst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+                              </div>
+                              <div className="flex justify-between text-muted-foreground text-[10px]">
+                                <span>SGST @ 9%:</span>
+                                <span>INR {sgst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+                              </div>
+                            </>
+                          ) : null}
                           <div
                             className="flex justify-between font-bold text-xs p-2 rounded-lg mt-1 text-white shadow-xs"
-                            style={{ backgroundColor: "#1D4ED8" }}
+                            style={{ backgroundColor: "#0A1128" }}
                           >
                             <span>TOTAL PAID:</span>
                             <span>INR {total.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>

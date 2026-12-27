@@ -178,22 +178,44 @@ function CourseCardLearners({ courseId }: { courseId: string }) {
 
   if (!data || data.total === 0) return null;
 
+  const list = data.learners ?? [];
   return (
-    <div className="mt-3 flex items-center gap-1.5">
-      <div className="flex -space-x-1.5 overflow-hidden">
-        {data.learners.map((l, i) => (
-          <img
-            key={l.user_id ?? i}
-            className="inline-block h-5 w-5 rounded-full ring-2 ring-card bg-muted object-cover"
-            src={
-              l.avatar_url ||
-              getRealHumanAvatar(l.full_name || l.user_id)
-            }
-            alt=""
-          />
-        ))}
+    <div className="mt-3 flex items-center gap-2">
+      <div className="flex -space-x-2 overflow-hidden">
+        {list.length > 0 ? (
+          list.slice(0, 3).map((l, i) => {
+            const name = l.full_name || "Learner";
+            const src = l.avatar_url || getRealHumanAvatar(name + (l.user_id || i));
+            return (
+              <img
+                key={l.user_id ?? i}
+                title={name}
+                className="inline-block h-6 w-6 rounded-full ring-2 ring-card bg-muted object-cover"
+                src={src}
+                alt={name}
+                loading="lazy"
+                onError={(e) => {
+                  const fallback = getRealHumanAvatar(`learnify-${i}-${courseId}`);
+                  if (e.currentTarget.src !== fallback) {
+                    e.currentTarget.src = fallback;
+                  }
+                }}
+              />
+            );
+          })
+        ) : (
+          Array.from({ length: Math.min(3, data.total) }).map((_, i) => (
+            <img
+              key={i}
+              className="inline-block h-6 w-6 rounded-full ring-2 ring-card bg-muted object-cover"
+              src={getRealHumanAvatar(`${courseId}-${i}`)}
+              alt="Learner"
+              loading="lazy"
+            />
+          ))
+        )}
       </div>
-      <span className="text-[10px] text-muted-foreground font-medium">
+      <span className="text-[11px] text-muted-foreground font-medium">
         +{data.total} learner{data.total > 1 ? "s" : ""}
       </span>
     </div>

@@ -789,16 +789,16 @@ function DeviceTroubleshooterModal({
 
         {activeTab === "options" ? (
           <div className="space-y-4">
-            {/* Studio Avatar Highlight Card (Recommended) */}
-            <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-950/50 via-slate-900 to-slate-900 border border-emerald-500/40 relative overflow-hidden group">
+            {/* Studio Avatar Highlight Card (Recommended) — Learnify Logo Navy + Electric Blue + Cyan */}
+            <div className="p-4 rounded-2xl bg-gradient-to-br from-[#0A1128] via-[#0E1938] to-[#0A1128] border border-[#00A6FB]/40 relative overflow-hidden group">
               <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 shrink-0 mt-0.5">
-                  <Sparkles className="h-5 w-5 text-emerald-400" />
+                <div className="w-9 h-9 rounded-xl bg-[#1D4ED8]/25 border border-[#00A6FB]/35 flex items-center justify-center text-[#00A6FB] shrink-0 mt-0.5">
+                  <Sparkles className="h-5 w-5 text-[#00A6FB]" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-bold text-white">Studio Avatar Mode</span>
-                    <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px] py-0 px-2 font-semibold">
+                    <Badge className="bg-[#1D4ED8]/25 text-[#38BDF8] border-[#00A6FB]/35 text-[10px] py-0 px-2 font-semibold">
                       Recommended · Zero Setup
                     </Badge>
                   </div>
@@ -813,9 +813,10 @@ function DeviceTroubleshooterModal({
                   onUseStudioMode(rememberChoice);
                   onClose();
                 }}
-                className="w-full mt-3.5 bg-gradient-to-r from-[#1D4ED8] via-emerald-600 to-[#1E40AF] hover:from-emerald-500 hover:to-[#1D4ED8] text-white font-bold h-10 text-xs sm:text-sm rounded-xl shadow-lg shadow-emerald-950/50 cursor-pointer"
+                className="w-full mt-3.5 bg-gradient-to-r from-[#1D4ED8] via-[#0B5CFF] to-[#00A6FB] hover:from-[#1E40AF] hover:to-[#0284C7] text-white font-bold h-auto min-h-10 py-2 px-3 text-xs sm:text-sm rounded-xl shadow-lg shadow-[#0A1128]/60 cursor-pointer whitespace-normal text-center"
               >
-                <Sparkles className="h-4 w-4 mr-1.5" /> Continue in Studio Avatar Mode (No Camera Needed)
+                <Sparkles className="h-4 w-4 mr-1.5 shrink-0" />
+                <span>Continue in Studio Avatar Mode</span>
               </Button>
             </div>
 
@@ -823,7 +824,7 @@ function DeviceTroubleshooterModal({
             <div className="space-y-2">
               <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-800/60 border border-slate-700/60 text-xs">
                 <div className="flex items-center gap-2.5">
-                  <Video className="h-4 w-4 text-emerald-400" />
+                  <Video className="h-4 w-4 text-[#00A6FB]" />
                   <div>
                     <p className="font-semibold text-slate-200">Webcam Hardware</p>
                     <p className="text-[11px] text-slate-400">
@@ -842,7 +843,7 @@ function DeviceTroubleshooterModal({
                   className={cn(
                     "text-[10px]",
                     cameraStatus === "granted"
-                      ? "border-emerald-500/40 text-emerald-400 bg-emerald-500/10"
+                      ? "border-[#00A6FB]/45 text-[#38BDF8] bg-[#1D4ED8]/15"
                       : cameraStatus === "denied"
                         ? "border-rose-500/40 text-rose-400 bg-rose-500/10"
                         : "border-slate-600 text-slate-400 bg-slate-800",
@@ -854,7 +855,7 @@ function DeviceTroubleshooterModal({
 
               <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-800/60 border border-slate-700/60 text-xs">
                 <div className="flex items-center gap-2.5">
-                  <Mic className="h-4 w-4 text-emerald-400" />
+                  <Mic className="h-4 w-4 text-[#00A6FB]" />
                   <div>
                     <p className="font-semibold text-slate-200">Microphone Hardware</p>
                     <p className="text-[11px] text-slate-400">
@@ -873,7 +874,7 @@ function DeviceTroubleshooterModal({
                   className={cn(
                     "text-[10px]",
                     micStatus === "granted"
-                      ? "border-emerald-500/40 text-emerald-400 bg-emerald-500/10"
+                      ? "border-[#00A6FB]/45 text-[#38BDF8] bg-[#1D4ED8]/15"
                       : micStatus === "denied"
                         ? "border-rose-500/40 text-rose-400 bg-rose-500/10"
                         : "border-slate-600 text-slate-400 bg-slate-800",
@@ -891,19 +892,19 @@ function DeviceTroubleshooterModal({
                 onClick={() => {
                   onRetryDevices(true);
                 }}
-                className="w-full border-slate-700 bg-slate-800/60 hover:bg-slate-800 text-slate-200 font-semibold h-9 text-xs rounded-xl cursor-pointer"
+                className="w-full border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-white font-semibold h-9 text-xs rounded-xl cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Re-detect Camera & Microphone
               </Button>
             </div>
 
             {/* Remember choice checkbox */}
-            <label className="flex items-center gap-2 text-xs text-slate-400 pt-1 cursor-pointer select-none">
+            <label className="flex items-center gap-2 text-xs text-slate-300 pt-1 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={rememberChoice}
                 onChange={(e) => setRememberChoice(e.target.checked)}
-                className="rounded border-slate-700 bg-slate-800 text-[#1D4ED8] focus:ring-emerald-500"
+                className="rounded border-slate-700 bg-slate-800 text-[#1D4ED8] focus:ring-[#00A6FB]"
               />
               <span>Remember Studio Avatar Mode for future sessions</span>
             </label>
@@ -911,13 +912,13 @@ function DeviceTroubleshooterModal({
         ) : (
           /* Browser Guide Tab */
           <div className="space-y-3.5 text-xs">
-            <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-200 space-y-2">
-              <p className="font-bold flex items-center gap-1.5 text-emerald-300 text-sm">
+            <div className="p-3.5 rounded-2xl bg-[#1D4ED8]/12 border border-[#00A6FB]/25 text-slate-200 space-y-2">
+              <p className="font-bold flex items-center gap-1.5 text-[#38BDF8] text-sm">
                 <Info className="h-4 w-4" /> Quick Permission Checklist:
               </p>
               <div className="space-y-2 text-[11px] text-slate-300">
                 <details className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 cursor-pointer" open>
-                  <summary className="font-bold text-white hover:text-emerald-300 transition">
+                  <summary className="font-bold text-white hover:text-[#38BDF8] transition">
                     Chrome / Edge / Brave (Recommended)
                   </summary>
                   <ol className="list-decimal list-inside space-y-1 text-slate-300 mt-2 pl-1">
@@ -928,7 +929,7 @@ function DeviceTroubleshooterModal({
                 </details>
 
                 <details className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 cursor-pointer">
-                  <summary className="font-bold text-white hover:text-emerald-300 transition">
+                  <summary className="font-bold text-white hover:text-[#38BDF8] transition">
                     Safari (macOS / iOS)
                   </summary>
                   <ol className="list-decimal list-inside space-y-1 text-slate-300 mt-2 pl-1">
@@ -938,7 +939,7 @@ function DeviceTroubleshooterModal({
                 </details>
 
                 <details className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 cursor-pointer">
-                  <summary className="font-bold text-white hover:text-emerald-300 transition">
+                  <summary className="font-bold text-white hover:text-[#38BDF8] transition">
                     Firefox
                   </summary>
                   <ol className="list-decimal list-inside space-y-1 text-slate-300 mt-2 pl-1">
@@ -949,12 +950,12 @@ function DeviceTroubleshooterModal({
               </div>
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <Button
                 onClick={() => {
                   onRetryDevices(true);
                 }}
-                className="flex-1 bg-[#1D4ED8] hover:bg-emerald-700 text-white font-bold h-9 text-xs rounded-xl cursor-pointer shadow-md shadow-emerald-950/40"
+                className="flex-1 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold h-9 text-xs rounded-xl cursor-pointer shadow-md"
               >
                 <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Re-detect Devices
               </Button>
@@ -964,7 +965,7 @@ function DeviceTroubleshooterModal({
                   onUseStudioMode(rememberChoice);
                   onClose();
                 }}
-                className="flex-1 border-slate-700 hover:bg-slate-800 text-slate-300 font-semibold h-9 text-xs rounded-xl cursor-pointer"
+                className="flex-1 border-slate-600 bg-slate-800/90 hover:bg-slate-700 text-white font-semibold h-9 text-xs rounded-xl cursor-pointer"
               >
                 Use Studio Avatar
               </Button>
@@ -2277,7 +2278,7 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
                     </div>
 
                     <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-                      <span>{wordCount} words (~{estimatedSpeakMinutes} min speech)</span>
+                      <span>{wordCount} {wordCount === 1 ? "word" : "words"} (~{estimatedSpeakMinutes} min speech)</span>
                       {userAnswer && (
                         <button
                           type="button"
@@ -2292,7 +2293,7 @@ ${scores.map((sc, i) => `Q${i + 1}: ${sc}/100`).join("\n")}
 
                   {/* Interactive Voice Dictation Visualizer (GlyphMoundVoiceInput) */}
                   {(isRecording || micActive) && micStatus !== "denied" && (
-                    <div className="rounded-2xl overflow-hidden border border-border/60 bg-slate-950/90 p-1">
+                    <div className="rounded-2xl overflow-hidden border border-[#1D4ED8]/35 bg-[#0A1128] p-1.5 shadow-sm">
                       <GlyphMoundVoiceInput
                         variant="dots"
                         isListening={isRecording}

@@ -318,54 +318,33 @@ export const claimDailyStreak = createServerFn({ method: "POST" })
       };
     }
 
-    // 2. Find the last check-in date
-    const { data: previousUsage } = await supabaseAdmin
+    // 2. Compute consecutive check-in streak accurately from usage dates (most recent check-ins)
+    const { data: recentUsageRows } = await supabaseAdmin
       .from("onboarding_daily_usage")
       .select("usage_date")
       .eq("user_id", userId)
       .contains("features_used", ["daily_streak_checkin"])
       .lt("usage_date", todayStr)
       .order("usage_date", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .limit(90);
 
-    let currentStreak = profile.current_streak ?? 0;
-    let highestStreak = profile.highest_streak ?? 0;
+    const prevDates = (recentUsageRows ?? []).map((r: any) => String(r.usage_date));
+    const lastDateStr: string | null = prevDates[0] ?? null;
 
-    let lastDateStr: string | null = previousUsage?.usage_date ?? null;
-    if (!lastDateStr && profile.last_active_at) {
-      try {
-        lastDateStr = new Intl.DateTimeFormat("en-CA", {
-          timeZone: userTimezone,
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-        }).format(new Date(profile.last_active_at));
-      } catch {
-        lastDateStr = new Date(profile.last_active_at).toISOString().slice(0, 10);
-      }
-    }
-
+    // Count unbroken consecutive daily check-ins ending at yesterday (or gap=2 if streak_freeze is active)
+    let unbrokenPrior = 0;
     if (lastDateStr) {
-      const todayMs = Date.parse(`${todayStr}T00:00:00Z`);
+      let expectedMs = Date.parse(`${todayStr}T00:00:00Z`) - 86400000;
       const lastMs = Date.parse(`${lastDateStr}T00:00:00Z`);
-      const dayDiff = Math.round((todayMs - lastMs) / 86400000);
+      const firstGapDays = Math.round((Date.parse(`${todayStr}T00:00:00Z`) - lastMs) / 86400000);
 
-      if (dayDiff === 1) {
-        currentStreak = (profile.current_streak ?? 0) + 1;
-      } else if (dayDiff === 0) {
-        return {
-          success: true,
-          alreadyClaimed: true,
-          streak: profile.current_streak ?? 1,
-          highestStreak: profile.highest_streak ?? 1,
-          xp: profile.xp ?? 0,
-          awardedXp: 0,
-          isMilestone: false,
-          milestoneBonus: 0,
-        };
-      } else if (dayDiff === 2) {
-        // Check for active streak freeze
+      if (firstGapDays === 1) {
+        const dateSet = new Set(prevDates);
+        while (dateSet.has(new Date(expectedMs).toISOString().slice(0, 10))) {
+          unbrokenPrior += 1;
+          expectedMs -= 86400000;
+        }
+      } else if (firstGapDays === 2) {
         try {
           const { data: freeze } = await (supabaseAdmin as any)
             .from("xp_purchases")
@@ -375,29 +354,26 @@ export const claimDailyStreak = createServerFn({ method: "POST" })
             .eq("status", "active")
             .limit(1)
             .maybeSingle();
-
           if (freeze) {
             await (supabaseAdmin as any)
               .from("xp_purchases")
               .update({ status: "consumed", updated_at: now.toISOString() })
               .eq("id", freeze.id);
-            currentStreak = (profile.current_streak ?? 0) + 1;
-          } else {
-            currentStreak = 1;
+            const dateSet = new Set(prevDates);
+            let scanMs = lastMs;
+            while (dateSet.has(new Date(scanMs).toISOString().slice(0, 10))) {
+              unbrokenPrior += 1;
+              scanMs -= 86400000;
+            }
           }
         } catch {
-          currentStreak = 1;
+          unbrokenPrior = 0;
         }
-      } else {
-        currentStreak = 1;
       }
-    } else {
-      currentStreak = Math.max(1, (profile.current_streak || 0) + 1);
     }
 
-    if (currentStreak > highestStreak) {
-      highestStreak = currentStreak;
-    }
+    const currentStreak = Math.max(unbrokenPrior + 1, unbrokenPrior > 0 ? (profile.current_streak ?? 0) + 1 : 1);
+    const highestStreak = Math.max(profile.highest_streak ?? 0, currentStreak);
 
     let awardedXp = 10;
     let isMilestone = false;
@@ -733,24 +709,67 @@ export const getCourseLearners = createServerFn({ method: "GET" })
       .select("*", { count: "exact", head: true })
       .eq("course_id", data.courseId);
 
-    const { data: recent } = await supabaseAdmin
+    const { data: recentEnrolls } = await supabaseAdmin
       .from("enrollments")
-      .select("user_id, profiles!inner(avatar_url, full_name)")
+      .select("user_id, enrolled_at")
       .eq("course_id", data.courseId)
       .order("enrolled_at", { ascending: false })
       .limit(data.limit ?? 3);
 
-    type EnrollWithProfile = {
-      user_id: string;
-      profiles: { avatar_url: string | null; full_name: string | null } | null;
-    };
+    const userIds = Array.from(
+      new Set((recentEnrolls ?? []).map((e: any) => String(e.user_id)).filter(Boolean)),
+    );
+
+    const profileMap = new Map<string, { avatar_url: string | null; full_name: string | null }>();
+    if (userIds.length > 0) {
+      const { data: profilesRows } = await supabaseAdmin
+        .from("profiles")
+        .select("id, avatar_url, full_name")
+        .in("id", userIds);
+
+      for (const p of profilesRows ?? []) {
+        profileMap.set(p.id, {
+          avatar_url: p.avatar_url ?? null,
+          full_name: p.full_name ?? null,
+        });
+      }
+
+      // Auth fallback if profile row or avatar_url is missing
+      const missingIds = userIds.filter((uid) => !profileMap.get(uid)?.avatar_url);
+      if (missingIds.length > 0) {
+        await Promise.all(
+          missingIds.map(async (uid) => {
+            try {
+              const { data: authRes } = await supabaseAdmin.auth.admin.getUserById(uid);
+              const meta = authRes?.user?.user_metadata || {};
+              const existing = profileMap.get(uid);
+              profileMap.set(uid, {
+                avatar_url: existing?.avatar_url || meta.avatar_url || meta.picture || null,
+                full_name:
+                  existing?.full_name ||
+                  meta.full_name ||
+                  meta.name ||
+                  authRes?.user?.email?.split("@")[0] ||
+                  "Learner",
+              });
+            } catch {
+              /* ignore auth lookup failures */
+            }
+          }),
+        );
+      }
+    }
+
     return {
       total: count ?? 0,
-      learners: ((recent ?? []) as unknown as EnrollWithProfile[]).map((e) => ({
-        user_id: e.user_id,
-        avatar_url: e.profiles?.avatar_url ?? null,
-        full_name: e.profiles?.full_name ?? null,
-      })),
+      learners: userIds.map((uid) => {
+        const p = profileMap.get(uid);
+        return {
+          user_id: uid,
+          avatar_url: p?.avatar_url ?? null,
+          full_name: p?.full_name ?? null,
+        };
+      }),
     };
   });
 
