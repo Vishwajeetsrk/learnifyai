@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { MessageSquare, Upload, X, Loader2, Sparkles, Image as ImageIcon, CheckCircle2, Star } from "lucide-react";
+import { MessageSquare, Upload, X, Loader2, Sparkles, Image as ImageIcon, CheckCircle2, Star, Lightbulb, Bug, Zap } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,10 +11,10 @@ import { submitUserFeedback } from "@/lib/feedback.functions";
 import { useAuth } from "@/hooks/use-auth";
 
 const CATEGORIES = [
-  { id: "suggestion", label: "💡 Suggestion" },
-  { id: "bug", label: "🐛 Bug Report" },
-  { id: "feature_request", label: "⚡ Feature Request" },
-  { id: "feedback", label: "💬 General Feedback" },
+  { id: "suggestion", label: "Suggestion", icon: Lightbulb },
+  { id: "bug", label: "Bug Report", icon: Bug },
+  { id: "feature_request", label: "Feature Request", icon: Zap },
+  { id: "feedback", label: "General Feedback", icon: MessageSquare },
 ] as const;
 
 export function UserFeedbackModal({
@@ -146,20 +146,24 @@ export function UserFeedbackModal({
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Category</Label>
               <div className="flex flex-wrap gap-1.5">
-                {CATEGORIES.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setCategory(cat.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                      category === cat.id
-                        ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                        : "bg-muted hover:bg-muted/80 text-muted-foreground"
-                    }`}
-                  >
-                    {cat.label}
-                  </button>
-                ))}
+                {CATEGORIES.map((cat) => {
+                  const Icon = cat.icon;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setCategory(cat.id)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${
+                        category === cat.id
+                          ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                          : "bg-muted hover:bg-muted/80 text-muted-foreground"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {cat.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

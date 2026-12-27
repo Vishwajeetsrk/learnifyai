@@ -45,6 +45,9 @@ import {
   BookOpen,
   Eye,
   Pencil,
+  Calendar,
+  Compass,
+  Plus,
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -107,6 +110,14 @@ import {
 import { VisualLearningPanel } from "@/components/visual-learning/VisualLearningPanel";
 import { ScrimbaWorkspace } from "@/components/courses/ScrimbaWorkspace";
 import { EngravedCertificateTemplate } from "@/components/certificate/EngravedCertificateTemplate";
+import { COURSE_GUIDE_TOUR, useTour } from "@/components/ProductTour";
+
+/** Strip redundant leading numbering like "1. Course Introduction" -> "Course Introduction" */
+function cleanLessonTitle(title: string | null | undefined): string {
+  return String(title || "")
+    .replace(/^\s*(?:\d+[\.\)\-:]\s*)+/, "")
+    .trim() || String(title || "");
+}
 
 type CourseTab = "notes" | "summary" | "doubt" | "exercise" | "playground" | "visual";
 const VALID_TABS: CourseTab[] = ["notes", "summary", "doubt", "exercise", "playground", "visual"];
@@ -205,6 +216,7 @@ function CourseDetail() {
   const { slug } = Route.useParams();
   const { tab: initialTab } = Route.useSearch();
   const { user, isAdmin } = useAuth();
+  const { startTour } = useTour();
   const qc = useQueryClient();
   const getCourseWithLessonsFn = useServerFn(getCourseWithLessons);
 
@@ -341,10 +353,15 @@ function CourseDetail() {
     subtitle: string;
     signatory_name: string;
     signatory_title: string;
+    second_signatory_name: string;
+    second_signatory_title: string;
+    honors_distinction: string;
+    logo_url: string;
     bg_color: string;
     accent_color: string;
     accent_color_2: string;
     text_color: string;
+    useCustomColors: boolean;
   } | null>(null);
 
   const certTemplatesQuery = useQuery({
@@ -400,27 +417,60 @@ function CourseDetail() {
             id: activeTpl.id,
             name: activeTpl.name || "Learnify Official Certificate",
             title_text: activeTpl.title_text || "Certificate of Completion",
-            subtitle: activeTpl.subtitle || course?.title || "Verified Technical Mastery",
+            subtitle:
+              activeTpl.subtitle ||
+              "has successfully satisfied all curriculum benchmarks and verified practical evaluations in",
             signatory_name: activeTpl.signatory_name || course?.instructor || "Learnify AI",
             signatory_title: activeTpl.signatory_title || "Principal & Academic Director",
-            bg_color: activeTpl.bg_color || "#F8FAFC",
+            second_signatory_name: "",
+            second_signatory_title: "Course Lead",
+            honors_distinction: "Verified Technical Mastery",
+            logo_url: "/assets/learnify-logo.png",
+            bg_color: activeTpl.bg_color || "#FDFBF7",
             accent_color: activeTpl.accent_color || "#1D4ED8",
             accent_color_2: activeTpl.accent_color_2 || "#FF8A45",
             text_color: activeTpl.text_color || "#0A1128",
+            useCustomColors: false,
           }
         : {
             name: "Default Platform Certificate",
             title_text: "Certificate of Completion",
-            subtitle: course?.title || "Verified Technical Mastery",
+            subtitle:
+              "has successfully satisfied all curriculum benchmarks and verified practical evaluations in",
             signatory_name: course?.instructor || "Learnify AI",
             signatory_title: "Academic Director",
-            bg_color: "#F8FAFC",
+            second_signatory_name: "",
+            second_signatory_title: "Course Lead",
+            honors_distinction: "Verified Technical Mastery",
+            logo_url: "/assets/learnify-logo.png",
+            bg_color: "#FDFBF7",
             accent_color: "#1D4ED8",
             accent_color_2: "#FF8A45",
             text_color: "#0A1128",
+            useCustomColors: false,
           },
     );
     setCertPreviewOpen(true);
+  };
+
+  const startNewCustomCertDraft = () => {
+    setTplDraft({
+      name: `${course?.title || "Custom"} Certificate`,
+      title_text: "Certificate of Completion",
+      subtitle:
+        "has successfully satisfied all curriculum benchmarks and verified practical evaluations in",
+      signatory_name: course?.instructor || "Learnify AI",
+      signatory_title: "Academic Director",
+      second_signatory_name: "",
+      second_signatory_title: "Course Mentor",
+      honors_distinction: "Verified Technical Mastery",
+      logo_url: "/assets/learnify-logo.png",
+      bg_color: "#FDFBF7",
+      accent_color: "#1D4ED8",
+      accent_color_2: "#FF8A45",
+      text_color: "#0A1128",
+      useCustomColors: true,
+    });
   };
 
   const saveCertTemplateDraft = async () => {
@@ -559,7 +609,7 @@ function CourseDetail() {
 
     if (nextState) {
       toast.success(
-        `Subscribed to ${instructorProfile?.full_name || course?.instructor || "Learnify AI"}! 🔔`,
+        `Subscribed to ${instructorProfile?.full_name || course?.instructor || "Learnify AI"}!`,
       );
     } else {
       toast.info(
@@ -895,7 +945,7 @@ function CourseDetail() {
         { onConflict: "user_id,lesson_id" },
       );
     if (error) return toast.error(error.message);
-    toast.success(!isDone ? "Lesson completed 🎉" : "Marked as not done");
+    toast.success(!isDone ? "Lesson completed!" : "Marked as not done");
 
     if (!isDone) {
       if (completed.size === 2) {
@@ -904,7 +954,7 @@ function CourseDetail() {
       awardXPFn({ data: { userId: user.id, amount: 10 } })
         .then((res) => {
           if (res.success) {
-            toast.success(`+10 XP Earned! 🔥 Streak: ${res.streak}`);
+            toast.success(`+10 XP Earned! Streak: ${res.streak} days`);
             qc.invalidateQueries({ queryKey: ["profile-mini", user.id] });
           }
         })
@@ -994,25 +1044,25 @@ function CourseDetail() {
         </DialogContent>
       </Dialog>
 
-      {/* Full Interactive Certificate Preview & Admin/Creator Template Editor */}
+      {/* Full Interactive Certificate Preview & Admin/Creator Template Studio */}
       {canManageCertTemplate && (
         <Dialog open={certPreviewOpen} onOpenChange={setCertPreviewOpen}>
-          <DialogContent className="max-w-5xl max-h-[92vh] overflow-y-auto p-0 bg-card border-border rounded-2xl shadow-2xl">
-            <DialogHeader className="px-6 py-4 bg-gradient-to-r from-[#0A1128] via-[#1E40AF] to-[#1D4ED8] text-white sticky top-0 z-20">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+          <DialogContent className="w-[calc(100vw-1rem)] max-w-5xl max-h-[92vh] overflow-y-auto p-0 bg-card border-border rounded-2xl shadow-2xl">
+            <DialogHeader className="px-4 sm:px-6 py-4 bg-gradient-to-r from-[#0A1128] via-[#1E40AF] to-[#1D4ED8] text-white sticky top-0 z-30">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div>
                   <DialogTitle className="text-base sm:text-lg font-display font-bold flex items-center gap-2 text-white">
                     <Award className="h-5 w-5 text-[#FF8A45]" />
-                    Full Certificate Preview &amp; Template Manager
+                    Full Certificate Studio &amp; Live Editor
                   </DialogTitle>
                   <DialogDescription className="text-xs text-[#DBEAFE]/90 mt-0.5">
-                    Preview the high-resolution engraved certificate, switch templates for this course, or edit branding live.
+                    Edit text, signatories, seals, borders, logo &amp; colors live — unified single-stage preview &amp; export.
                   </DialogDescription>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <select
                     aria-label="Switch course certificate template"
-                    className="h-8 rounded-lg border border-white/25 bg-[#0A1128] text-white px-2.5 text-xs cursor-pointer"
+                    className="h-8 rounded-lg border border-white/25 bg-[#0A1128] text-white px-2.5 text-xs cursor-pointer max-w-[230px]"
                     value={(course as any)?.certificate_template_id ?? ""}
                     onChange={(e) => {
                       const nextId = e.target.value || null;
@@ -1023,13 +1073,20 @@ function CourseDetail() {
                           id: found.id,
                           name: found.name || "",
                           title_text: found.title_text || "Certificate of Completion",
-                          subtitle: found.subtitle || course?.title || "",
+                          subtitle:
+                            found.subtitle ||
+                            "has successfully satisfied all curriculum benchmarks and verified practical evaluations in",
                           signatory_name: found.signatory_name || course?.instructor || "Learnify AI",
                           signatory_title: found.signatory_title || "Academic Director",
-                          bg_color: found.bg_color || "#F8FAFC",
+                          second_signatory_name: "",
+                          second_signatory_title: "Course Mentor",
+                          honors_distinction: "Verified Technical Mastery",
+                          logo_url: "/assets/learnify-logo.png",
+                          bg_color: found.bg_color || "#FDFBF7",
                           accent_color: found.accent_color || "#1D4ED8",
                           accent_color_2: found.accent_color_2 || "#FF8A45",
                           text_color: found.text_color || "#0A1128",
+                          useCustomColors: false,
                         });
                       }
                     }}
@@ -1041,177 +1098,121 @@ function CourseDetail() {
                       </option>
                     ))}
                   </select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={startNewCustomCertDraft}
+                    className="h-8 text-xs font-semibold gap-1 bg-white/15 hover:bg-white/25 text-white border border-white/25 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> New Template
+                  </Button>
                 </div>
               </div>
             </DialogHeader>
 
-            <div className="p-5 sm:p-6 space-y-6">
-              {/* Custom Template Hero Banner + Interactive Engraved Preview */}
-              {tplDraft && (
-                <div
-                  className="rounded-2xl border-2 p-6 sm:p-8 shadow-md relative overflow-hidden"
-                  style={{
-                    background: tplDraft.bg_color || "#F8FAFC",
-                    color: tplDraft.text_color || "#0A1128",
-                    borderColor: tplDraft.accent_color || "#1D4ED8",
-                  }}
-                >
-                  <div
-                    className="absolute inset-2.5 rounded-xl border pointer-events-none"
-                    style={{ borderColor: `${tplDraft.accent_color || "#1D4ED8"}45` }}
-                  />
-                  <div className="relative z-10 text-center space-y-3 py-2">
-                    <div className="flex items-center justify-between text-xs font-bold uppercase tracking-widest opacity-80">
-                      <span
-                        className="px-2.5 py-1 rounded-full"
-                        style={{
-                          background: `${tplDraft.accent_color}18`,
-                          color: tplDraft.accent_color,
-                        }}
-                      >
-                        Learnify AI · Official Credential Preview
-                      </span>
-                      <span
-                        className="px-2.5 py-1 rounded-full text-white text-[10px]"
-                        style={{ background: tplDraft.accent_color_2 || "#FF8A45" }}
-                      >
-                        QR Verified
-                      </span>
-                    </div>
-                    <p
-                      className="text-sm sm:text-base font-bold uppercase tracking-[0.2em] pt-2"
-                      style={{ color: tplDraft.accent_color }}
-                    >
-                      {tplDraft.title_text || "Certificate of Completion"}
-                    </p>
-                    <h3 className="text-2xl sm:text-4xl font-display font-extrabold tracking-tight">
-                      Priya Sharma (Sample Learner)
-                    </h3>
-                    <p className="text-xs sm:text-sm opacity-80 max-w-xl mx-auto">
-                      For successfully completing <strong className="opacity-100">{course?.title}</strong> — {tplDraft.subtitle || "Verified Technical Mastery"}
-                    </p>
-                    <div className="pt-4 mt-4 border-t border-current/15 flex items-center justify-between text-xs max-w-lg mx-auto">
-                      <div className="text-left">
-                        <div className="font-bold">{tplDraft.signatory_name || "Learnify AI"}</div>
-                        <div className="text-[11px] opacity-70">{tplDraft.signatory_title || "Academic Director"}</div>
-                      </div>
-                      <div className="font-mono text-[11px] opacity-75">
-                        ID: LNF-2026-SAMPLE · 99.8%Verified
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Full Interactive Guilloche Rosette Specimen Preview */}
-              <div className="rounded-2xl border border-border/80 bg-muted/20 p-3 sm:p-4 overflow-hidden">
-                <div className="text-xs font-semibold text-muted-foreground mb-3 flex items-center justify-between">
-                  <span>High-Resolution Engraved Guilloche Specimen View</span>
-                  <Link
-                    to={isAdmin ? "/admin/content" : "/studio"}
-                    className="text-[#1D4ED8] hover:underline font-semibold"
-                  >
-                    Open Full Studio Designer →
-                  </Link>
-                </div>
-                <EngravedCertificateTemplate
-                  initialRecipientName="Priya Sharma (Sample Learner)"
-                  initialCourseTitle={course?.title || "Verified Course"}
-                  initialSignatoryName={tplDraft?.signatory_name || course?.instructor || "Vishwajeet"}
-                  initialSignatoryTitle={tplDraft?.signatory_title || "Director, Learnify AI"}
-                  initialTheme="learnify"
-                  allowCustomize={isAdmin}
-                  allowDownload={isAdmin}
-                  isDemo={true}
-                />
-              </div>
-
-              {/* Admin / Owner Quick Edit Controls */}
+            <div className="p-4 sm:p-6 space-y-5">
+              {/* Saved Template Name + Quick Metadata Strip */}
               {tplDraft && (isAdmin || !tplDraft.id || certTemplatesQuery.data?.some((t: any) => t.id === tplDraft.id && t.created_by === user?.id)) && (
-                <div className="rounded-2xl border border-[#1D4ED8]/25 bg-[#1D4ED8]/[0.04] p-4 sm:p-5 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-display font-bold text-sm flex items-center gap-2">
-                      <Pencil className="h-4 w-4 text-[#1D4ED8]" />
-                      Edit Template Details &amp; Colors
-                    </h4>
-                    <Badge variant="outline" className="text-[10px]">
-                      {tplDraft.id ? "Editing Saved Template" : "Creating New Custom Template"}
-                    </Badge>
+                <div className="rounded-2xl border border-[#1D4ED8]/25 bg-[#1D4ED8]/[0.04] p-3.5 sm:p-4 flex flex-wrap items-end justify-between gap-3">
+                  <div className="space-y-1 flex-1 min-w-[200px]">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      Saved Template Name
+                    </span>
+                    <Input
+                      value={tplDraft.name}
+                      onChange={(e) => setTplDraft({ ...tplDraft, name: e.target.value })}
+                      className="h-8 text-xs font-semibold bg-background"
+                      placeholder="e.g. Executive Engineering Certificate"
+                    />
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-                    <div className="space-y-1">
-                      <span className="font-semibold text-muted-foreground">Template Name</span>
-                      <Input
-                        value={tplDraft.name}
-                        onChange={(e) => setTplDraft({ ...tplDraft, name: e.target.value })}
-                        className="h-8 text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <span className="font-semibold text-muted-foreground">Certificate Heading</span>
-                      <Input
-                        value={tplDraft.title_text}
-                        onChange={(e) => setTplDraft({ ...tplDraft, title_text: e.target.value })}
-                        className="h-8 text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <span className="font-semibold text-muted-foreground">Subtitle</span>
-                      <Input
-                        value={tplDraft.subtitle}
-                        onChange={(e) => setTplDraft({ ...tplDraft, subtitle: e.target.value })}
-                        className="h-8 text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <span className="font-semibold text-muted-foreground">Signatory Name</span>
-                      <Input
-                        value={tplDraft.signatory_name}
-                        onChange={(e) => setTplDraft({ ...tplDraft, signatory_name: e.target.value })}
-                        className="h-8 text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <span className="font-semibold text-muted-foreground">Signatory Title</span>
-                      <Input
-                        value={tplDraft.signatory_title}
-                        onChange={(e) => setTplDraft({ ...tplDraft, signatory_title: e.target.value })}
-                        className="h-8 text-xs"
-                      />
-                    </div>
-                    <div className="flex items-center gap-3 pt-4">
-                      <label className="flex items-center gap-1.5 text-[11px] font-medium">
-                        <input
-                          type="color"
-                          value={tplDraft.accent_color}
-                          onChange={(e) => setTplDraft({ ...tplDraft, accent_color: e.target.value })}
-                          className="h-7 w-7 rounded cursor-pointer border"
-                        />
-                        Accent
-                      </label>
-                      <label className="flex items-center gap-1.5 text-[11px] font-medium">
-                        <input
-                          type="color"
-                          value={tplDraft.bg_color}
-                          onChange={(e) => setTplDraft({ ...tplDraft, bg_color: e.target.value })}
-                          className="h-7 w-7 rounded cursor-pointer border"
-                        />
-                        Surface
-                      </label>
-                      <label className="flex items-center gap-1.5 text-[11px] font-medium">
-                        <input
-                          type="color"
-                          value={tplDraft.text_color}
-                          onChange={(e) => setTplDraft({ ...tplDraft, text_color: e.target.value })}
-                          className="h-7 w-7 rounded cursor-pointer border"
-                        />
-                        Ink
-                      </label>
-                    </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <Badge variant="outline" className="text-[10px]">
+                      {tplDraft.id ? "Editing Saved DB Template" : "New Unsaved Custom Template"}
+                    </Badge>
+                    <Link
+                      to={isAdmin ? "/admin/content" : "/studio"}
+                      className="text-xs text-[#1D4ED8] hover:underline font-semibold"
+                    >
+                      Open Admin Templates →
+                    </Link>
                   </div>
                 </div>
               )}
+
+              {/* SINGLE UNIFIED LIVE EDITABLE GUILLOCHE CERTIFICATE STAGE */}
+              <EngravedCertificateTemplate
+                initialRecipientName="Priya Sharma (Sample Learner)"
+                initialCourseTitle={course?.title || "Verified Course"}
+                initialHeading={tplDraft?.title_text || "Certificate of Completion"}
+                initialSubtitle={
+                  tplDraft?.subtitle ||
+                  "has successfully satisfied all curriculum benchmarks and verified practical evaluations in"
+                }
+                initialSignatoryName={tplDraft?.signatory_name || course?.instructor || "Learnify AI"}
+                initialSignatoryTitle={tplDraft?.signatory_title || "Academic Director"}
+                initialSecondSignatoryName={tplDraft?.second_signatory_name || ""}
+                initialSecondSignatoryTitle={tplDraft?.second_signatory_title || "Course Mentor"}
+                initialHonorsDistinction={tplDraft?.honors_distinction || "Verified Technical Mastery"}
+                logoUrl={tplDraft?.logo_url || "/assets/learnify-logo.png"}
+                customPalette={
+                  tplDraft
+                    ? {
+                        surface: tplDraft.bg_color,
+                        accent: tplDraft.accent_color,
+                        ink: tplDraft.text_color,
+                        enabled: tplDraft.useCustomColors,
+                      }
+                    : undefined
+                }
+                initialTheme="parchment"
+                defaultEditing={Boolean(canManageCertTemplate)}
+                allowCustomize={Boolean(
+                  isAdmin ||
+                    !tplDraft?.id ||
+                    certTemplatesQuery.data?.some(
+                      (t: any) => t.id === tplDraft.id && t.created_by === user?.id,
+                    ),
+                )}
+                allowDownload={isAdmin}
+                isDemo={true}
+                onDraftChange={(next) => {
+                  setTplDraft((prev) => {
+                    if (!prev) return prev;
+                    if (
+                      prev.title_text === next.heading &&
+                      prev.subtitle === next.subtitle &&
+                      prev.signatory_name === next.signatoryName &&
+                      prev.signatory_title === next.signatoryTitle &&
+                      prev.second_signatory_name === next.secondSignatoryName &&
+                      prev.second_signatory_title === next.secondSignatoryTitle &&
+                      prev.honors_distinction === next.honorsDistinction &&
+                      prev.logo_url === next.logoUrl &&
+                      prev.bg_color === next.surfaceColor &&
+                      prev.accent_color === next.accentColor &&
+                      prev.text_color === next.inkColor &&
+                      prev.useCustomColors === next.useCustomPalette
+                    ) {
+                      return prev;
+                    }
+                    return {
+                      ...prev,
+                      title_text: next.heading,
+                      subtitle: next.subtitle,
+                      signatory_name: next.signatoryName,
+                      signatory_title: next.signatoryTitle,
+                      second_signatory_name: next.secondSignatoryName,
+                      second_signatory_title: next.secondSignatoryTitle,
+                      honors_distinction: next.honorsDistinction,
+                      logo_url: next.logoUrl,
+                      bg_color: next.surfaceColor,
+                      accent_color: next.accentColor,
+                      text_color: next.inkColor,
+                      useCustomColors: next.useCustomPalette,
+                    };
+                  });
+                }}
+              />
             </div>
 
             <DialogFooter className="px-6 py-4 border-t border-border/60 flex items-center justify-between gap-2">
@@ -1271,7 +1272,7 @@ function CourseDetail() {
           <ArrowLeft className="h-4 w-4" /> Back to courses
         </Link>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2" data-tour="course-header">
           <Badge variant="secondary">{course.category}</Badge>
           <Badge variant="outline">{course.level}</Badge>
           {(() => {
@@ -1281,15 +1282,27 @@ function CourseDetail() {
                 <span className="text-xs text-muted-foreground flex items-center gap-1 font-medium bg-muted/40 px-2.5 py-0.5 rounded-full border border-border/40">
                   <Clock className="h-3 w-3 text-primary" /> {dur.totalDuration}
                 </span>
-                <span className="text-xs text-muted-foreground font-medium bg-muted/40 px-2.5 py-0.5 rounded-full border border-border/40">
-                  📅 {dur.schedulePace}
+                <span className="text-xs text-muted-foreground flex items-center gap-1.5 font-medium bg-muted/40 px-2.5 py-0.5 rounded-full border border-border/40">
+                  <Calendar className="h-3 w-3 text-[#1D4ED8] dark:text-[#00A6FB]" /> {dur.schedulePace}
                 </span>
               </>
             );
           })()}
-          <span className="text-xs font-semibold ml-auto">
-            {isEnrolled || isEnrollmentActive ? "Purchased" : inr(Number(course.price_inr))}
-          </span>
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => startTour(COURSE_GUIDE_TOUR)}
+              className="h-7 px-2.5 text-[11px] font-semibold gap-1 border-[#1D4ED8]/30 text-[#1D4ED8] dark:text-[#38BDF8] hover:bg-[#1D4ED8]/10 cursor-pointer rounded-full"
+              title="Start interactive cursor-guided walkthrough for this screen"
+            >
+              <Compass className="h-3 w-3" /> Interactive Guide
+            </Button>
+            <span className="text-xs font-semibold">
+              {isEnrolled || isEnrollmentActive ? "Purchased" : inr(Number(course.price_inr))}
+            </span>
+          </div>
         </div>
 
         <div className="mt-3 flex items-center gap-3">
@@ -1380,7 +1393,7 @@ function CourseDetail() {
             </p>
           )}
           {canManageCertTemplate && certTemplatesQuery.data && (
-            <div className="mt-3 p-3.5 rounded-2xl border border-[#DBEAFE] dark:border-border/70 bg-card/85 backdrop-blur space-y-3 text-left shadow-xs">
+            <div data-tour="cert-template-card" className="mt-3 p-3.5 rounded-2xl border border-[#DBEAFE] dark:border-border/70 bg-card/85 backdrop-blur space-y-3 text-left shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-foreground">
                 <span className="flex items-center gap-1.5">
                   <Award className="h-4 w-4 text-[#1D4ED8]" /> Certificate Template
@@ -1545,11 +1558,11 @@ function CourseDetail() {
 
         <div className="mt-4 grid grid-cols-1 lg:grid-cols-[1fr_340px] xl:grid-cols-[1fr_380px] gap-6">
           {/* Main Column: Video Player (MP4 only) OR Learnify (Watch & Code) */}
-          <div className="space-y-4 min-w-0">
+          <div className="space-y-4 min-w-0" data-tour="course-player">
             {active && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <h2 className="font-semibold text-base truncate">{active.title}</h2>
+                  <h2 className="font-semibold text-base truncate">{cleanLessonTitle(active.title)}</h2>
                   {active.is_preview && !hasFullAccess && (
                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium shrink-0">
                       Preview
@@ -1594,7 +1607,7 @@ function CourseDetail() {
                   title={course?.title || ""}
                   lessons={lessons.map((l) => ({
                     id: l.id,
-                    title: l.title,
+                    title: cleanLessonTitle(l.title),
                     duration: l.duration_minutes
                       ? `${Math.floor(l.duration_minutes / 60)}:${(l.duration_minutes % 60).toString().padStart(2, "0")}`
                       : "0:00",
@@ -1647,7 +1660,7 @@ function CourseDetail() {
             )}
 
             {active && (
-              <div id="lesson-content-section" className="rounded-2xl border bg-card p-4 sm:p-5 shadow-card space-y-4 scroll-mt-20">
+              <div id="lesson-content-section" data-tour="lesson-tabs" className="rounded-2xl border bg-card p-4 sm:p-5 shadow-card space-y-4 scroll-mt-20">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs text-muted-foreground">
@@ -1731,7 +1744,7 @@ function CourseDetail() {
           {/* Right Sidebar: Course Details & Curriculum */}
           <div className="space-y-6">
               {/* Course Summary Card */}
-              <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm space-y-4">
+              <div data-tour="course-details" className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm space-y-4">
               <h3 className="font-display font-bold text-sm text-foreground">Course Details</h3>
               <div className="grid grid-cols-2 gap-3 text-xs">
                 {(() => {
@@ -1780,7 +1793,7 @@ function CourseDetail() {
             </div>
 
             {/* Lesson list */}
-            <div className="rounded-2xl border border-border/80 bg-card shadow-sm overflow-hidden">
+            <div data-tour="course-syllabus" className="rounded-2xl border border-border/80 bg-card shadow-sm overflow-hidden">
               <div className="px-4 py-3 border-b border-border/60 bg-muted/20">
                 <h3 className="font-display font-bold text-sm text-foreground">Course content</h3>
                 <p className="text-[11px] text-muted-foreground font-medium">
@@ -1821,7 +1834,7 @@ function CourseDetail() {
                               isActive && "font-bold text-primary",
                             )}
                           >
-                            {i + 1}. {l.title}
+                            {i + 1}. {cleanLessonTitle(l.title)}
                           </div>
                           <div className="text-[11px] text-muted-foreground flex items-center gap-2 mt-0.5">
                             <Clock className="h-3 w-3 text-primary" />{" "}
@@ -3340,7 +3353,7 @@ function FinalTestSection({
           <Trophy className="h-6 w-6" />
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="font-display font-semibold text-lg">Course completed 🎉</h3>
+          <h3 className="font-display font-semibold text-lg">Course completed</h3>
           <p className="text-sm text-muted-foreground">
             Score: {cert.data.score}/{cert.data.total} · Issued{" "}
             {new Date(cert.data.issued_at).toLocaleDateString()}
@@ -3480,7 +3493,7 @@ function FinalTestDialog({
           toast.success("Certificate issued!");
           setLocalCelebrate(true);
           testAwardXp({ data: { userId, amount: 50, source: "test" } }).then((r) => {
-            if (r.success) toast.success(`+50 XP for passing the test! 🔥`);
+            if (r.success) toast.success("+50 XP earned for passing the final test!");
           });
         }
       }
@@ -3530,7 +3543,7 @@ function FinalTestDialog({
                       {score} / {questions.length} · {pct}%
                     </p>
                     <p className="text-sm mt-1">
-                      {passed ? "🎉 You passed!" : "Not yet — review and try again."}
+                      {passed ? "Congratulations — you passed!" : "Not yet — review and try again."}
                     </p>
                     {passed && (
                       <Button className="mt-3" onClick={onPassed}>

@@ -1,7 +1,7 @@
 /**
  * Smart Visual Lesson Presentation & UI/UX Course Polisher
  * Transforms flat plain-text course overviews and lesson notes into structured,
- * infographic-rich, icon-annotated Markdown + custom blocks while staying 100% editable.
+ * infographic-rich, icon-ready Markdown + custom blocks (zero decorative emojis).
  */
 
 export function polishLessonPresentation(
@@ -14,30 +14,42 @@ export function polishLessonPresentation(
     return buildStarterUiUxOverview(lessonTitle, courseTitle);
   }
 
+  // Unescape accidental markdown underscores in external URLs (e.g. ...uUedy\_Q -> ...uUedy_Q)
+  const sanitizedInput = input.replace(/https?:\/\/[^\s)]+/g, (url) =>
+    url.replace(/\\_/g, "_"),
+  );
+
   // Avoid double-wrapping if already enriched with custom infographic/metrics blocks
-  if (input.includes(":::infographic") && input.includes(":::metrics")) {
-    return input;
+  if (sanitizedInput.includes(":::infographic") && sanitizedInput.includes(":::metrics")) {
+    return sanitizedInput;
   }
 
-  const lower = `${input} ${lessonTitle || ""} ${courseTitle || ""}`.toLowerCase();
+  const lower = `${sanitizedInput} ${lessonTitle || ""} ${courseTitle || ""}`.toLowerCase();
   const isUiUxOverview =
     (lower.includes("designing user interfaces") || lower.includes("ui/ux")) &&
-    (lower.includes("course overview") || lower.includes("module 1") || lower.includes("how to make the most"));
+    (lower.includes("course overview") ||
+      lower.includes("module 1") ||
+      lower.includes("how to make the most"));
 
   if (isUiUxOverview) {
-    return buildEnrichedUiUxOverview(input);
+    return buildEnrichedUiUxOverview(sanitizedInput);
+  }
+
+  // Design Thinking / Herbert Simon lesson enrichment
+  if (lower.includes("design thinking") || lower.includes("herbert simon")) {
+    return buildEnrichedDesignThinking(sanitizedInput, lessonTitle);
   }
 
   // Generic smart polish for any course lesson
-  const lines = input.split(/\r?\n/);
+  const lines = sanitizedInput.split(/\r?\n/);
   const out: string[] = [];
   let addedIntro = false;
 
-  if (lessonTitle && !input.startsWith("#")) {
+  if (lessonTitle && !sanitizedInput.startsWith("#")) {
     out.push(`# ${lessonTitle.replace(/^\d+\.\s*/, "")}`);
     out.push("");
     out.push(
-      `:::metrics\nFocus | Visual Walkthrough & Notes\nFormat | Interactive Study Guide\nLevel | Self-Paced Mastery\nAction | Editable in Creator Studio\n:::`,
+      `:::metrics\nFocus | Concept Walkthrough & Practice\nFormat | Interactive Study Guide\nLevel | Self-Paced Mastery\nAction | Editable in Creator Studio\n:::`,
     );
     out.push("");
     addedIntro = true;
@@ -70,10 +82,10 @@ export function polishLessonPresentation(
     out.push(lines[i]);
   }
 
-  if (!input.includes("> [!TIP]") && !input.includes(":::quiz")) {
+  if (!sanitizedInput.includes("> [!TIP]") && !sanitizedInput.includes(":::quiz")) {
     out.push("");
     out.push(
-      `> [!TIP]\n> **Key Takeaway:** Review each visual summary above, experiment in the interactive blocks, and complete the knowledge check before moving to the next lesson.`,
+      `> [!TIP]\n> **Key Takeaway:** Review each visual summary above, experiment inside the interactive cards, and verify your mastery before moving to the next lesson.`,
     );
   }
 
@@ -81,11 +93,42 @@ export function polishLessonPresentation(
 }
 
 function buildStarterUiUxOverview(lessonTitle?: string, courseTitle?: string): string {
-  return buildEnrichedUiUxOverview("");
+  return buildEnrichedUiUxOverview(
+    lessonTitle ? `Lesson focus: ${lessonTitle} (${courseTitle || "Curriculum"})` : "",
+  );
+}
+
+function buildEnrichedDesignThinking(originalText: string, lessonTitle?: string): string {
+  const cleanTitle = (lessonTitle || "Design Thinking Framework").replace(/^\d+\.\s*/, "");
+  return `# ${cleanTitle}
+
+:::metrics
+Origin | Herbert A. Simon (1969)
+Approach | Human-Centered Problem Solving
+Stages | 5 Iterative Phases
+Outcome | User-Validated Prototypes
+:::
+
+> [!NOTE]
+> **"Design is concerned with how things ought to be." — Herbert A. Simon**
+> Nobel laureate Herbert Simon framed design as transforming existing situations into preferred ones — the intellectual foundation of modern UX engineering.
+
+## 5-Stage Design Thinking Workflow
+
+:::infographic
+Empathize | Research Real Users | Conduct interviews, observe user friction, and build empathy maps without assumptions. | Stage 01
+Define | Frame the Core Problem | Synthesize findings into an actionable Point-of-View (POV) problem statement. | Stage 02
+Ideate | Explore Multiple Angles | Sketch wireframes, Crazy-8 concepts, and divergent flows before locking UI pixels. | Stage 03
+Prototype | Build Fast Testable Screens | Turn sketches into interactive Figma wireframes or clickable low-fidelity flows. | Stage 04
+Test | Validate with Real Feedback | Run usability sessions, inspect drop-offs, and iterate back into earlier stages. | Stage 05
+:::
+
+## Detailed Lesson Notes
+
+${originalText}`.trim();
 }
 
 function buildEnrichedUiUxOverview(originalText: string): string {
-  // Preserve any custom trailing paragraphs while giving an extraordinary visual layout
   const hasModule1 = /module\s*1/i.test(originalText);
   const hasObjectives = /course objectives/i.test(originalText);
 
@@ -100,7 +143,7 @@ Core Software | Free Figma & FigJam
 Certification | Verified QR Credential
 :::
 
-## 🎯 Course Overview & Learning Path
+## Course Overview & Learning Path
 
 In this course, you will master the fundamentals of **UI (User Interface)** and **UX (User Experience)** design — from User-Centered Design (UCD), typography, color theory, and visual hierarchy to responsive layouts, Progressive Web Apps (PWAs), and hands-on prototyping in **Figma**.
 
@@ -112,7 +155,7 @@ In this course, you will master the fundamentals of **UI (User Interface)** and 
 - Fast feedback states & intuitive navigation | - Confusing dead-ends with zero feedback
 :::
 
-## ✅ Course Objectives (What You Will Master)
+## Course Objectives (What You Will Master)
 
 <ul data-list-style="check">
 <li><strong>Evaluate Interface Quality:</strong> Differentiate between well-designed and poorly designed user interfaces using proven UX heuristics.</li>
@@ -122,7 +165,7 @@ In this course, you will master the fundamentals of **UI (User Interface)** and 
 <li><strong>Ship an End-to-End Project:</strong> Combine Figma prototyping with Thunkable no-code interactions for your capstone UI/UX project.</li>
 </ul>
 
-## 🗺️ 4-Week Course Roadmap Infographic
+## 4-Week Course Roadmap Infographic
 
 :::infographic
 Module 1 | Designing Intuitive Front Ends & Mockup Principles | Master User-Centered Design (UCD), Design Thinking, alignment, hierarchy, contrast, repetition, proximity, typography, and color theory. | Week 1
@@ -131,7 +174,7 @@ Module 3 | UI Architecture & Design Systems in Figma | Learn FigJam, frames, com
 Module 4 | Capstone Project, Thunkable & Certification | Design a complete interactive prototype in Figma, wire real interactions with Thunkable, pass the final exam, and earn your certificate. | Week 4
 :::
 
-## 🛠️ Tools & Platforms Covered
+## Tools & Platforms Covered
 
 :::tools
 Figma | Free Plan Included | Interactive frames, Auto Layout, components & clickable prototypes
@@ -140,7 +183,7 @@ PWA & Web Standards | Modern Web | Responsive media queries, offline service wor
 Thunkable | No-Code Builder | Convert UI screens into interactive mobile prototypes
 :::
 
-## 📋 Prerequisites & Weekly Study Rhythm
+## Prerequisites & Weekly Study Rhythm
 
 <ul data-list-style="arrow">
 <li><strong>Prerequisites:</strong> Basic computer literacy only — no prior degree, programming, or design experience required.</li>
@@ -151,5 +194,5 @@ Thunkable | No-Code Builder | Convert UI screens into interactive mobile prototy
 > [!TIP]
 > **100% Free Tools:** Every activity in this curriculum uses the **free tier of Figma** — you do not need to purchase any paid license to complete labs or earn your verified Learnify AI certificate.
 
-${!hasModule1 && !hasObjectives && originalText ? `## 📝 Instructor Notes\n\n${originalText}` : ""}`.trim();
+${!hasModule1 && !hasObjectives && originalText ? `## Instructor Notes\n\n${originalText}` : ""}`.trim();
 }

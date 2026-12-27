@@ -164,7 +164,94 @@ const CURATED_PREVIEWS: Record<string, CuratedPreview> = {
     image:
       "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=600&q=80",
   },
+  "figma.com": {
+    title: "Figma — Collaborative Interface Design",
+    description:
+      "Design wireframes, Auto Layout systems, reusable components, and interactive prototypes live in the browser.",
+    category: "UI/UX Design Tool",
+    badge: "Free Plan Included",
+    accent: "#A259FF",
+    image:
+      "https://images.unsplash.com/photo-1561070791-2526d30994b5?auto=format&fit=crop&w=600&q=80",
+  },
+  "draw.io": {
+    title: "Draw.io (diagrams.net)",
+    description:
+      "Free browser-based diagramming and wireframe mockup workspace for architecture, flowcharts, and low-fidelity wireframes.",
+    category: "Wireframe & Mockup Tool",
+    badge: "Free Online Editor",
+    accent: "#F08705",
+    image:
+      "https://images.unsplash.com/photo-1581291518633-83b4ebd1d83e?auto=format&fit=crop&w=600&q=80",
+  },
+  "diagrams.net": {
+    title: "diagrams.net (Draw.io)",
+    description:
+      "Free online flowchart, wireframe, and system architecture mockup builder with instant export.",
+    category: "Wireframe & Mockup Tool",
+    badge: "Free Online Editor",
+    accent: "#F08705",
+    image:
+      "https://images.unsplash.com/photo-1581291518633-83b4ebd1d83e?auto=format&fit=crop&w=600&q=80",
+  },
+  "thunkable.com": {
+    title: "Thunkable — No-Code App Builder",
+    description:
+      "Turn Figma prototypes and hand-drawn sketches into working mobile apps for Android & iOS without writing code.",
+    category: "No-Code Prototype",
+    badge: "Visual Logic Builder",
+    accent: "#3B82F6",
+    image:
+      "https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=600&q=80",
+  },
+  "nngroup.com": {
+    title: "Nielsen Norman Group (NN/g)",
+    description:
+      "Evidence-based UX research, 10 Usability Heuristics, and enterprise interface design guidelines.",
+    category: "UX Research Authority",
+    badge: "Industry Standard",
+    accent: "#DC2626",
+    image:
+      "https://images.unsplash.com/photo-1553877522-43269d4ea984?auto=format&fit=crop&w=600&q=80",
+  },
+  "material.io": {
+    title: "Google Material Design",
+    description:
+      "Open-source design system built by Google with accessible color contrast, elevation, typography, and component specs.",
+    category: "Design System",
+    badge: "Google Official",
+    accent: "#1D4ED8",
+    image:
+      "https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&w=600&q=80",
+  },
+  "web.dev": {
+    title: "web.dev by Google",
+    description:
+      "Modern guidance for Responsive Web Design, Progressive Web Apps (PWAs), Service Workers, and Core Web Vitals.",
+    category: "Web Standards",
+    badge: "Google Chrome Team",
+    accent: "#1D4ED8",
+    image:
+      "https://images.unsplash.com/photo-1547658719-da2b51169166?auto=format&fit=crop&w=600&q=80",
+  },
+  "developer.mozilla.org": {
+    title: "MDN Web Docs",
+    description:
+      "Authoritative reference for HTML5, CSS Grid, Flexbox, Media Queries, Service Workers, and Web APIs.",
+    category: "Developer Docs",
+    badge: "MDN Official",
+    accent: "#0A1128",
+    image:
+      "https://images.unsplash.com/photo-1515879218367-8466d910aaa4?auto=format&fit=crop&w=600&q=80",
+  },
 };
+
+export function cleanPreviewUrl(rawUrl: string): string {
+  return String(rawUrl || "")
+    .trim()
+    .replace(/\\_/g, "_")
+    .replace(/\\&/g, "&");
+}
 
 function getDomain(urlStr: string): string {
   try {
@@ -205,7 +292,8 @@ export function LinkPreview({
   const [isDark, setIsDark] = useState(true);
   const containerRef = useRef<HTMLSpanElement>(null);
 
-  const domain = getDomain(url);
+  const safeUrl = cleanPreviewUrl(url);
+  const domain = getDomain(safeUrl);
   const curated = findCurated(domain);
 
   useEffect(() => {
@@ -254,7 +342,7 @@ export function LinkPreview({
   } else {
     // Dynamic screenshot via microlink with fallback
     const searchParams = new URLSearchParams({
-      url,
+      url: safeUrl,
       screenshot: "true",
       meta: "false",
       embed: "screenshot.url",
@@ -327,7 +415,7 @@ export function LinkPreview({
       )}
 
       <a
-        href={url}
+        href={safeUrl}
         target={target}
         rel={rel}
         className="block rounded-xl overflow-hidden focus:outline-none focus:ring-2 focus:ring-primary/40 group"
@@ -447,7 +535,7 @@ export function LinkPreview({
               "inline-flex items-center gap-1 text-primary hover:underline font-medium cursor-pointer transition-colors",
               className,
             )}
-            href={url}
+            href={safeUrl}
             target={target}
             rel={rel}
           >
@@ -457,7 +545,7 @@ export function LinkPreview({
 
           <HoverCardPrimitive.Portal>
             <HoverCardPrimitive.Content
-              className="z-50 pointer-events-none [transform-origin:var(--radix-hover-card-content-transform-origin)]"
+              className="z-50 [transform-origin:var(--radix-hover-card-content-transform-origin)]"
               side="top"
               align="center"
               sideOffset={10}
@@ -470,7 +558,7 @@ export function LinkPreview({
         /* Mobile / Touchscreen implementation with touch peek */
         <>
           <a
-            href={url}
+            href={safeUrl}
             onClick={handleTouchTrigger}
             className={cn(
               "inline-flex items-center gap-1 text-primary underline font-medium cursor-pointer transition-colors active:opacity-70",

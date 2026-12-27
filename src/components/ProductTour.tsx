@@ -392,9 +392,64 @@ export const CERTIFICATES_TOUR: Tour = {
   ],
 };
 
+export const COURSE_GUIDE_TOUR: Tour = {
+  id: "course-learning-guide",
+  name: "Course Learning Guide",
+  description: "Navigate lessons, interactive notes, AI labs, and certificates on this screen",
+  category: "features",
+  steps: [
+    {
+      id: "course-header",
+      target: '[data-tour="course-header"]',
+      title: "Course Overview & Study Pace",
+      content:
+        "Review your course level, total hours, and recommended daily pacing before starting lessons.",
+      icon: GraduationCap,
+      placement: "bottom",
+    },
+    {
+      id: "course-player",
+      target: '[data-tour="course-player"]',
+      title: "Interactive Lesson Stage",
+      content:
+        "Watch HD lectures, interactive Watch & Code sessions, and earn auto-completed lesson progress.",
+      icon: Eye,
+      placement: "bottom",
+    },
+    {
+      id: "lesson-tabs",
+      target: '[data-tour="lesson-tabs"]',
+      title: "Interactive Notes, Visuals & Ask AI",
+      content:
+        "Switch between formatted Study Notes, AI Summaries, Doubts, and Visual Concept Diagrams.",
+      icon: Sparkles,
+      placement: "top",
+    },
+    {
+      id: "course-syllabus",
+      target: '[data-tour="course-syllabus"]',
+      title: "Structured Syllabus & Progress",
+      content:
+        "Jump between modules and lessons anytime. Completed lessons unlock your final quiz & certificate.",
+      icon: FolderOpen,
+      placement: "left",
+    },
+    {
+      id: "course-cert",
+      target: '[data-tour="cert-template-card"], [data-tour="course-details"]',
+      title: "Verified Credential & Details",
+      content:
+        "Preview and customize your QR-verifiable certificate template or check curriculum progress.",
+      icon: Award,
+      placement: "left",
+    },
+  ],
+};
+
 // eslint-disable-next-line react-refresh/only-export-components
 export const ALL_TOURS: Tour[] = [
   STUDENT_TOUR,
+  COURSE_GUIDE_TOUR,
   CREATOR_TOUR,
   ADMIN_TOUR,
   FEATURES_TOUR,
@@ -453,7 +508,17 @@ export function TourProvider({ children }: { children: ReactNode }) {
   }, [currentTour, currentStepIndex]);
 
   const startTour = useCallback((tour: Tour) => {
-    setCurrentTour(tour);
+    // Screen-awareness: filter to visible steps on the active screen when any exist
+    let resolvedSteps = tour.steps;
+    if (typeof document !== "undefined") {
+      const matched = tour.steps.filter((st) => Boolean(findVisibleTourElement(st.target)));
+      if (matched.length > 0) {
+        resolvedSteps = matched;
+      } else {
+        toast.info(`Switch to the relevant section or sidebar to highlight steps of "${tour.name}".`);
+      }
+    }
+    setCurrentTour({ ...tour, steps: resolvedSteps });
     setCurrentStepIndex(0);
     setIsActive(true);
     setActiveHotspot(null);
@@ -570,6 +635,35 @@ export function TourProvider({ children }: { children: ReactNode }) {
 // TOUR OVERLAY — Step-by-step with spotlight
 // ═══════════════════════════════════════════════════════════════
 
+function findVisibleTourElement(selectorList: string): Element | null {
+  const selectors = selectorList
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  for (const sel of selectors) {
+    try {
+      const els = document.querySelectorAll(sel);
+      for (const el of Array.from(els)) {
+        const rect = el.getBoundingClientRect();
+        const style = window.getComputedStyle(el);
+        if (
+          rect.width > 0 &&
+          rect.height > 0 &&
+          style.display !== "none" &&
+          style.visibility !== "hidden" &&
+          style.opacity !== "0"
+        ) {
+          return el;
+        }
+      }
+    } catch {
+      // ignore invalid selector
+    }
+  }
+  return null;
+}
+
 function TourOverlay() {
   const { currentTour, currentStepIndex, nextStep, prevStep, skipStep, stopTour, getProgress } =
     useTour();
@@ -582,49 +676,58 @@ function TourOverlay() {
   const progress = getProgress();
   const tooltipRef = useRef<HTMLDivElement>(null);
 
-  // Find target element and position tooltip
+  // Find visible target element, scroll into view once, and keep spotlight locked on scroll/resize
   useEffect(() => {
     if (!step) return;
     let retries = 0;
-    const MAX_RETRIES = 5;
+    const MAX_RETRIES = 6;
     let cancelled = false;
+    let scrolled = false;
+    let activeEl: Element | null = null;
+
+    const updateRect = () => {
+      if (cancelled || !activeEl) return;
+      const rect = activeEl.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      setHighlightRect(rect);
+
+      const placement = step.placement ?? "bottom";
+      const gap = 14;
+      let x = 0;
+      let y = 0;
+      switch (placement) {
+        case "top":
+          x = rect.left + rect.width / 2;
+          y = rect.top - gap;
+          break;
+        case "bottom":
+          x = rect.left + rect.width / 2;
+          y = rect.bottom + gap;
+          break;
+        case "left":
+          x = rect.left - gap;
+          y = rect.top + rect.height / 2;
+          break;
+        case "right":
+          x = rect.right + gap;
+          y = rect.top + rect.height / 2;
+          break;
+      }
+      setTooltipPos({ x, y });
+    };
 
     const findTarget = () => {
       if (cancelled) return;
-      const el = document.querySelector(step.target);
+      const el = findVisibleTourElement(step.target);
       if (el) {
+        activeEl = el;
         setTargetFound(true);
-        const rect = el.getBoundingClientRect();
-        setHighlightRect(rect);
-
-        // Scroll element into view
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-
-        // Position tooltip
-        const placement = step.placement ?? "bottom";
-        const gap = 16;
-        let x = 0,
-          y = 0;
-
-        switch (placement) {
-          case "top":
-            x = rect.left + rect.width / 2;
-            y = rect.top - gap;
-            break;
-          case "bottom":
-            x = rect.left + rect.width / 2;
-            y = rect.bottom + gap;
-            break;
-          case "left":
-            x = rect.left - gap;
-            y = rect.top + rect.height / 2;
-            break;
-          case "right":
-            x = rect.right + gap;
-            y = rect.top + rect.height / 2;
-            break;
+        if (!scrolled) {
+          scrolled = true;
+          el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+          setTimeout(updateRect, 260);
         }
-        setTooltipPos({ x, y });
+        updateRect();
       } else {
         retries++;
         if (retries >= MAX_RETRIES) {
@@ -632,13 +735,17 @@ function TourOverlay() {
           setHighlightRect(null);
           return;
         }
-        setTimeout(findTarget, 200);
+        setTimeout(findTarget, 180);
       }
     };
 
     findTarget();
+    window.addEventListener("scroll", updateRect, true);
+    window.addEventListener("resize", updateRect);
     return () => {
       cancelled = true;
+      window.removeEventListener("scroll", updateRect, true);
+      window.removeEventListener("resize", updateRect);
     };
   }, [step, currentStepIndex]);
 

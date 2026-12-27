@@ -210,11 +210,11 @@ export function DailyStreakCheckIn({
         if (res.alreadyClaimed) {
           toast.info("Streak already active for today! Come back tomorrow.");
         } else if (res.isMilestone) {
-          toast.success(`🎉 Milestone Reached: ${res.streak}-Day Streak!`, {
+          toast.success(`Milestone Reached: ${res.streak}-Day Streak!`, {
             description: `+${res.awardedXp} XP awarded (including +${res.milestoneBonus} milestone bonus)!`,
           });
         } else {
-          toast.success(`🔥 Day ${res.streak} Streak Maintained!`, {
+          toast.success(`Day ${res.streak} Streak Maintained!`, {
             description: `+${res.awardedXp} XP awarded. Come back tomorrow to continue your streak!`,
           });
         }

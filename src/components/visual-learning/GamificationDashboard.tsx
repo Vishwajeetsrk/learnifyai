@@ -71,13 +71,13 @@ const RANKS = [
 ];
 
 const BADGE_THRESHOLDS = [
-  { xp: 50, name: "First Steps", icon: "🌱" },
-  { xp: 200, name: "Getting Started", icon: "🔥" },
-  { xp: 500, name: "Dedicated Learner", icon: "⭐" },
-  { xp: 1000, name: "Knowledge Seeker", icon: "💎" },
-  { xp: 2500, name: "Course Conqueror", icon: "👑" },
-  { xp: 5000, name: "Master Thinker", icon: "🧠" },
-  { xp: 10000, name: "Legend", icon: "🏆" },
+  { xp: 50, name: "First Steps", icon: Sparkles, color: "text-[#00A6FB]" },
+  { xp: 200, name: "Getting Started", icon: Flame, color: "text-[#FF8A45]" },
+  { xp: 500, name: "Dedicated Learner", icon: Star, color: "text-amber-500" },
+  { xp: 1000, name: "Knowledge Seeker", icon: Shield, color: "text-[#1D4ED8]" },
+  { xp: 2500, name: "Course Conqueror", icon: Crown, color: "text-amber-500" },
+  { xp: 5000, name: "Master Thinker", icon: Target, color: "text-[#00A6FB]" },
+  { xp: 10000, name: "Legend", icon: Trophy, color: "text-amber-500" },
 ];
 
 function xpToLevel(xp: number): number {
@@ -226,6 +226,7 @@ export function GamificationDashboard({ userId }: GamificationDashboardProps) {
         <div className="grid grid-cols-4 gap-2">
           {BADGE_THRESHOLDS.map((badge) => {
             const earned = earnedBadgeIds.has(badge.name) || xp >= badge.xp;
+            const BadgeIcon = badge.icon;
             return (
               <div
                 key={badge.name}
@@ -236,7 +237,7 @@ export function GamificationDashboard({ userId }: GamificationDashboardProps) {
                     : "bg-muted/30 border border-transparent opacity-50",
                 )}
               >
-                <span className="text-xl">{badge.icon}</span>
+                <BadgeIcon className={cn("h-5 w-5", earned ? badge.color : "text-muted-foreground")} />
                 <span
                   className={cn(
                     "text-[9px] font-semibold text-center leading-tight",

@@ -52,6 +52,13 @@ export type CertificateSealType =
 
 export type CertificateBorderType = "banknote" | "modern_minimal" | "geometric";
 
+export interface CertificatePaletteOverride {
+  surface?: string;
+  accent?: string;
+  ink?: string;
+  enabled?: boolean;
+}
+
 export interface EngravedCertificateTemplateProps {
   initialRecipientName?: string;
   initialCourseTitle?: string;
@@ -62,6 +69,11 @@ export interface EngravedCertificateTemplateProps {
   initialHonorsDistinction?: string;
   initialSecondSignatoryName?: string;
   initialSecondSignatoryTitle?: string;
+  initialHeading?: string;
+  initialSubtitle?: string;
+  initialOrgName?: string;
+  initialOrgTagline?: string;
+  customPalette?: CertificatePaletteOverride;
   initialTheme?: CertificateThemeKey;
   initialSealType?: CertificateSealType;
   initialBorderType?: CertificateBorderType;
@@ -69,9 +81,30 @@ export interface EngravedCertificateTemplateProps {
   qrDataUrl?: string;
   isDemo?: boolean;
   watermarkText?: string;
+  defaultEditing?: boolean;
   className?: string;
   onDownloadPdf?: () => void;
   onDownloadImage?: () => void;
+  onDraftChange?: (draft: {
+    heading: string;
+    subtitle: string;
+    orgName: string;
+    orgTagline: string;
+    recipientName: string;
+    courseTitle: string;
+    issueDate: string;
+    credentialId: string;
+    signatoryName: string;
+    signatoryTitle: string;
+    secondSignatoryName: string;
+    secondSignatoryTitle: string;
+    honorsDistinction: string;
+    logoUrl: string;
+    surfaceColor: string;
+    accentColor: string;
+    inkColor: string;
+    useCustomPalette: boolean;
+  }) => void;
   downloading?: boolean;
   allowCustomize?: boolean;
   allowDownload?: boolean;
@@ -170,8 +203,13 @@ export const EngravedCertificateTemplate = React.forwardRef<
     initialSignatoryName = "Vishwajeet",
     initialSignatoryTitle = "Founder & Chief AI Architect, Learnify AI",
     initialHonorsDistinction = "Honors with Distinction • Top 1% Percentile",
-    initialSecondSignatoryName = "Dr. Michael Chen",
-    initialSecondSignatoryTitle = "Academic Dean, Learnify Council",
+    initialSecondSignatoryName = "",
+    initialSecondSignatoryTitle = "Course Mentor & Lead",
+    initialHeading = "Certificate of Completion",
+    initialSubtitle = "has successfully satisfied all rigorous curriculum benchmarks, verified practical evaluations, and demonstrated mastery in",
+    initialOrgName = "Learnify AI",
+    initialOrgTagline = "Autonomous Learning OS • Verifiable Registry",
+    customPalette,
     initialTheme = "parchment",
     initialSealType = "indian_rupee",
     initialBorderType = "banknote",
@@ -179,9 +217,11 @@ export const EngravedCertificateTemplate = React.forwardRef<
     qrDataUrl,
     isDemo = true,
     watermarkText = "DEMO SPECIMEN • NOT A VALID CREDENTIAL • COMPLETE COURSE TO UNLOCK",
+    defaultEditing = false,
     className = "",
     onDownloadPdf,
     onDownloadImage,
+    onDraftChange,
     downloading = false,
     allowCustomize = true,
     allowDownload = true,
@@ -194,6 +234,11 @@ export const EngravedCertificateTemplate = React.forwardRef<
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // Editable Form State
+  const [headingText, setHeadingText] = useState(initialHeading);
+  const [subtitleText, setSubtitleText] = useState(initialSubtitle);
+  const [orgName, setOrgName] = useState(initialOrgName);
+  const [orgTagline, setOrgTagline] = useState(initialOrgTagline);
+  const [customLogoUrl, setCustomLogoUrl] = useState(logoUrl);
   const [recipientName, setRecipientName] = useState(initialRecipientName);
   const [courseTitle, setCourseTitle] = useState(initialCourseTitle);
   const [issueDate, setIssueDate] = useState(initialIssueDate);
@@ -203,7 +248,13 @@ export const EngravedCertificateTemplate = React.forwardRef<
   const [honorsDistinction, setHonorsDistinction] = useState(initialHonorsDistinction);
   const [secondSignatoryName, setSecondSignatoryName] = useState(initialSecondSignatoryName);
   const [secondSignatoryTitle, setSecondSignatoryTitle] = useState(initialSecondSignatoryTitle);
-  const [hasSecondSignatory, setHasSecondSignatory] = useState(true);
+  const [hasSecondSignatory, setHasSecondSignatory] = useState(Boolean(initialSecondSignatoryName?.trim()));
+
+  // Custom Color Palette Override State
+  const [useCustomPalette, setUseCustomPalette] = useState(Boolean(customPalette?.enabled));
+  const [customSurface, setCustomSurface] = useState(customPalette?.surface || "#FDFBF7");
+  const [customAccent, setCustomAccent] = useState(customPalette?.accent || "#1D4ED8");
+  const [customInk, setCustomInk] = useState(customPalette?.ink || "#0A1128");
 
   // Watermark & QR Code State
   const [showWatermark, setShowWatermark] = useState(isDemo);
@@ -237,7 +288,7 @@ export const EngravedCertificateTemplate = React.forwardRef<
   const [sealType, setSealType] = useState<CertificateSealType>(initialSealType);
   const [borderType, setBorderType] = useState<CertificateBorderType>(initialBorderType);
   const [rosetteIntensity, setRosetteIntensity] = useState<number>(0.55);
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(defaultEditing);
   const [copied, setCopied] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -249,18 +300,40 @@ export const EngravedCertificateTemplate = React.forwardRef<
     return "gold";
   }, [activeTheme]);
 
-  // Sync state if props change externally
+  const onDraftChangeRef = useRef(onDraftChange);
+  onDraftChangeRef.current = onDraftChange;
+
+  // Sync state if props change externally (primitives only to avoid object-identity loops)
+  const paletteSurface = customPalette?.surface;
+  const paletteAccent = customPalette?.accent;
+  const paletteInk = customPalette?.ink;
+  const paletteEnabled = customPalette?.enabled;
+
   useEffect(() => {
-    if (initialRecipientName) setRecipientName(initialRecipientName);
-    if (initialCourseTitle) setCourseTitle(initialCourseTitle);
-    if (initialIssueDate) setIssueDate(initialIssueDate);
-    if (initialCredentialId) setCredentialId(initialCredentialId);
-    if (initialSignatoryName) setSignatoryName(initialSignatoryName);
-    if (initialSignatoryTitle) setSignatoryTitle(initialSignatoryTitle);
-    if (initialHonorsDistinction) setHonorsDistinction(initialHonorsDistinction);
+    if (initialRecipientName !== undefined) setRecipientName(initialRecipientName);
+    if (initialCourseTitle !== undefined) setCourseTitle(initialCourseTitle);
+    if (initialIssueDate !== undefined) setIssueDate(initialIssueDate);
+    if (initialCredentialId !== undefined) setCredentialId(initialCredentialId);
+    if (initialSignatoryName !== undefined) setSignatoryName(initialSignatoryName);
+    if (initialSignatoryTitle !== undefined) setSignatoryTitle(initialSignatoryTitle);
+    if (initialHonorsDistinction !== undefined) setHonorsDistinction(initialHonorsDistinction);
+    if (initialSecondSignatoryName !== undefined) {
+      setSecondSignatoryName(initialSecondSignatoryName);
+      setHasSecondSignatory(Boolean(initialSecondSignatoryName.trim()));
+    }
+    if (initialSecondSignatoryTitle !== undefined) setSecondSignatoryTitle(initialSecondSignatoryTitle);
+    if (initialHeading !== undefined) setHeadingText(initialHeading);
+    if (initialSubtitle !== undefined) setSubtitleText(initialSubtitle);
+    if (initialOrgName !== undefined) setOrgName(initialOrgName);
+    if (initialOrgTagline !== undefined) setOrgTagline(initialOrgTagline);
+    if (logoUrl) setCustomLogoUrl(logoUrl);
     if (initialTheme) setActiveTheme(initialTheme);
     if (initialSealType) setSealType(initialSealType);
     if (initialBorderType) setBorderType(initialBorderType);
+    if (paletteSurface) setCustomSurface(paletteSurface);
+    if (paletteAccent) setCustomAccent(paletteAccent);
+    if (paletteInk) setCustomInk(paletteInk);
+    if (paletteEnabled !== undefined) setUseCustomPalette(paletteEnabled);
   }, [
     initialRecipientName,
     initialCourseTitle,
@@ -268,13 +341,79 @@ export const EngravedCertificateTemplate = React.forwardRef<
     initialCredentialId,
     initialSignatoryName,
     initialSignatoryTitle,
+    initialSecondSignatoryName,
+    initialSecondSignatoryTitle,
     initialHonorsDistinction,
+    initialHeading,
+    initialSubtitle,
+    initialOrgName,
+    initialOrgTagline,
+    logoUrl,
     initialTheme,
     initialSealType,
     initialBorderType,
+    paletteSurface,
+    paletteAccent,
+    paletteInk,
+    paletteEnabled,
   ]);
 
-  const currentTheme = THEMES[activeTheme] || THEMES.parchment;
+  useEffect(() => {
+    onDraftChangeRef.current?.({
+      heading: headingText,
+      subtitle: subtitleText,
+      orgName,
+      orgTagline,
+      recipientName,
+      courseTitle,
+      issueDate,
+      credentialId,
+      signatoryName,
+      signatoryTitle,
+      secondSignatoryName,
+      secondSignatoryTitle,
+      honorsDistinction,
+      logoUrl: customLogoUrl,
+      surfaceColor: customSurface,
+      accentColor: customAccent,
+      inkColor: customInk,
+      useCustomPalette,
+    });
+  }, [
+    headingText,
+    subtitleText,
+    orgName,
+    orgTagline,
+    recipientName,
+    courseTitle,
+    issueDate,
+    credentialId,
+    signatoryName,
+    signatoryTitle,
+    secondSignatoryName,
+    secondSignatoryTitle,
+    honorsDistinction,
+    customLogoUrl,
+    customSurface,
+    customAccent,
+    customInk,
+    useCustomPalette,
+  ]);
+
+  const baseTheme = THEMES[activeTheme] || THEMES.parchment;
+  const currentTheme: ThemeConfig = useCustomPalette
+    ? {
+        name: "Custom Palette",
+        bgGradient: `linear-gradient(135deg, ${customSurface} 0%, ${customSurface} 100%)`,
+        plateColor: customSurface,
+        inkColor: customInk,
+        inkColorMuted: customInk.startsWith("#") && customInk.length === 7 ? `${customInk}b8` : "rgba(15,23,42,0.72)",
+        accentGold: customAccent,
+        borderColor: customAccent.startsWith("#") && customAccent.length === 7 ? `${customAccent}75` : "rgba(29,78,216,0.45)",
+        rosetteRgba: customAccent.startsWith("#") && customAccent.length === 7 ? `${customAccent}45` : "rgba(29,78,216,0.3)",
+        guillocheHue: 215,
+      }
+    : baseTheme;
 
   // ═══════════════════════════════════════════════════════════════════════════
   // MATHEMATICAL NATIVE GUILLOCHE ROSETTE CANVAS GENERATOR
@@ -505,18 +644,26 @@ export const EngravedCertificateTemplate = React.forwardRef<
   };
 
   const handleResetDefaults = () => {
+    setHeadingText(initialHeading);
+    setSubtitleText(initialSubtitle);
+    setOrgName(initialOrgName);
+    setOrgTagline(initialOrgTagline);
+    setCustomLogoUrl(logoUrl);
     setRecipientName(initialRecipientName);
     setCourseTitle(initialCourseTitle);
     setIssueDate(initialIssueDate);
     setCredentialId(initialCredentialId);
     setSignatoryName(initialSignatoryName);
     setSignatoryTitle(initialSignatoryTitle);
+    setSecondSignatoryName(initialSecondSignatoryName);
+    setSecondSignatoryTitle(initialSecondSignatoryTitle);
     setHonorsDistinction(initialHonorsDistinction);
-    setActiveTheme("parchment");
-    setSealType("gold_foil");
+    setUseCustomPalette(false);
+    setActiveTheme(initialTheme || "parchment");
+    setSealType("indian_rupee");
     setBorderType("banknote");
     setRosetteIntensity(0.55);
-    setHasSecondSignatory(true);
+    setHasSecondSignatory(Boolean(initialSecondSignatoryName?.trim()));
     toast.info("Certificate reset to default honors configuration");
   };
 
@@ -557,9 +704,12 @@ export const EngravedCertificateTemplate = React.forwardRef<
               <button
                 key={key}
                 type="button"
-                onClick={() => setActiveTheme(key)}
+                onClick={() => {
+                  setUseCustomPalette(false);
+                  setActiveTheme(key);
+                }}
                 className={`text-[11px] px-2.5 py-1 rounded-lg font-medium transition-all cursor-pointer ${
-                  activeTheme === key
+                  !useCustomPalette && activeTheme === key
                     ? "bg-primary text-primary-foreground font-semibold shadow-xs"
                     : "text-muted-foreground hover:text-foreground hover:bg-background/70"
                 }`}
@@ -649,6 +799,109 @@ export const EngravedCertificateTemplate = React.forwardRef<
       {allowCustomize && isEditing && (
         <div className="w-full max-w-4xl p-5 rounded-2xl border border-primary/30 bg-card/95 backdrop-blur-md shadow-xl grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 animate-in fade-in slide-in-from-top-2 duration-200">
           <div className="space-y-1.5">
+            <Label className="text-xs font-semibold">Certificate Heading</Label>
+            <Input
+              value={headingText}
+              onChange={(e) => setHeadingText(e.target.value)}
+              className="text-xs h-9 font-medium"
+              placeholder="e.g. Certificate of Completion"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold">Issuer Organization</Label>
+            <Input
+              value={orgName}
+              onChange={(e) => setOrgName(e.target.value)}
+              className="text-xs h-9 font-medium"
+              placeholder="e.g. Learnify AI"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold">Issuer Tagline</Label>
+            <Input
+              value={orgTagline}
+              onChange={(e) => setOrgTagline(e.target.value)}
+              className="text-xs h-9"
+              placeholder="e.g. Verifiable Registry"
+            />
+          </div>
+
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label className="text-xs font-semibold">Award Citation / Subtitle</Label>
+            <Input
+              value={subtitleText}
+              onChange={(e) => setSubtitleText(e.target.value)}
+              className="text-xs h-9"
+              placeholder="e.g. has successfully satisfied all curriculum benchmarks..."
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold">Brand Logo URL</Label>
+            <Input
+              value={customLogoUrl}
+              onChange={(e) => setCustomLogoUrl(e.target.value)}
+              className="text-xs h-9 font-mono"
+              placeholder="/assets/learnify-logo.png"
+            />
+          </div>
+
+          <div className="space-y-1.5 sm:col-span-2 md:col-span-3 p-3 rounded-xl border border-border/60 bg-muted/25 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <input
+                id="cert-use-custom-palette"
+                type="checkbox"
+                checked={useCustomPalette}
+                onChange={(e) => setUseCustomPalette(e.target.checked)}
+                className="h-4 w-4 rounded accent-[#1D4ED8] cursor-pointer"
+              />
+              <Label htmlFor="cert-use-custom-palette" className="text-xs font-bold cursor-pointer">
+                Use Custom Surface / Accent / Ink Colors
+              </Label>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="color"
+                  value={customSurface}
+                  onChange={(e) => {
+                    setCustomSurface(e.target.value);
+                    setUseCustomPalette(true);
+                  }}
+                  className="h-7 w-7 rounded border cursor-pointer"
+                />
+                <span>Surface</span>
+              </label>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="color"
+                  value={customAccent}
+                  onChange={(e) => {
+                    setCustomAccent(e.target.value);
+                    setUseCustomPalette(true);
+                  }}
+                  className="h-7 w-7 rounded border cursor-pointer"
+                />
+                <span>Accent</span>
+              </label>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="color"
+                  value={customInk}
+                  onChange={(e) => {
+                    setCustomInk(e.target.value);
+                    setUseCustomPalette(true);
+                  }}
+                  className="h-7 w-7 rounded border cursor-pointer"
+                />
+                <span>Ink</span>
+              </label>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
             <Label className="text-xs font-semibold">Recipient Full Name</Label>
             <Input
               value={recipientName}
@@ -734,7 +987,7 @@ export const EngravedCertificateTemplate = React.forwardRef<
               disabled={!hasSecondSignatory}
               onChange={(e) => setSecondSignatoryName(e.target.value)}
               className="text-xs h-9 font-medium disabled:opacity-50"
-              placeholder="e.g. Dr. Michael Chen"
+              placeholder="e.g. Course Mentor"
             />
           </div>
 
@@ -922,8 +1175,8 @@ export const EngravedCertificateTemplate = React.forwardRef<
                 }}
               >
                 <img
-                  src={logoMarkUrl || "/assets/learnify-mark.png"}
-                  alt="Learnify AI"
+                  src={customLogoUrl || logoMarkUrl || "/assets/learnify-mark.png"}
+                  alt={orgName || "Learnify AI"}
                   className="h-full w-full object-contain drop-shadow-sm"
                   onError={(e) => {
                     const el = e.currentTarget;
@@ -939,13 +1192,13 @@ export const EngravedCertificateTemplate = React.forwardRef<
                   className="font-display tracking-[0.22em] text-xs sm:text-base font-extrabold uppercase flex items-center gap-1.5"
                   style={{ color: currentTheme.inkColor }}
                 >
-                  <span>Learnify AI</span>
+                  <span>{orgName || "Learnify AI"}</span>
                 </div>
                 <div
                   className="text-[9px] sm:text-[11px] tracking-[0.18em] uppercase font-mono font-medium"
                   style={{ color: currentTheme.inkColorMuted }}
                 >
-                  Autonomous Learning OS &bull; Verifiable Registry
+                  {orgTagline || "Autonomous Learning OS • Verifiable Registry"}
                 </div>
               </div>
             </div>
@@ -982,7 +1235,7 @@ export const EngravedCertificateTemplate = React.forwardRef<
                 className="font-serif italic text-xs sm:text-sm tracking-[0.2em] uppercase font-semibold block"
                 style={{ color: currentTheme.accentGold }}
               >
-                Certificate of Technical Mastery
+                {headingText || "Certificate of Completion"}
               </span>
               <p
                 className="text-[11px] sm:text-xs tracking-widest uppercase font-mono mt-0.5"
@@ -1011,8 +1264,8 @@ export const EngravedCertificateTemplate = React.forwardRef<
               className="text-xs sm:text-sm max-w-xl mx-auto leading-relaxed"
               style={{ color: currentTheme.inkColorMuted }}
             >
-              has successfully satisfied all rigorous curriculum benchmarks, verified practical
-              engineering evaluations, and demonstrated autonomous production execution in
+              {subtitleText ||
+                "has successfully satisfied all rigorous curriculum benchmarks, verified practical evaluations, and demonstrated mastery in"}
             </p>
 
             {/* Course / Certification Title */}

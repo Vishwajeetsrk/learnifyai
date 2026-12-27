@@ -4,9 +4,9 @@ import React from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
-import { CheckCircle2, ChevronRight, ExternalLink, GitBranch, Terminal } from "lucide-react";
+import { CheckCircle2, ChevronRight, ExternalLink, GitBranch, Sparkles, Terminal } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { LinkPreview } from "@/components/ui/link-preview";
+import { LinkPreview, cleanPreviewUrl } from "@/components/ui/link-preview";
 import { CodeBlockThemed } from "@/components/ui/code-block";
 import { N8nWorkflowBlock } from "@/components/ui/n8n-workflow-block-shadcnui";
 import { ThreeDPaperScene } from "@/components/blog/ThreeDPaperScene";
@@ -26,7 +26,7 @@ export function BlogPostContent({ content, postTitle }: BlogPostContentProps) {
       const titlePattern = new RegExp(`^#\\s*${escaped}\\s*\\n*`, "i");
       trimmed = trimmed.replace(titlePattern, "");
     }
-    return trimmed;
+    return trimmed.replace(/https?:\/\/[^\s)]+/g, (u) => u.replace(/\\_/g, "_"));
   }, [content, postTitle]);
 
   return (
@@ -151,23 +151,11 @@ export function BlogPostContent({ content, postTitle }: BlogPostContentProps) {
             </td>
           ),
 
-          // Contextual Images with rounded borders & captions
-          img: ({ src, alt, ...props }) => (
-            <figure className="my-8 overflow-hidden rounded-2xl border border-border/60 bg-muted/20 shadow-md">
-              <img
-                src={src}
-                alt={alt || "Blog visual"}
-                loading="lazy"
-                className="w-full h-auto object-cover max-h-[480px] rounded-t-2xl transition-transform duration-300 hover:scale-[1.01]"
-                {...props}
-              />
-              {alt && (
-                <figcaption className="py-2.5 px-4 text-center text-xs text-muted-foreground border-t border-border/40 bg-card/50">
-                  {alt}
-                </figcaption>
-              )}
-            </figure>
-          ),
+          // Contextual Images with rounded borders, captions & broken-hotlink resilience
+          img: ({ src, alt, ...props }: any) => {
+            const safeSrc = cleanPreviewUrl(String(src || ""));
+            return <ResilientBlogFigure src={safeSrc} alt={alt} imgProps={props} />;
+          },
 
           // Refined Blockquotes
           blockquote: ({ children, ...props }) => (
@@ -261,23 +249,24 @@ export function BlogPostContent({ content, postTitle }: BlogPostContentProps) {
             if (!href) {
               return <span className={className}>{children}</span>;
             }
+            const cleanHref = cleanPreviewUrl(href);
 
-            const isAnchor = href.startsWith("#");
+            const isAnchor = cleanHref.startsWith("#");
             if (isAnchor) {
               return (
-                <a href={href} className={cn("text-primary hover:underline", className)} {...props}>
+                <a href={cleanHref} className={cn("text-primary hover:underline", className)} {...props}>
                   {children}
                 </a>
               );
             }
 
             const isExternal = Boolean(
-              /^https?:\/\//i.test(href) && !href.includes("localhost"),
+              /^https?:\/\//i.test(cleanHref) && !cleanHref.includes("localhost"),
             );
 
             return (
               <LinkPreview
-                url={href}
+                url={cleanHref}
                 className={className}
                 target={isExternal ? "_blank" : props.target}
                 rel={isExternal ? "nofollow noopener noreferrer" : props.rel}
@@ -291,6 +280,69 @@ export function BlogPostContent({ content, postTitle }: BlogPostContentProps) {
         {processedContent}
       </ReactMarkdown>
     </div>
+  );
+}
+
+function ResilientBlogFigure({
+  src,
+  alt,
+  imgProps,
+}: {
+  src: string;
+  alt?: string;
+  imgProps?: Record<string, any>;
+}) {
+  const [failed, setFailed] = React.useState(!src);
+  const isHerbertSimon = /herbert[-_\s]?simon/i.test(`${src} ${alt || ""}`);
+
+  if (failed || isHerbertSimon) {
+    return (
+      <figure className="my-8 overflow-hidden rounded-2xl border border-[#1D4ED8]/25 bg-gradient-to-br from-[#0A1128] via-[#1E3A8A]/40 to-[#0A1128] p-6 text-white shadow-md">
+        <div className="flex flex-col sm:flex-row items-center gap-5">
+          <div className="h-16 w-16 rounded-2xl bg-[#1D4ED8]/25 border border-[#00A6FB]/40 flex items-center justify-center shrink-0">
+            <Sparkles className="h-7 w-7 text-[#00A6FB]" />
+          </div>
+          <div className="space-y-1.5 text-center sm:text-left min-w-0 flex-1">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-[#FF8A45]">
+              {isHerbertSimon ? "Design Thinking Pioneer · Visual Card" : "Visual Reference Card"}
+            </div>
+            <p className="font-display font-bold text-base text-white">
+              {isHerbertSimon
+                ? "Herbert A. Simon — \"Design is concerned with how things ought to be.\""
+                : alt || "Reference Illustration"}
+            </p>
+            {src && (
+              <a
+                href={src}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs text-[#38BDF8] hover:underline pt-1"
+              >
+                Open source reference <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </div>
+        </div>
+      </figure>
+    );
+  }
+
+  return (
+    <figure className="my-8 overflow-hidden rounded-2xl border border-border/60 bg-muted/20 shadow-md">
+      <img
+        src={src}
+        alt={alt || "Blog visual"}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="w-full h-auto object-cover max-h-[480px] rounded-t-2xl transition-transform duration-300 hover:scale-[1.01]"
+        {...imgProps}
+      />
+      {alt && (
+        <figcaption className="py-2.5 px-4 text-center text-xs text-muted-foreground border-t border-border/40 bg-card/50">
+          {alt}
+        </figcaption>
+      )}
+    </figure>
   );
 }
 

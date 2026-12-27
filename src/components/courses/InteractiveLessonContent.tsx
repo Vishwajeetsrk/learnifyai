@@ -26,9 +26,16 @@ import {
   Calculator,
   Table as TableIcon,
   RefreshCw,
+  Target,
+  Map as MapIcon,
+  Wrench,
+  ClipboardList,
+  ExternalLink,
+  ImageOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { LinkPreview, cleanPreviewUrl } from "@/components/ui/link-preview";
 import { cn } from "@/lib/utils";
 import { polishLessonPresentation } from "@/lib/lesson-polish";
 import { DesignThinkingStudio } from "./DesignThinkingStudio";
@@ -102,14 +109,14 @@ export function InteractiveLessonContent({
 
   // Pre-process content to extract or tag custom interactive blocks
   const { renderedContent, quizzes, polls, designStudios, infographics, metrics, tools, compares } = useMemo(() => {
-    let processed = content || "";
+    let processed = (content || "").replace(/https?:\/\/[^\s)]+/g, (u) => u.replace(/\\_/g, "_"));
 
-    // 0. Auto-enrich plain unformatted Course Overview / UI-UX Overview walls of text cleanly at render time
+    // 0. Auto-enrich plain unformatted Course Overview / UI-UX Overview / Design Thinking lessons cleanly at render time
     if (
       !/^#{1,3}\s/m.test(processed) &&
       !processed.includes(":::infographic") &&
-      /course overview/i.test(processed) &&
-      /module\s*1/i.test(processed)
+      ((/course overview/i.test(processed) && /module\s*1/i.test(processed)) ||
+        /herbert\s+simon/i.test(processed))
     ) {
       processed = polishLessonPresentation(processed);
     }
@@ -499,9 +506,22 @@ export function InteractiveLessonContent({
               );
             },
             h2({ children }: any) {
+              const label = String(children || "").toLowerCase();
+              const IconComp = label.includes("overview")
+                ? Target
+                : label.includes("objective")
+                  ? CheckCircle2
+                  : label.includes("roadmap") || label.includes("module")
+                    ? MapIcon
+                    : label.includes("tool") || label.includes("platform")
+                      ? Wrench
+                      : label.includes("prerequisite") || label.includes("pace")
+                        ? ClipboardList
+                        : BookOpen;
               return (
-                <h2 className="font-display text-base sm:text-lg font-bold text-foreground mt-7 mb-3 pl-3 border-l-4 border-[#1D4ED8] bg-[#1D4ED8]/5 dark:bg-[#1D4ED8]/15 py-1.5 pr-3 rounded-r-lg">
-                  {children}
+                <h2 className="font-display text-base sm:text-lg font-bold text-foreground mt-7 mb-3 pl-3 border-l-4 border-[#1D4ED8] bg-[#1D4ED8]/5 dark:bg-[#1D4ED8]/15 py-1.5 pr-3 rounded-r-lg flex items-center gap-2">
+                  <IconComp className="h-4 w-4 text-[#1D4ED8] dark:text-[#00A6FB] shrink-0" />
+                  <span>{children}</span>
                 </h2>
               );
             },
@@ -583,15 +603,18 @@ export function InteractiveLessonContent({
               return <hr className="my-6 border-t border-[#DBEAFE] dark:border-border/60" />;
             },
             a({ href, children }: any) {
+              if (!href) return <span>{children}</span>;
+              const cleanHref = cleanPreviewUrl(href);
+              const isExternal = /^https?:\/\//i.test(cleanHref);
               return (
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-medium text-[#1D4ED8] dark:text-emerald-400 underline underline-offset-4 hover:text-[#1E40AF]"
+                <LinkPreview
+                  url={cleanHref}
+                  target={isExternal ? "_blank" : undefined}
+                  rel={isExternal ? "noopener noreferrer" : undefined}
+                  className="font-medium text-[#1D4ED8] dark:text-[#38BDF8] underline underline-offset-4 hover:text-[#1E40AF]"
                 >
                   {children}
-                </a>
+                </LinkPreview>
               );
             },
           // Code Block with Copy & Run in IDE
@@ -731,23 +754,9 @@ export function InteractiveLessonContent({
             return <InteractiveCalloutBlock>{children}</InteractiveCalloutBlock>;
           },
 
-          // Images with captions
+          // Images with captions & resilient fallback for expired external hotlinks
           img({ src, alt }: any) {
-            return (
-              <figure className="my-5 rounded-2xl overflow-hidden border border-border/70 bg-muted/20">
-                <img
-                  src={src}
-                  alt={alt || "Illustration"}
-                  className="w-full h-auto max-h-[460px] object-cover"
-                  loading="lazy"
-                />
-                {alt && (
-                  <figcaption className="text-center py-2 px-3 text-[11px] text-muted-foreground bg-muted/40 font-medium">
-                    {alt}
-                  </figcaption>
-                )}
-              </figure>
-            );
+            return <ResilientLessonFigure src={cleanPreviewUrl(String(src || ""))} alt={alt} />;
           },
         }}
       >
@@ -1339,7 +1348,7 @@ function InteractiveQuizCard({ quiz }: { quiz: ParsedQuiz }) {
           <Lightbulb className="h-4 w-4 shrink-0 mt-0.5 text-amber-500" />
           <div className="space-y-1">
             <span className="font-bold block">
-              {selectedOption?.isCorrect ? "Correct! 🎯" : "Key Takeaway:"}
+              {selectedOption?.isCorrect ? "Correct!" : "Key Takeaway:"}
             </span>
             <p className="text-[11px] leading-relaxed">
               {quiz.explanation ||
@@ -1612,5 +1621,64 @@ function InteractiveCompareBlock({ data }: { data: CompareData }) {
         </ul>
       </div>
     </div>
+  );
+}
+
+// ---------------- Resilient Visual / Broken-Image Concept Card ----------------
+function ResilientLessonFigure({ src, alt }: { src: string; alt?: string }) {
+  const [failed, setFailed] = useState(!src);
+  const isHerbertSimon = /herbert[-_\s]?simon/i.test(`${src} ${alt || ""}`);
+
+  if (failed || isHerbertSimon) {
+    return (
+      <figure className="not-prose my-5 rounded-2xl overflow-hidden border border-[#1D4ED8]/25 bg-gradient-to-br from-[#0A1128] via-[#1E3A8A]/45 to-[#0A1128] p-5 text-white shadow-sm">
+        <div className="flex flex-col sm:flex-row items-center gap-4">
+          <div className="h-14 w-14 rounded-2xl bg-[#1D4ED8]/25 border border-[#00A6FB]/40 flex items-center justify-center shrink-0">
+            {isHerbertSimon ? (
+              <Sparkles className="h-6 w-6 text-[#00A6FB]" />
+            ) : (
+              <ImageOff className="h-6 w-6 text-[#FF8A45]" />
+            )}
+          </div>
+          <div className="space-y-1 text-center sm:text-left min-w-0 flex-1">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-[#FF8A45]">
+              {isHerbertSimon ? "Design Thinking Pioneer · Key Insight" : "Course Visual Reference"}
+            </div>
+            <p className="font-display font-bold text-sm sm:text-base text-white">
+              {isHerbertSimon
+                ? "Herbert A. Simon — \"Design is concerned with how things ought to be.\""
+                : alt || "Visual Concept Reference"}
+            </p>
+            {src && (
+              <div className="pt-1">
+                <LinkPreview
+                  url={src}
+                  className="text-xs text-[#38BDF8] hover:underline font-medium"
+                >
+                  Preview / Open Source Resource
+                </LinkPreview>
+              </div>
+            )}
+          </div>
+        </div>
+      </figure>
+    );
+  }
+
+  return (
+    <figure className="my-5 rounded-2xl overflow-hidden border border-border/70 bg-muted/20">
+      <img
+        src={src}
+        alt={alt || "Illustration"}
+        className="w-full h-auto max-h-[460px] object-cover"
+        loading="lazy"
+        onError={() => setFailed(true)}
+      />
+      {alt && (
+        <figcaption className="text-center py-2 px-3 text-[11px] text-muted-foreground bg-muted/40 font-medium">
+          {alt}
+        </figcaption>
+      )}
+    </figure>
   );
 }
