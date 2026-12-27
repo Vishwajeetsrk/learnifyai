@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function checkAdminRole(userId: string) {
@@ -249,8 +250,26 @@ export const getSystemHealth = createServerFn({ method: "GET" })
     }
 
     // 5. Google Calendar & LinkedIn OAuth Config Audit
+    let linkedInOverride: { clientId?: string; clientSecret?: string } = {};
+    try {
+      const { data: liSetting } = await supabaseAdmin
+        .from("site_settings")
+        .select("value")
+        .eq("key", "system_linkedin_config")
+        .maybeSingle();
+      if (liSetting?.value) {
+        linkedInOverride =
+          typeof liSetting.value === "string" ? JSON.parse(liSetting.value) : liSetting.value;
+      }
+    } catch {
+      // ignore
+    }
+
     const hasGoogleOAuth = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
-    const hasLinkedInOAuth = Boolean(process.env.LINKEDIN_CLIENT_ID?.trim() && process.env.LINKEDIN_CLIENT_SECRET?.trim());
+    const hasLinkedInOAuth = Boolean(
+      (process.env.LINKEDIN_CLIENT_ID?.trim() || linkedInOverride.clientId?.trim()) &&
+        (process.env.LINKEDIN_CLIENT_SECRET?.trim() || linkedInOverride.clientSecret?.trim()),
+    );
 
     results.google_calendar = {
       status: hasGoogleOAuth ? "configured" : "not_configured",
@@ -448,7 +467,7 @@ export const getSystemHealth = createServerFn({ method: "GET" })
       const redis = await checkRedisHealth();
       results.redis = {
         status:
-          redis.status === "connected"
+          redis.status === "connected" || redis.status === "in_memory_mode"
             ? "healthy"
             : redis.status === "missing_config"
               ? "not_configured"
@@ -456,7 +475,7 @@ export const getSystemHealth = createServerFn({ method: "GET" })
                 ? "error"
                 : "unreachable",
         state:
-          redis.status === "connected"
+          redis.status === "connected" || redis.status === "in_memory_mode"
             ? "HEALTHY"
             : redis.status === "missing_config"
               ? "NOT_CONFIGURED"
@@ -465,6 +484,20 @@ export const getSystemHealth = createServerFn({ method: "GET" })
         message: redis.message,
         lastCheck: nowIso,
       };
+      if (redis.status === "unreachable" || redis.status === "auth_error") {
+        issues.push({
+          id: "redis-unreachable",
+          severity: "MEDIUM",
+          category: "Rate Limiting",
+          title: `Upstash Redis ${redis.status === "auth_error" ? "token rejected" : "unreachable"} (in-memory fallback active)`,
+          whatIsWrong: `${redis.message}. Distributed Redis ping failed while API routes automatically fail-safe to per-instance in-memory buckets.`,
+          whyItMatters: "Rate limits work per container, not shared globally across edge/serverless workers.",
+          affectedUsers: "AI & Auth API rate limiting",
+          howToFix: "Enter working UPSTASH_REDIS_REST_URL & UPSTASH_REDIS_REST_TOKEN below, or switch explicitly to Built-In In-Memory mode.",
+          suggestedAction: "Configure Redis or In-Memory Mode",
+          count: 1,
+        });
+      }
     } catch {
       results.redis = { status: "unknown", state: "UNKNOWN", message: "Redis check failed" };
     }
@@ -522,4 +555,170 @@ export const getQueueStatus = createServerFn({ method: "GET" })
       pendingEmails: pendingEmails ?? 0,
       failedEmails24h: failedEmails ?? 0,
     };
+  });
+
+function sanitizeUsernameCandidate(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^_|_$/g, "")
+    .slice(0, 24);
+}
+
+/** 1-Click Fix Center action: backfill unique sanitized usernames for all profiles missing one. */
+export const autoBackfillMissingUsernames = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const adminId = context.userId!;
+    await checkAdminRole(adminId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: existingRows, error: fetchErr } = await supabaseAdmin
+      .from("profiles")
+      .select("id, full_name, email, username");
+    if (fetchErr) throw new Error(fetchErr.message);
+
+    const used = new Set<string>(
+      (existingRows ?? [])
+        .map((r: any) => String(r.username || "").trim().toLowerCase())
+        .filter(Boolean),
+    );
+
+    const missing = (existingRows ?? []).filter(
+      (r: any) => !r.username || String(r.username).trim() === "",
+    );
+
+    let updatedCount = 0;
+    for (const row of missing as any[]) {
+      const baseRaw =
+        row.full_name?.trim() ||
+        (row.email ? String(row.email).split("@")[0] : "") ||
+        `learner_${String(row.id).slice(0, 6)}`;
+      let base = sanitizeUsernameCandidate(baseRaw);
+      if (base.length < 3) base = `learner_${String(row.id).slice(0, 6)}`;
+
+      let candidate = base;
+      let attempt = 1;
+      while (used.has(candidate)) {
+        const suffix = `_${String(row.id).slice(0, 4)}${attempt > 1 ? attempt : ""}`;
+        candidate = `${base.slice(0, Math.max(3, 24 - suffix.length))}${suffix}`;
+        attempt++;
+      }
+      used.add(candidate);
+
+      const { error: upErr } = await supabaseAdmin
+        .from("profiles")
+        .update({ username: candidate })
+        .eq("id", row.id);
+      if (!upErr) updatedCount++;
+    }
+
+    await supabaseAdmin.from("admin_audit_logs" as any).insert({
+      admin_id: adminId,
+      action: "ADMIN_AUTO_BACKFILL_USERNAMES",
+      target_type: "profiles",
+      details: { missingFound: missing.length, updatedCount },
+    });
+
+    return { ok: true, missingFound: missing.length, updatedCount };
+  });
+
+/** Admin Fix Center action: save LinkedIn OAuth credentials into site_settings override. */
+export const saveAdminLinkedInConfig = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    z
+      .object({
+        clientId: z.string().trim().min(3),
+        clientSecret: z.string().trim().min(3),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const adminId = context.userId!;
+    await checkAdminRole(adminId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    await (supabaseAdmin as any).from("site_settings").upsert(
+      {
+        key: "system_linkedin_config",
+        value: JSON.stringify({
+          clientId: data.clientId,
+          clientSecret: data.clientSecret,
+          updatedAt: new Date().toISOString(),
+        }),
+      },
+      { onConflict: "key" },
+    );
+
+    await supabaseAdmin.from("admin_audit_logs" as any).insert({
+      admin_id: adminId,
+      action: "ADMIN_SAVE_LINKEDIN_CONFIG",
+      target_type: "integrations",
+      details: { configured: true },
+    });
+
+    return { ok: true };
+  });
+
+/** Admin Fix Center action: configure Upstash Redis REST credentials or switch explicitly to in-memory limiter. */
+export const saveAdminRedisConfig = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    z
+      .object({
+        mode: z.enum(["upstash", "in_memory", "env"]),
+        url: z.string().trim().optional(),
+        token: z.string().trim().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const adminId = context.userId!;
+    await checkAdminRole(adminId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    if (data.mode === "upstash") {
+      if (!data.url || !data.token) {
+        throw new Error("Both Upstash REST URL and REST Token are required.");
+      }
+      const cleanUrl = data.url.replace(/\/+$/, "");
+      const ping = await fetch(`${cleanUrl}/ping`, {
+        headers: { Authorization: `Bearer ${data.token}` },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!ping.ok) {
+        throw new Error(`Upstash Redis ping failed with HTTP ${ping.status}. Verify URL & Token.`);
+      }
+      await (supabaseAdmin as any).from("site_settings").upsert(
+        {
+          key: "system_redis_config",
+          value: JSON.stringify({ mode: "upstash", url: cleanUrl, token: data.token }),
+        },
+        { onConflict: "key" },
+      );
+    } else if (data.mode === "in_memory") {
+      await (supabaseAdmin as any).from("site_settings").upsert(
+        {
+          key: "system_redis_config",
+          value: JSON.stringify({ mode: "in_memory", disabled: true }),
+        },
+        { onConflict: "key" },
+      );
+    } else {
+      await (supabaseAdmin as any)
+        .from("site_settings")
+        .delete()
+        .eq("key", "system_redis_config");
+    }
+
+    await supabaseAdmin.from("admin_audit_logs" as any).insert({
+      admin_id: adminId,
+      action: "ADMIN_SAVE_REDIS_CONFIG",
+      target_type: "integrations",
+      details: { mode: data.mode },
+    });
+
+    return { ok: true, mode: data.mode };
   });

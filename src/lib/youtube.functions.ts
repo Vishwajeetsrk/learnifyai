@@ -427,6 +427,7 @@ async function runEnrichment(
         const videoUrl = `https://www.youtube.com/watch?v=${hit.videoId}`;
         let newContent = lesson.content_md ?? "";
         let usedCache = false;
+        let hasAiNotes = false;
 
         if (withTranscript && aiConfigured) {
           await setProgress(lesson.id, "transcript", "Fetching captions");
@@ -467,12 +468,16 @@ async function runEnrichment(
           }
 
           if (!summary) {
-            await setProgress(lesson.id, "summarizing", `Generating AI lesson notes (${targetLanguage})`);
+            await setProgress(lesson.id, "summarizing", `Synthesizing AI notes (${targetLanguage})`);
             summary = await aiGenerateLessonNotesNoTranscript(lesson.title, courseTitle, targetLanguage);
+            if (!summary) {
+              warnings.push(`No captions or AI summary available for "${lesson.title}".`);
+            }
           }
 
           if (summary) {
             usedCache = hadCachedSummary || hadCachedTranscript;
+            hasAiNotes = true;
             newContent = `<h2 style="color: #8b5cf6; font-size: 1.5rem; font-weight: 700; margin-bottom: 0.75rem;">${lesson.title}</h2>\n\n<p style="color: #94a3b8; font-size: 0.875rem; margin-bottom: 1rem;">${lesson.description ?? ""}</p>\n\n<h4 style="color: #6366f1; font-weight: 600; margin-top: 1.5rem; margin-bottom: 0.5rem;">Recommended video</h4>\n<p style="margin-bottom: 1.5rem;"><a href="${videoUrl}" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; text-decoration: underline; font-weight: 500;">${hit.title} — ${hit.channelTitle}</a></p>\n\n${summary}\n`;
             updatedTranscripts++;
           }
@@ -494,7 +499,11 @@ async function runEnrichment(
           await setProgress(
             lesson.id,
             "done",
-            usedCache ? "From cached captions" : "Freshly fetched",
+            usedCache
+              ? "From cached captions"
+              : hasAiNotes
+                ? "AI Notes & Video ready"
+                : "Video attached",
             { from_cache: usedCache },
           );
         }
@@ -576,7 +585,31 @@ export const listAllEnrichmentRuns = createServerFn({ method: "GET" })
     if (data.keyStatus && data.keyStatus !== "all") q = q.eq("youtube_key_status", data.keyStatus);
     const { data: runs, error } = await q;
     if (error) throw new Error(error.message);
-    let rows = runs ?? [];
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const staleThresholdMs = 30 * 60 * 1000;
+    const nowMs = Date.now();
+    const staleIds = (runs ?? [])
+      .filter(
+        (r: any) =>
+          r.status === "running" &&
+          r.started_at &&
+          nowMs - new Date(r.started_at).getTime() > staleThresholdMs,
+      )
+      .map((r: any) => r.id);
+
+    if (staleIds.length > 0) {
+      await supabaseAdmin
+        .from("enrichment_runs")
+        .update({
+          status: "timed_out",
+          finished_at: new Date().toISOString(),
+        })
+        .in("id", staleIds);
+    }
+
+    let rows = (runs ?? []).map((r: any) =>
+      staleIds.includes(r.id) ? { ...r, status: "timed_out" } : r,
+    );
     if (data.onlyFailures)
       rows = rows.filter((r: any) => Array.isArray(r.failures) && r.failures.length > 0);
     if (data.onlyWarnings)

@@ -30,7 +30,14 @@ import {
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getSystemHealth, getQueueStatus, type SystemDiagnosticIssue } from "@/lib/system-health.functions";
+import {
+  getSystemHealth,
+  getQueueStatus,
+  autoBackfillMissingUsernames,
+  saveAdminLinkedInConfig,
+  saveAdminRedisConfig,
+  type SystemDiagnosticIssue,
+} from "@/lib/system-health.functions";
 import {
   getAdminStorageHealthOverview,
   reviewCreatorStorageRequest,
@@ -144,6 +151,17 @@ export function SystemHealthView() {
   const telemetryWaitlistFn = useServerFn(getAdminFeatureTelemetryAndWaitlist);
   const contactInboxFn = useServerFn(getAdminContactMessages);
   const updateContactFn = useServerFn(updateContactMessageStatus);
+  const backfillUsernamesFn = useServerFn(autoBackfillMissingUsernames);
+  const saveLinkedInFn = useServerFn(saveAdminLinkedInConfig);
+  const saveRedisFn = useServerFn(saveAdminRedisConfig);
+
+  const [fixingIssueId, setFixingIssueId] = useState<string | null>(null);
+  const [showLinkedInSetup, setShowLinkedInSetup] = useState(false);
+  const [linkedInClientId, setLinkedInClientId] = useState("");
+  const [linkedInClientSecret, setLinkedInClientSecret] = useState("");
+  const [showRedisSetup, setShowRedisSetup] = useState(false);
+  const [redisUrl, setRedisUrl] = useState("");
+  const [redisToken, setRedisToken] = useState("");
   const [driveActingId, setDriveActingId] = useState<string | null>(null);
   const [showDriveOAuthForm, setShowDriveOAuthForm] = useState(false);
   const [driveClientId, setDriveClientId] = useState("");
@@ -389,6 +407,205 @@ export function SystemHealthView() {
                 <p className="text-xs text-primary font-medium">
                   <strong>Fix:</strong> {issue.howToFix} ({issue.affectedUsers})
                 </p>
+
+                {/* 1-Click Fix Center Resolution Actions */}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {issue.id === "dq-missing-usernames" && (
+                    <Button
+                      size="sm"
+                      disabled={fixingIssueId === issue.id}
+                      onClick={async () => {
+                        setFixingIssueId(issue.id);
+                        try {
+                          const res = await backfillUsernamesFn({});
+                          toast.success(
+                            `Auto-backfilled ${res.updatedCount} unique public usernames!`,
+                          );
+                          qc.invalidateQueries({ queryKey: ["system-health"] });
+                          qc.invalidateQueries({ queryKey: ["admin", "users"] });
+                        } catch (e: any) {
+                          toast.error(e?.message || "Failed to backfill usernames");
+                        } finally {
+                          setFixingIssueId(null);
+                        }
+                      }}
+                      className="h-8 text-xs bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cursor-pointer"
+                    >
+                      {fixingIssueId === issue.id ? (
+                        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                      ) : (
+                        <Wrench className="h-3.5 w-3.5 mr-1.5" />
+                      )}
+                      Auto-Backfill All Usernames ({issue.count})
+                    </Button>
+                  )}
+
+                  {issue.id === "linkedin-not-configured" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setShowLinkedInSetup((v) => !v)}
+                      className="h-8 text-xs cursor-pointer"
+                    >
+                      <Share2 className="h-3.5 w-3.5 mr-1.5 text-[#1D4ED8]" />
+                      {showLinkedInSetup ? "Hide LinkedIn Setup" : "Configure LinkedIn OAuth"}
+                    </Button>
+                  )}
+
+                  {issue.id === "redis-unreachable" && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setShowRedisSetup((v) => !v)}
+                        className="h-8 text-xs cursor-pointer"
+                      >
+                        <Server className="h-3.5 w-3.5 mr-1.5 text-[#1D4ED8]" />
+                        {showRedisSetup ? "Hide Redis Config" : "Update Upstash Redis"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        disabled={fixingIssueId === "redis-in-memory"}
+                        onClick={async () => {
+                          setFixingIssueId("redis-in-memory");
+                          try {
+                            await saveRedisFn({ data: { mode: "in_memory" } });
+                            toast.success("Switched explicitly to Built-In In-Memory Rate Limiter");
+                            qc.invalidateQueries({ queryKey: ["system-health"] });
+                          } catch (e: any) {
+                            toast.error(e?.message || "Failed to update rate-limit mode");
+                          } finally {
+                            setFixingIssueId(null);
+                          }
+                        }}
+                        className="h-8 text-xs bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cursor-pointer"
+                      >
+                        {fixingIssueId === "redis-in-memory" ? (
+                          <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                        ) : (
+                          <Check className="h-3.5 w-3.5 mr-1.5" />
+                        )}
+                        Use Built-In In-Memory Limiter
+                      </Button>
+                    </>
+                  )}
+                </div>
+
+                {issue.id === "linkedin-not-configured" && showLinkedInSetup && (
+                  <div className="mt-2 rounded-xl border bg-background p-3.5 space-y-3 text-xs">
+                    <div className="text-[11px] text-muted-foreground space-y-1">
+                      <p>
+                        Register a LinkedIn Developer App with products{" "}
+                        <span className="font-mono font-semibold text-foreground">
+                          Sign In with LinkedIn using OpenID Connect
+                        </span>{" "}
+                        &amp;{" "}
+                        <span className="font-mono font-semibold text-foreground">
+                          Share on LinkedIn
+                        </span>{" "}
+                        and add Authorized Redirect URL:
+                      </p>
+                      <code className="block px-2 py-1 rounded bg-muted font-mono text-[11px] select-all">
+                        https://www.learnifyai.in/api/auth/linkedin/callback
+                      </code>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-2.5">
+                      <Input
+                        placeholder="LinkedIn Client ID"
+                        value={linkedInClientId}
+                        onChange={(e) => setLinkedInClientId(e.target.value)}
+                        className="h-8 text-xs"
+                      />
+                      <Input
+                        type="password"
+                        placeholder="LinkedIn Client Secret"
+                        value={linkedInClientSecret}
+                        onChange={(e) => setLinkedInClientSecret(e.target.value)}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <Button
+                      size="sm"
+                      disabled={fixingIssueId === "save-linkedin"}
+                      onClick={async () => {
+                        if (!linkedInClientId.trim() || !linkedInClientSecret.trim()) {
+                          return toast.error("Enter both LinkedIn Client ID & Client Secret");
+                        }
+                        setFixingIssueId("save-linkedin");
+                        try {
+                          await saveLinkedInFn({
+                            data: {
+                              clientId: linkedInClientId.trim(),
+                              clientSecret: linkedInClientSecret.trim(),
+                            },
+                          });
+                          toast.success("LinkedIn OAuth credentials saved!");
+                          setLinkedInClientSecret("");
+                          setShowLinkedInSetup(false);
+                          qc.invalidateQueries({ queryKey: ["system-health"] });
+                        } catch (e: any) {
+                          toast.error(e?.message || "Failed to save LinkedIn OAuth");
+                        } finally {
+                          setFixingIssueId(null);
+                        }
+                      }}
+                      className="h-8 text-xs cursor-pointer"
+                    >
+                      Save LinkedIn OAuth
+                    </Button>
+                  </div>
+                )}
+
+                {issue.id === "redis-unreachable" && showRedisSetup && (
+                  <div className="mt-2 rounded-xl border bg-background p-3.5 space-y-3 text-xs">
+                    <p className="text-[11px] text-muted-foreground">
+                      Paste your Upstash Redis REST URL &amp; Token (we verify with live{" "}
+                      <span className="font-mono">/ping</span> before saving).
+                    </p>
+                    <div className="grid sm:grid-cols-2 gap-2.5">
+                      <Input
+                        placeholder="https://xxxx.upstash.io"
+                        value={redisUrl}
+                        onChange={(e) => setRedisUrl(e.target.value)}
+                        className="h-8 text-xs font-mono"
+                      />
+                      <Input
+                        type="password"
+                        placeholder="Upstash REST Token"
+                        value={redisToken}
+                        onChange={(e) => setRedisToken(e.target.value)}
+                        className="h-8 text-xs font-mono"
+                      />
+                    </div>
+                    <Button
+                      size="sm"
+                      disabled={fixingIssueId === "save-redis"}
+                      onClick={async () => {
+                        setFixingIssueId("save-redis");
+                        try {
+                          await saveRedisFn({
+                            data: {
+                              mode: "upstash",
+                              url: redisUrl.trim(),
+                              token: redisToken.trim(),
+                            },
+                          });
+                          toast.success("Upstash Redis verified & connected!");
+                          setRedisToken("");
+                          setShowRedisSetup(false);
+                          qc.invalidateQueries({ queryKey: ["system-health"] });
+                        } catch (e: any) {
+                          toast.error(e?.message || "Redis connection test failed");
+                        } finally {
+                          setFixingIssueId(null);
+                        }
+                      }}
+                      className="h-8 text-xs cursor-pointer"
+                    >
+                      Test &amp; Save Redis Config
+                    </Button>
+                  </div>
+                )}
               </div>
             ))}
           </div>

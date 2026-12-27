@@ -11,7 +11,7 @@
 export type RedisHealthStatus = "connected" | "missing_config" | "unreachable" | "auth_error";
 
 export interface RedisHealth {
-  status: RedisHealthStatus;
+  status: RedisHealthStatus | "in_memory_mode";
   latencyMs: number | null;
   message: string;
 }
@@ -30,6 +30,39 @@ export function getRedisConfig(): RedisConfig | null {
   return { url: url.replace(/\/+$/, ""), token };
 }
 
+/** Reads Admin runtime override from site_settings (if saved via Fix Center). */
+export async function getEffectiveRedisConfig(): Promise<{
+  config: RedisConfig | null;
+  disabled: boolean;
+  source: "env" | "admin_override" | "none";
+}> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("site_settings")
+      .select("value")
+      .eq("key", "system_redis_config")
+      .maybeSingle();
+    if (data?.value) {
+      const parsed = typeof data.value === "string" ? JSON.parse(data.value) : data.value;
+      if (parsed?.mode === "in_memory" || parsed?.disabled === true) {
+        return { config: null, disabled: true, source: "admin_override" };
+      }
+      if (parsed?.url?.trim() && parsed?.token?.trim()) {
+        return {
+          config: { url: String(parsed.url).trim().replace(/\/+$/, ""), token: String(parsed.token).trim() },
+          disabled: false,
+          source: "admin_override",
+        };
+      }
+    }
+  } catch {
+    // fallback to env
+  }
+  const envCfg = getRedisConfig();
+  return { config: envCfg, disabled: false, source: envCfg ? "env" : "none" };
+}
+
 export class RedisUnavailableError extends Error {
   constructor(message = "Redis unavailable") {
     super(message);
@@ -39,12 +72,20 @@ export class RedisUnavailableError extends Error {
 
 /** Lightweight connectivity check: GET <url>/ping with a strict timeout. */
 export async function checkRedisHealth(): Promise<RedisHealth> {
-  const config = getRedisConfig();
+  const effective = await getEffectiveRedisConfig();
+  if (effective.disabled) {
+    return {
+      status: "in_memory_mode",
+      latencyMs: 0,
+      message: "Built-in in-memory rate limiter active (external Redis intentionally bypassed)",
+    };
+  }
+  const config = effective.config;
   if (!config) {
     return {
       status: "missing_config",
       latencyMs: null,
-      message: "UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN not set",
+      message: "UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN not set (in-memory fallback active)",
     };
   }
   const start = Date.now();
@@ -94,8 +135,13 @@ export async function redisRateLimit(
   limit: number,
   windowSeconds: number,
 ): Promise<RateLimitResult> {
-  const config = getRedisConfig();
-  if (!config) throw new RedisUnavailableError("Redis not configured");
+  const effective = await getEffectiveRedisConfig();
+  if (effective.disabled || !effective.config) {
+    throw new RedisUnavailableError(
+      effective.disabled ? "In-memory limiter mode selected" : "Redis not configured",
+    );
+  }
+  const config = effective.config;
 
   const safeKey = `ratelimit:${key.replace(/[^a-zA-Z0-9:_-]/g, "_")}`;
   let count: number;

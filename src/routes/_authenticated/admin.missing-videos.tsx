@@ -1,6 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Loader2, RefreshCw, ShieldAlert, VideoOff, BookOpen } from "lucide-react";
+import { useState, useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  AlertTriangle,
+  Loader2,
+  RefreshCw,
+  ShieldAlert,
+  VideoOff,
+  Sparkles,
+  ExternalLink,
+} from "lucide-react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +26,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { buildCourseVideoEmbedUrl } from "@/lib/course-player";
+import { searchYoutubeVideo } from "@/lib/youtube.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/missing-videos")({
   head: () => ({ meta: [{ title: "Missing lesson videos — Admin" }] }),
@@ -29,8 +41,27 @@ type LessonRow = {
   courses: { id: string; title: string; slug: string; published: boolean } | null;
 };
 
+function isNonVideoReadingOrQuiz(title: string): boolean {
+  const lower = String(title || "").toLowerCase();
+  return (
+    lower.includes("quiz") ||
+    lower.includes("reading:") ||
+    lower.includes("hands-on lab") ||
+    lower.includes("summary") ||
+    lower.includes("assessment") ||
+    lower.includes("thanks from") ||
+    lower.includes("congratulations") ||
+    lower.includes("resources and references")
+  );
+}
+
 function MissingVideosPage() {
   const { isAdmin, loading } = useAuth();
+  const qc = useQueryClient();
+  const searchYtFn = useServerFn(searchYoutubeVideo);
+  const [includeNonVideo, setIncludeNonVideo] = useState(false);
+  const [fixingId, setFixingId] = useState<string | null>(null);
+  const [batchFixing, setBatchFixing] = useState(false);
 
   const lessonsQ = useQuery({
     enabled: !loading && isAdmin,
@@ -72,6 +103,58 @@ function MissingVideosPage() {
     },
   });
 
+  const allMissing = lessonsQ.data ?? [];
+  const rows = useMemo(
+    () =>
+      includeNonVideo
+        ? allMissing
+        : allMissing.filter((r) => !isNonVideoReadingOrQuiz(r.title)),
+    [allMissing, includeNonVideo],
+  );
+  const nonVideoCount = allMissing.length - allMissing.filter((r) => !isNonVideoReadingOrQuiz(r.title)).length;
+
+  async function handleAutoAttachVideo(row: LessonRow) {
+    setFixingId(row.id);
+    try {
+      const query = `${row.title.replace(/^\d+\.\s*/, "")} ${row.courses?.title || ""} tutorial`.trim();
+      const hit = await searchYtFn({ data: { query } });
+      const { error } = await supabase
+        .from("lessons")
+        .update({ video_url: hit.url })
+        .eq("id", row.id);
+      if (error) throw error;
+      toast.success(`Attached "${hit.title}"`);
+      qc.invalidateQueries({ queryKey: ["admin", "missing-videos"] });
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to find video");
+    } finally {
+      setFixingId(null);
+    }
+  }
+
+  async function handleAutoFixBatch() {
+    const batch = rows.slice(0, 10);
+    if (batch.length === 0) return;
+    setBatchFixing(true);
+    let fixed = 0;
+    for (const row of batch) {
+      try {
+        const query = `${row.title.replace(/^\d+\.\s*/, "")} ${row.courses?.title || ""} tutorial`.trim();
+        const hit = await searchYtFn({ data: { query } });
+        const { error } = await supabase
+          .from("lessons")
+          .update({ video_url: hit.url })
+          .eq("id", row.id);
+        if (!error) fixed++;
+      } catch {
+        // continue batch
+      }
+    }
+    setBatchFixing(false);
+    qc.invalidateQueries({ queryKey: ["admin", "missing-videos"] });
+    toast.success(`Auto-attached YouTube videos for ${fixed}/${batch.length} lessons!`);
+  }
+
   if (!loading && !isAdmin) {
     return (
       <AppShell>
@@ -83,7 +166,6 @@ function MissingVideosPage() {
     );
   }
 
-  const rows = lessonsQ.data ?? [];
   const emptyCourses = emptyCoursesQ.data ?? [];
   const totalIssues = rows.length + emptyCourses.length;
 
@@ -99,35 +181,62 @@ function MissingVideosPage() {
               <VideoOff className="h-6 w-6 text-primary" /> Missing lesson videos
             </h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Lessons with empty or invalid video URLs that can break the player.
+              Video lessons missing playable URLs. Quizzes, readings, and labs can be toggled optionally.
             </p>
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              lessonsQ.refetch();
-              emptyCoursesQ.refetch();
-            }}
-          >
-            <RefreshCw
-              className={`h-4 w-4 ${lessonsQ.isFetching || emptyCoursesQ.isFetching ? "animate-spin" : ""}`}
-            />{" "}
-            Refresh
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant={includeNonVideo ? "default" : "outline"}
+              onClick={() => setIncludeNonVideo((v) => !v)}
+              className="text-xs cursor-pointer"
+            >
+              {includeNonVideo
+                ? `Hiding ${nonVideoCount} Quizzes/Readings`
+                : `Show Quizzes/Readings (${nonVideoCount})`}
+            </Button>
+            {rows.length > 0 && (
+              <Button
+                size="sm"
+                onClick={handleAutoFixBatch}
+                disabled={batchFixing}
+                className="bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs cursor-pointer"
+              >
+                {batchFixing ? (
+                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+                )}
+                AI Auto-Find (Top 10)
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                lessonsQ.refetch();
+                emptyCoursesQ.refetch();
+              }}
+              className="cursor-pointer"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${lessonsQ.isFetching || emptyCoursesQ.isFetching ? "animate-spin" : ""}`}
+              />{" "}
+              Refresh
+            </Button>
+          </div>
         </div>
 
         {!lessonsQ.isLoading && !emptyCoursesQ.isLoading && totalIssues === 0 && (
           <div className="p-12 text-center text-sm text-muted-foreground">
-            All lessons have playable video URLs.
+            All video lessons have playable video URLs.
           </div>
         )}
 
         {rows.length > 0 && (
-          <div className="rounded-2xl border bg-card overflow-hidden mb-6">
+          <div className="rounded-2xl border bg-card overflow-x-auto mb-6">
             <div className="px-4 py-2 text-xs font-medium text-muted-foreground border-b bg-muted/20">
-              {rows.length} lesson{rows.length === 1 ? "" : "s"} with missing/invalid video URL
-              {rows.length === 1 ? "" : "s"}
+              {rows.length} lesson{rows.length === 1 ? "" : "s"} missing playable media
             </div>
             <Table>
               <TableHeader>
@@ -163,13 +272,42 @@ function MissingVideosPage() {
                       <AlertTriangle className="h-3.5 w-3.5 inline mr-1" />
                       {row.issue}
                     </TableCell>
-                    <TableCell className="max-w-[280px] truncate font-mono text-xs text-muted-foreground">
+                    <TableCell className="max-w-[240px] truncate font-mono text-xs text-muted-foreground">
                       {row.video_url || "Empty"}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button asChild size="sm" variant="outline">
-                        <Link to="/studio">Open Studio</Link>
-                      </Button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={fixingId === row.id}
+                          onClick={() => handleAutoAttachVideo(row)}
+                          className="h-8 text-xs cursor-pointer"
+                        >
+                          {fixingId === row.id ? (
+                            <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                          ) : (
+                            <Sparkles className="h-3 w-3 mr-1 text-[#1D4ED8]" />
+                          )}
+                          AI Find
+                        </Button>
+                        <Button asChild size="sm" variant="ghost" className="h-8 text-xs">
+                          <Link
+                            to={
+                              row.courses?.slug
+                                ? "/courses/$slug"
+                                : "/admin/courses"
+                            }
+                            params={
+                              row.courses?.slug
+                                ? ({ slug: row.courses.slug } as any)
+                                : ({} as any)
+                            }
+                          >
+                            Course <ExternalLink className="h-3 w-3 ml-1" />
+                          </Link>
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -179,7 +317,7 @@ function MissingVideosPage() {
         )}
 
         {emptyCourses.length > 0 && (
-          <div className="rounded-2xl border bg-card overflow-hidden">
+          <div className="rounded-2xl border bg-card overflow-x-auto">
             <div className="px-4 py-2 text-xs font-medium text-muted-foreground border-b bg-muted/20">
               {emptyCourses.length} course{emptyCourses.length === 1 ? "" : "s"} with no lessons (no
               content at all)
@@ -209,7 +347,7 @@ function MissingVideosPage() {
                     </TableCell>
                     <TableCell className="text-right">
                       <Button asChild size="sm" variant="outline">
-                        <Link to="/studio">Open Studio</Link>
+                        <Link to="/admin/courses">Manage Courses</Link>
                       </Button>
                     </TableCell>
                   </TableRow>

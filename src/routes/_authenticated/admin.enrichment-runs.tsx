@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Loader2,
@@ -10,7 +10,10 @@ import {
   ShieldAlert,
   Filter,
   Eye,
+  RotateCcw,
+  XCircle,
 } from "lucide-react";
+import { toast } from "sonner";
 import { format } from "date-fns";
 import { AppShell } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
@@ -39,7 +42,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EnrichmentProgressDialog } from "@/components/EnrichmentProgressDialog";
-import { listAllEnrichmentRuns } from "@/lib/youtube.functions";
+import {
+  listAllEnrichmentRuns,
+  startCourseEnrichment,
+  cancelEnrichmentRun,
+} from "@/lib/youtube.functions";
 import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/_authenticated/admin/enrichment-runs")({
@@ -130,12 +137,16 @@ function toCsv(runs: Run[]): string {
 
 function EnrichmentRunsPage() {
   const { isAdmin, loading } = useAuth();
+  const qc = useQueryClient();
   const [keyStatus, setKeyStatus] = useState<string>("all");
   const [onlyFailures, setOnlyFailures] = useState(false);
   const [onlyWarnings, setOnlyWarnings] = useState(false);
   const [openRunId, setOpenRunId] = useState<string | null>(null);
+  const [retryingCourseId, setRetryingCourseId] = useState<string | null>(null);
 
   const listFn = useServerFn(listAllEnrichmentRuns);
+  const startEnrichFn = useServerFn(startCourseEnrichment);
+  const cancelRunFn = useServerFn(cancelEnrichmentRun);
   const q = useQuery({
     enabled: !loading && isAdmin,
     queryKey: ["admin-enrichment-runs", keyStatus, onlyFailures, onlyWarnings],
@@ -297,12 +308,14 @@ function EnrichmentRunsPage() {
                               ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
                               : r.status === "failed"
                                 ? "bg-destructive/10 text-destructive border-destructive/30"
-                                : r.status === "cancelled"
-                                  ? "bg-muted text-muted-foreground"
-                                  : "bg-blue-500/10 text-blue-600 border-blue-500/30"
+                                : r.status === "timed_out"
+                                  ? "bg-amber-500/10 text-amber-600 border-amber-500/30"
+                                  : r.status === "cancelled"
+                                    ? "bg-muted text-muted-foreground"
+                                    : "bg-blue-500/10 text-blue-600 border-blue-500/30"
                           }
                         >
-                          {r.status}
+                          {r.status === "timed_out" ? "timed out" : r.status}
                         </Badge>
                       </TableCell>
                       <TableCell>
@@ -325,9 +338,58 @@ function EnrichmentRunsPage() {
                         )}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button size="sm" variant="ghost" onClick={() => setOpenRunId(r.id)}>
-                          <Eye className="h-4 w-4" />
-                        </Button>
+                        <div className="inline-flex items-center gap-1">
+                          {r.status === "running" && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              title="Cancel running job"
+                              onClick={async () => {
+                                try {
+                                  await cancelRunFn({ data: { runId: r.id } });
+                                  toast.success("Cancellation requested");
+                                  qc.invalidateQueries({ queryKey: ["admin-enrichment-runs"] });
+                                } catch (e: any) {
+                                  toast.error(e?.message || "Failed to cancel");
+                                }
+                              }}
+                            >
+                              <XCircle className="h-4 w-4 text-destructive" />
+                            </Button>
+                          )}
+                          {r.course_id && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={retryingCourseId === r.course_id}
+                              title="Re-run YouTube enrichment + AI notes"
+                              onClick={async () => {
+                                setRetryingCourseId(r.course_id);
+                                try {
+                                  const res = await startEnrichFn({
+                                    data: { courseId: r.course_id, withTranscript: true },
+                                  });
+                                  toast.success("Enrichment started!");
+                                  qc.invalidateQueries({ queryKey: ["admin-enrichment-runs"] });
+                                  if (res?.runId) setOpenRunId(res.runId);
+                                } catch (e: any) {
+                                  toast.error(e?.message || "Retry failed");
+                                } finally {
+                                  setRetryingCourseId(null);
+                                }
+                              }}
+                            >
+                              {retryingCourseId === r.course_id ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <RotateCcw className="h-4 w-4 text-[#1D4ED8]" />
+                              )}
+                            </Button>
+                          )}
+                          <Button size="sm" variant="ghost" onClick={() => setOpenRunId(r.id)}>
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
