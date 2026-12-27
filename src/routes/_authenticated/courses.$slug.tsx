@@ -1331,39 +1331,46 @@ function CourseDetail() {
           )}
         </p>
 
-        {/* Learners count with avatars */}
-        {learnersQuery.data && learnersQuery.data.total > 0 && (
-          <div className="mt-3 flex items-center gap-2.5">
+        {/* Enrolled learners profile icons (click to open read-only public profile) */}
+        {learnersQuery.data && learnersQuery.data.learners?.length > 0 && (
+          <div className="mt-3 flex items-center">
             <div className="flex -space-x-2">
               {learnersQuery.data.learners
-                .slice(0, 3)
+                .slice(0, 5)
                 .map(
                   (
                     l: { user_id: string; avatar_url: string | null; full_name: string | null },
                     i: number,
-                  ) => (
-                    <div
-                      key={l.user_id ?? i}
-                      className="h-7 w-7 rounded-full border-2 border-card bg-muted overflow-hidden"
-                    >
+                  ) => {
+                    const displayName = l.full_name || "Learner";
+                    const imgEl = (
                       <img
-                        src={
-                          l.avatar_url ||
-                          getRealHumanAvatar(l.full_name || l.user_id)
-                        }
-                        alt=""
-                        className="h-full w-full object-cover"
+                        src={l.avatar_url || getRealHumanAvatar(displayName + (l.user_id || i))}
+                        alt={displayName}
+                        className="h-7 w-7 rounded-full border-2 border-card bg-muted object-cover transition-transform hover:scale-110"
                       />
-                    </div>
-                  ),
+                    );
+                    if (!l.user_id) {
+                      return (
+                        <div key={i} className="h-7 w-7 rounded-full overflow-hidden">
+                          {imgEl}
+                        </div>
+                      );
+                    }
+                    return (
+                      <Link
+                        key={l.user_id}
+                        to="/u/$id"
+                        params={{ id: l.user_id }}
+                        title={`View ${displayName}'s profile`}
+                        className="relative rounded-full hover:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        {imgEl}
+                      </Link>
+                    );
+                  },
                 )}
             </div>
-            <span className="text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">
-                +{learnersQuery.data.total.toLocaleString()}
-              </span>{" "}
-              learners
-            </span>
           </div>
         )}
 

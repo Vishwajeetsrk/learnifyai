@@ -173,51 +173,52 @@ function CourseCardLearners({ courseId }: { courseId: string }) {
   const getLearners = useServerFn(getCourseLearners);
   const { data } = useQuery({
     queryKey: ["course-learners", courseId],
-    queryFn: () => getLearners({ data: { courseId, limit: 3 } }),
+    queryFn: () => getLearners({ data: { courseId, limit: 4 } }),
   });
 
   if (!data || data.total === 0) return null;
 
   const list = data.learners ?? [];
+  if (list.length === 0) return null;
+
   return (
-    <div className="mt-3 flex items-center gap-2">
-      <div className="flex -space-x-2 overflow-hidden">
-        {list.length > 0 ? (
-          list.slice(0, 3).map((l, i) => {
-            const name = l.full_name || "Learner";
-            const src = l.avatar_url || getRealHumanAvatar(name + (l.user_id || i));
-            return (
-              <img
-                key={l.user_id ?? i}
-                title={name}
-                className="inline-block h-6 w-6 rounded-full ring-2 ring-card bg-muted object-cover"
-                src={src}
-                alt={name}
-                loading="lazy"
-                onError={(e) => {
-                  const fallback = getRealHumanAvatar(`learnify-${i}-${courseId}`);
-                  if (e.currentTarget.src !== fallback) {
-                    e.currentTarget.src = fallback;
-                  }
-                }}
-              />
-            );
-          })
-        ) : (
-          Array.from({ length: Math.min(3, data.total) }).map((_, i) => (
+    <div className="mt-3 flex items-center">
+      <div className="flex -space-x-2">
+        {list.slice(0, 4).map((l, i) => {
+          const name = l.full_name || "Learner";
+          const src = l.avatar_url || getRealHumanAvatar(name + (l.user_id || i));
+          const avatarImg = (
             <img
-              key={i}
-              className="inline-block h-6 w-6 rounded-full ring-2 ring-card bg-muted object-cover"
-              src={getRealHumanAvatar(`${courseId}-${i}`)}
-              alt="Learner"
+              title={name}
+              className="inline-block h-7 w-7 rounded-full ring-2 ring-card bg-muted object-cover transition-transform hover:scale-110 hover:z-10"
+              src={src}
+              alt={name}
               loading="lazy"
+              onError={(e) => {
+                const fallback = getRealHumanAvatar(`learnify-${i}-${courseId}`);
+                if (e.currentTarget.src !== fallback) {
+                  e.currentTarget.src = fallback;
+                }
+              }}
             />
-          ))
-        )}
+          );
+          if (!l.user_id) {
+            return <span key={i}>{avatarImg}</span>;
+          }
+          return (
+            <Link
+              key={l.user_id}
+              to="/u/$id"
+              params={{ id: l.user_id }}
+              title={`View ${name}'s profile`}
+              onClick={(e) => e.stopPropagation()}
+              className="relative rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              {avatarImg}
+            </Link>
+          );
+        })}
       </div>
-      <span className="text-[11px] text-muted-foreground font-medium">
-        +{data.total} learner{data.total > 1 ? "s" : ""}
-      </span>
     </div>
   );
 }

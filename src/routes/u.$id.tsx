@@ -1,7 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Award,
   BookOpen,
@@ -35,6 +36,14 @@ import {
   Gamepad2,
   Music2,
   Shield,
+  Eye,
+  Pencil,
+  Lock,
+  Monitor,
+  Smartphone,
+  Trophy,
+  CheckCircle2,
+  Clock,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -69,7 +78,18 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { SkillBadge } from "@/components/SkillBadge";
 import { Button } from "@/components/ui/button";
-import { getPublicProfile } from "@/lib/profile.functions";
+import {
+  getPublicProfile,
+  toggleProfilePostLike,
+  addProfilePostComment,
+  editProfilePostComment,
+  deleteProfilePostComment,
+  toggleProfileProjectLike,
+  addProfileProjectComment,
+  editProfileProjectComment,
+  deleteProfileProjectComment,
+  getPublicProjectPreview,
+} from "@/lib/profile.functions";
 import { getUserAchievements, xpToLevel, levelToRank } from "@/lib/gamification.functions";
 import { createProject } from "@/lib/playground/projects";
 import { supabase } from "@/integrations/supabase/client";
@@ -213,62 +233,134 @@ function getSocialLinks(profile: any): Array<{ url: string; platform: string }> 
   return links;
 }
 
+function getRemainingEditSec(createdAt: string | null | undefined, nowMs: number): number {
+  if (!createdAt) return 0;
+  const elapsed = nowMs - new Date(createdAt).getTime();
+  if (elapsed < 0) return 30;
+  const remaining = Math.ceil((30_000 - elapsed) / 1000);
+  return remaining > 0 ? remaining : 0;
+}
+
 function ProjectCard({
   project,
   isOwner,
+  isAdminViewer,
+  viewerId,
+  nowMs,
   editingProjectId,
   setEditingProjectId,
   editProjectTitle,
   setEditProjectTitle,
   editProjectDescription,
   setEditProjectDescription,
+  onPreviewProject,
+  onOpenLikes,
+  onToggleLike,
+  onAddComment,
+  onEditComment,
+  onDeleteComment,
   qc,
   id,
 }: {
   project: any;
   isOwner: boolean;
+  isAdminViewer: boolean;
+  viewerId?: string;
+  nowMs: number;
   editingProjectId: string | null;
   setEditingProjectId: (id: string | null) => void;
   editProjectTitle: string;
   setEditProjectTitle: (v: string) => void;
   editProjectDescription: string;
   setEditProjectDescription: (v: string) => void;
+  onPreviewProject: (project: any) => void;
+  onOpenLikes: (title: string, likes: any[]) => void;
+  onToggleLike: (projectId: string) => Promise<void>;
+  onAddComment: (projectId: string, content: string) => Promise<boolean>;
+  onEditComment: (commentId: string, content: string) => Promise<boolean>;
+  onDeleteComment: (commentId: string) => Promise<void>;
   qc: any;
   id: string;
 }) {
   const isEditing = editingProjectId === project.id;
+  const [showComments, setShowComments] = useState(false);
+  const [newComment, setNewComment] = useState("");
+  const [commentBusy, setCommentBusy] = useState(false);
+  const [editingCid, setEditingCid] = useState<string | null>(null);
+  const [editCtext, setEditCtext] = useState("");
+  const likesList: any[] = project.project_likes ?? [];
+  const commentsList: any[] = project.project_comments ?? [];
+  const isLikedByViewer = Boolean(viewerId && likesList.some((l) => l.user_id === viewerId));
+
   return (
-    <div className="rounded-xl border bg-card hover:shadow-lg hover:border-primary/20 transition-all group flex flex-col justify-between overflow-hidden">
-      {project.screenshot_url ? (
-        <div className="relative h-40 bg-muted overflow-hidden">
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -2 }}
+      className="rounded-2xl border bg-card hover:shadow-lg hover:border-[#1D4ED8]/30 transition-all group flex flex-col justify-between overflow-hidden"
+    >
+      {project.screenshot_url || project.image_url ? (
+        <div
+          onClick={() => onPreviewProject(project)}
+          className="relative h-40 bg-muted overflow-hidden cursor-pointer group/shot"
+        >
           <img
-            src={project.screenshot_url}
+            src={project.screenshot_url || project.image_url}
             alt={project.title}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover transition-transform duration-300 group-hover/shot:scale-105"
             loading="lazy"
           />
+          <div className="absolute inset-0 bg-[#0A1128]/45 opacity-0 group-hover/shot:opacity-100 transition-opacity flex items-center justify-center">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-[#0A1128] text-xs font-bold shadow">
+              <Eye className="h-3.5 w-3.5" /> Live Preview
+            </span>
+          </div>
         </div>
       ) : null}
-      <div className="p-4">
+      <div className="p-4 flex-1">
         <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-            <FileCode className="h-4 w-4 text-primary" />
+          <div className="h-8 w-8 rounded-lg bg-[#1D4ED8]/10 flex items-center justify-center shrink-0">
+            <FileCode className="h-4 w-4 text-[#1D4ED8]" />
           </div>
-          <Link
-            to="/playground/editor"
-            search={{ project: project.id } as any}
-            className="font-semibold text-sm truncate hover:text-primary transition"
+          <button
+            type="button"
+            onClick={() => onPreviewProject(project)}
+            className="font-semibold text-sm truncate hover:text-[#1D4ED8] transition text-left cursor-pointer flex-1 min-w-0"
           >
             {project.title}
-          </Link>
+          </button>
+          {!project.is_public && (
+            <Badge variant="outline" className="text-[9px] shrink-0">
+              Private
+            </Badge>
+          )}
           {isOwner && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="ml-auto opacity-0 group-hover:opacity-100 transition-opacity">
+                <button className="ml-auto opacity-80 group-hover:opacity-100 transition-opacity cursor-pointer">
                   <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-36">
+              <DropdownMenuContent align="end" className="w-40">
+                <DropdownMenuItem
+                  onClick={async () => {
+                    const { error } = await supabase
+                      .from("playground_projects" as any)
+                      .update({ is_public: !project.is_public })
+                      .eq("id", project.id);
+                    if (error) return toast.error(error.message);
+                    toast.success(
+                      !project.is_public
+                        ? "Project is now Public on your profile!"
+                        : "Project set to Private",
+                    );
+                    qc.invalidateQueries({ queryKey: ["public-profile", id] });
+                  }}
+                >
+                  <Globe className="h-3.5 w-3.5 mr-2" />
+                  {project.is_public ? "Make Private" : "Make Public"}
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => {
                     setEditingProjectId(project.id);
@@ -369,81 +461,225 @@ function ProjectCard({
                 {project.description}
               </p>
             )}
-            {project.github && (
-              <div className="mt-2 flex items-center gap-2">
-                <Github className="h-3.5 w-3.5 text-muted-foreground" />
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => onPreviewProject(project)}
+                className="h-7 px-2.5 text-[11px] font-semibold gap-1 border-[#1D4ED8]/30 text-[#1D4ED8] hover:bg-[#1D4ED8]/10 cursor-pointer"
+              >
+                <Eye className="h-3 w-3" /> Preview
+              </Button>
+              {project.github && (
                 <a
                   href={project.github}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs text-primary hover:underline truncate"
+                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary px-2 py-1 rounded-md border border-border/60"
                 >
-                  {project.github}
+                  <Github className="h-3 w-3" /> Repo
                 </a>
-              </div>
-            )}
-            {project.image_url && (
-              <div className="mt-2">
-                <img
-                  src={project.image_url}
-                  alt="Project image"
-                  className="h-16 w-full rounded-lg object-cover"
-                />
-              </div>
-            )}
+              )}
+            </div>
           </>
         )}
       </div>
-      <div className="flex items-center justify-between mt-4 pt-3 border-t border-border/50">
-        <span className="text-[10px] text-muted-foreground uppercase bg-muted px-2 py-0.5 rounded-full font-mono font-medium">
-          {project.language || "code"}
-        </span>
-        <div className="flex items-center gap-2 text-muted-foreground">
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="flex items-center gap-1 text-[10px] cursor-pointer hover:text-pink-500 transition-colors">
-                  <Heart className="h-3 w-3" /> {project.project_likes?.length ?? 0}
-                </span>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="max-w-[200px]">
-                {project.project_likes?.length > 0 ? (
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-semibold mb-1">Liked by:</p>
-                    {project.project_likes.slice(0, 5).map((l: any) => (
-                      <p key={l.id} className="text-[10px]">
-                        {l.user?.full_name || "User"}
-                      </p>
-                    ))}
-                    {project.project_likes.length > 5 && (
-                      <p className="text-[10px] text-muted-foreground">
-                        +{project.project_likes.length - 5} more
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-[10px]">No likes yet</p>
+
+      {/* Interactive Footer: Language, Like, Who Liked, Comments */}
+      <div className="px-4 pb-3 pt-2.5 border-t border-border/50 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] text-muted-foreground uppercase bg-muted px-2 py-0.5 rounded-full font-mono font-medium">
+            {project.language || "web"}
+          </span>
+          <div className="flex items-center gap-2.5 text-muted-foreground">
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => void onToggleLike(project.id)}
+                className={cn(
+                  "inline-flex items-center gap-1 text-xs cursor-pointer transition-colors",
+                  isLikedByViewer ? "text-pink-500 font-semibold" : "hover:text-pink-500",
                 )}
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          <span className="flex items-center gap-1 text-[10px]">
-            <MessageSquare className="h-3 w-3" /> {project.project_comments?.length ?? 0}
-          </span>
-          <span className="text-[10px] text-muted-foreground/60">
-            {project.updated_at
-              ? formatDistanceToNow(new Date(project.updated_at), { addSuffix: true })
-              : ""}
-          </span>
+                title={isLikedByViewer ? "Unlike project" : "Like project"}
+              >
+                <Heart className={cn("h-3.5 w-3.5", isLikedByViewer && "fill-pink-500")} />
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenLikes(`Liked "${project.title}"`, likesList)}
+                className="text-[11px] hover:underline hover:text-foreground cursor-pointer"
+                title="View who liked this project"
+              >
+                {likesList.length}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowComments((v) => !v)}
+              className={cn(
+                "inline-flex items-center gap-1 text-[11px] cursor-pointer transition-colors",
+                showComments ? "text-[#1D4ED8] font-semibold" : "hover:text-primary",
+              )}
+              title="View or add project comments"
+            >
+              <MessageSquare className="h-3.5 w-3.5" /> {commentsList.length}
+            </button>
+            <span className="text-[10px] text-muted-foreground/70 hidden sm:inline">
+              {project.updated_at
+                ? formatDistanceToNow(new Date(project.updated_at), { addSuffix: true })
+                : ""}
+            </span>
+          </div>
         </div>
+
+        {/* Project Comments Drawer */}
+        {showComments && (
+          <div className="pt-2 border-t border-border/50 space-y-2.5">
+            {commentsList.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground text-center py-1">No comments yet.</p>
+            ) : (
+              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                {commentsList.map((c: any) => {
+                  const isCommentAuthor = Boolean(viewerId && viewerId === c.user_id);
+                  const canDelete = isCommentAuthor || isOwner || isAdminViewer;
+                  const remSec = isCommentAuthor ? getRemainingEditSec(c.created_at, nowMs) : 0;
+                  const commenterName = c.author?.full_name || "Learner";
+
+                  return (
+                    <div key={c.id} className="flex gap-2 text-[11px]">
+                      {c.user_id ? (
+                        <Link to="/u/$id" params={{ id: c.user_id }} className="shrink-0 mt-0.5">
+                          <Avatar className="h-5 w-5">
+                            <AvatarImage src={c.author?.avatar_url} />
+                            <AvatarFallback className="text-[8px]">
+                              {commenterName.charAt(0)}
+                            </AvatarFallback>
+                          </Avatar>
+                        </Link>
+                      ) : null}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {c.user_id ? (
+                            <Link
+                              to="/u/$id"
+                              params={{ id: c.user_id }}
+                              className="font-semibold hover:underline"
+                            >
+                              {commenterName}
+                            </Link>
+                          ) : (
+                            <span className="font-semibold">{commenterName}</span>
+                          )}
+                          <span className="text-[10px] text-muted-foreground">
+                            {c.created_at
+                              ? formatDistanceToNow(new Date(c.created_at), { addSuffix: true })
+                              : ""}
+                          </span>
+                          {remSec > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingCid(c.id);
+                                setEditCtext(c.content);
+                              }}
+                              className="text-[10px] text-[#1D4ED8] hover:underline font-medium inline-flex items-center gap-0.5 cursor-pointer"
+                            >
+                              <Pencil className="h-2.5 w-2.5" /> Edit ({remSec}s)
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => void onDeleteComment(c.id)}
+                              className="text-[10px] text-destructive hover:underline ml-auto inline-flex items-center gap-0.5 cursor-pointer"
+                              title="Delete comment"
+                            >
+                              <Trash2 className="h-2.5 w-2.5" />
+                            </button>
+                          )}
+                        </div>
+                        {editingCid === c.id ? (
+                          <div className="mt-1 space-y-1.5">
+                            <Textarea
+                              value={editCtext}
+                              onChange={(e) => setEditCtext(e.target.value)}
+                              rows={2}
+                              className="min-h-[44px] text-[11px] resize-none"
+                            />
+                            <div className="flex gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="h-6 text-[10px] px-2"
+                                onClick={async () => {
+                                  const ok = await onEditComment(c.id, editCtext);
+                                  if (ok) setEditingCid(null);
+                                }}
+                              >
+                                Save
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-6 text-[10px] px-2"
+                                onClick={() => setEditingCid(null)}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="text-foreground/85 break-words mt-0.5">{c.content}</p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex gap-1.5 items-center pt-1">
+              <input
+                value={newComment}
+                onChange={(e) => setNewComment(e.target.value)}
+                onKeyDown={async (e) => {
+                  if (e.key === "Enter" && newComment.trim() && !commentBusy) {
+                    setCommentBusy(true);
+                    const ok = await onAddComment(project.id, newComment.trim());
+                    setCommentBusy(false);
+                    if (ok) setNewComment("");
+                  }
+                }}
+                placeholder={viewerId ? "Comment on project..." : "Sign in to comment..."}
+                className="flex-1 h-8 px-2.5 rounded-lg border bg-background text-[11px]"
+              />
+              <Button
+                type="button"
+                size="sm"
+                disabled={commentBusy || !newComment.trim()}
+                className="h-8 text-[10px] px-2.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
+                onClick={async () => {
+                  setCommentBusy(true);
+                  const ok = await onAddComment(project.id, newComment.trim());
+                  setCommentBusy(false);
+                  if (ok) setNewComment("");
+                }}
+              >
+                Post
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+    </motion.div>
   );
 }
 
 function PublicProfilePage() {
   const { id } = Route.useParams();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
@@ -465,6 +701,74 @@ function PublicProfilePage() {
   const [editingSkillIdx, setEditingSkillIdx] = useState<number | null>(null);
   const [editSkillValue, setEditSkillValue] = useState("");
   const [newSkill, setNewSkill] = useState("");
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [likesDialog, setLikesDialog] = useState<{ title: string; likes: any[] } | null>(null);
+  const [previewProjectModal, setPreviewProjectModal] = useState<{
+    project: any;
+    loading: boolean;
+    files: any[];
+    viewport: "desktop" | "mobile";
+  } | null>(null);
+  const [achievementFilter, setAchievementFilter] = useState<"earned" | "all">("earned");
+  const [selectedBadge, setSelectedBadge] = useState<any | null>(null);
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  const togglePostLikeFn = useServerFn(toggleProfilePostLike);
+  const addPostCommentFn = useServerFn(addProfilePostComment);
+  const editPostCommentFn = useServerFn(editProfilePostComment);
+  const deletePostCommentFn = useServerFn(deleteProfilePostComment);
+  const toggleProjLikeFn = useServerFn(toggleProfileProjectLike);
+  const addProjCommentFn = useServerFn(addProfileProjectComment);
+  const editProjCommentFn = useServerFn(editProfileProjectComment);
+  const deleteProjCommentFn = useServerFn(deleteProfileProjectComment);
+  const getProjectPreviewFn = useServerFn(getPublicProjectPreview);
+
+  const requireSignedIn = () => {
+    if (user) return true;
+    toast.info("Please sign in to like or comment");
+    navigate({ to: "/login" });
+    return false;
+  };
+
+  const handleTogglePostLike = async (postId: string) => {
+    if (!requireSignedIn()) return;
+    try {
+      await togglePostLikeFn({ data: { postId } });
+      qc.invalidateQueries({ queryKey: ["public-profile", id] });
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to update like");
+    }
+  };
+
+  const handleToggleProjectLike = async (projectId: string) => {
+    if (!requireSignedIn()) return;
+    try {
+      await toggleProjLikeFn({ data: { projectId } });
+      qc.invalidateQueries({ queryKey: ["public-profile", id] });
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to update like");
+    }
+  };
+
+  const handleOpenProjectPreview = async (project: any) => {
+    setPreviewProjectModal({ project, loading: true, files: [], viewport: "desktop" });
+    try {
+      const res = await getProjectPreviewFn({ data: { projectId: project.id } });
+      setPreviewProjectModal({
+        project: res.project || project,
+        loading: false,
+        files: res.files || [],
+        viewport: "desktop",
+      });
+    } catch (e: any) {
+      setPreviewProjectModal((prev) => (prev ? { ...prev, loading: false } : null));
+      toast.error(e?.message || "Could not load project preview");
+    }
+  };
 
   const deletePost = async (postId: string) => {
     if (!window.confirm("Delete this post?")) return;
@@ -955,12 +1259,49 @@ function PublicProfilePage() {
                           key={p.id}
                           project={p}
                           isOwner={user?.id === p.user_id}
+                          isAdminViewer={isAdmin}
+                          viewerId={user?.id}
+                          nowMs={nowMs}
                           editingProjectId={editingProjectId}
                           setEditingProjectId={setEditingProjectId}
                           editProjectTitle={editProjectTitle}
                           setEditProjectTitle={setEditProjectTitle}
                           editProjectDescription={editProjectDescription}
                           setEditProjectDescription={setEditProjectDescription}
+                          onPreviewProject={handleOpenProjectPreview}
+                          onOpenLikes={(title, likesList) => setLikesDialog({ title, likes: likesList })}
+                          onToggleLike={handleToggleProjectLike}
+                          onAddComment={async (projectId, content) => {
+                            if (!requireSignedIn()) return false;
+                            try {
+                              await addProjCommentFn({ data: { projectId, content } });
+                              qc.invalidateQueries({ queryKey: ["public-profile", id] });
+                              return true;
+                            } catch (e: any) {
+                              toast.error(e?.message || "Failed to add comment");
+                              return false;
+                            }
+                          }}
+                          onEditComment={async (commentId, content) => {
+                            try {
+                              await editProjCommentFn({ data: { commentId, content } });
+                              toast.success("Comment updated");
+                              qc.invalidateQueries({ queryKey: ["public-profile", id] });
+                              return true;
+                            } catch (e: any) {
+                              toast.error(e?.message || "Edit window expired");
+                              return false;
+                            }
+                          }}
+                          onDeleteComment={async (commentId) => {
+                            try {
+                              await deleteProjCommentFn({ data: { commentId } });
+                              toast.success("Comment deleted");
+                              qc.invalidateQueries({ queryKey: ["public-profile", id] });
+                            } catch (e: any) {
+                              toast.error(e?.message || "Failed to delete comment");
+                            }
+                          }}
                           qc={qc}
                           id={id}
                         />
@@ -1025,43 +1366,59 @@ function PublicProfilePage() {
                                 </div>
                               </div>
                               <div className="ml-auto flex items-center gap-3 text-muted-foreground">
-                                <TooltipProvider>
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <span className="flex items-center gap-1 text-[10px] cursor-pointer hover:text-pink-500 transition-colors">
-                                        <Heart className="h-3 w-3" /> {post.likes?.length ?? 0}
-                                      </span>
-                                    </TooltipTrigger>
-                                    <TooltipContent side="bottom" className="max-w-[200px]">
-                                      {post.likes?.length > 0 ? (
-                                        <div className="space-y-1">
-                                          <p className="text-[10px] font-semibold mb-1">
-                                            Liked by:
-                                          </p>
-                                          {post.likes.slice(0, 5).map((l: any) => (
-                                            <p key={l.id} className="text-[10px]">
-                                              {l.user?.full_name || "User"}
-                                            </p>
-                                          ))}
-                                          {post.likes.length > 5 && (
-                                            <p className="text-[10px] text-muted-foreground">
-                                              +{post.likes.length - 5} more
-                                            </p>
+                                {(() => {
+                                  const postLikes: any[] = post.likes ?? [];
+                                  const postLikedByMe = Boolean(
+                                    user?.id && postLikes.some((l) => l.user_id === user.id),
+                                  );
+                                  return (
+                                    <div className="inline-flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleTogglePostLike(post.id)}
+                                        className={cn(
+                                          "inline-flex items-center gap-1 text-xs cursor-pointer transition-colors",
+                                          postLikedByMe
+                                            ? "text-pink-500 font-semibold"
+                                            : "hover:text-pink-500",
+                                        )}
+                                        title={postLikedByMe ? "Unlike post" : "Like post"}
+                                      >
+                                        <Heart
+                                          className={cn(
+                                            "h-3.5 w-3.5",
+                                            postLikedByMe && "fill-pink-500",
                                           )}
-                                        </div>
-                                      ) : (
-                                        <p className="text-[10px]">No likes yet</p>
-                                      )}
-                                    </TooltipContent>
-                                  </Tooltip>
-                                </TooltipProvider>
+                                        />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setLikesDialog({
+                                            title: "Liked by",
+                                            likes: postLikes,
+                                          })
+                                        }
+                                        className="text-[11px] hover:underline hover:text-foreground cursor-pointer"
+                                        title="View who liked this post"
+                                      >
+                                        {postLikes.length}
+                                      </button>
+                                    </div>
+                                  );
+                                })()}
                                 <button
+                                  type="button"
                                   onClick={() =>
                                     setExpandedPostId(expandedPostId === post.id ? null : post.id)
                                   }
-                                  className="flex items-center gap-1 text-[10px] hover:text-primary transition-colors"
+                                  className={cn(
+                                    "flex items-center gap-1 text-[11px] hover:text-primary transition-colors cursor-pointer",
+                                    expandedPostId === post.id && "text-primary font-semibold",
+                                  )}
                                 >
-                                  <MessageSquare className="h-3 w-3" /> {post.comments?.length ?? 0}
+                                  <MessageSquare className="h-3.5 w-3.5" />{" "}
+                                  {post.comments?.length ?? 0}
                                 </button>
                                 {(user?.id === post.author_id ||
                                   roles.includes("admin") ||
@@ -1182,24 +1539,49 @@ function PublicProfilePage() {
                               <div className="mt-3 pt-3 border-t space-y-3">
                                 {post.comments?.length > 0 ? (
                                   post.comments.map((comment: any) => {
-                                    const isCommentAuthor = user?.id === comment.author_id;
+                                    const isCommentAuthor = Boolean(user?.id && user.id === comment.author_id);
+                                    const canDeleteComment =
+                                      isCommentAuthor ||
+                                      user?.id === post.author_id ||
+                                      isAdmin;
+                                    const remSec = isCommentAuthor
+                                      ? getRemainingEditSec(comment.created_at, nowMs)
+                                      : 0;
+                                    const cName = comment.author?.full_name || "Learner";
+
                                     return (
                                       <div
                                         key={comment.id}
                                         className="flex gap-2 text-[11px] group"
                                       >
-                                        <Avatar className="h-5 w-5 mt-0.5 shrink-0">
-                                          <AvatarImage src={comment.author?.avatar_url} />
-                                          <AvatarFallback className="text-[8px]">
-                                            {comment.author?.full_name?.charAt(0) || "U"}
-                                          </AvatarFallback>
-                                        </Avatar>
+                                        {comment.author_id ? (
+                                          <Link
+                                            to="/u/$id"
+                                            params={{ id: comment.author_id }}
+                                            className="shrink-0 mt-0.5"
+                                          >
+                                            <Avatar className="h-5 w-5">
+                                              <AvatarImage src={comment.author?.avatar_url} />
+                                              <AvatarFallback className="text-[8px]">
+                                                {cName.charAt(0)}
+                                              </AvatarFallback>
+                                            </Avatar>
+                                          </Link>
+                                        ) : null}
                                         <div className="flex-1 min-w-0">
-                                          <div className="flex items-center gap-1.5 mb-0.5">
-                                            <span className="font-semibold">
-                                              {comment.author?.full_name || "User"}
-                                            </span>
-                                            <span className="text-muted-foreground">
+                                          <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                                            {comment.author_id ? (
+                                              <Link
+                                                to="/u/$id"
+                                                params={{ id: comment.author_id }}
+                                                className="font-semibold hover:underline"
+                                              >
+                                                {cName}
+                                              </Link>
+                                            ) : (
+                                              <span className="font-semibold">{cName}</span>
+                                            )}
+                                            <span className="text-muted-foreground text-[10px]">
                                               {comment.created_at
                                                 ? formatDistanceToNow(
                                                     new Date(comment.created_at),
@@ -1207,15 +1589,40 @@ function PublicProfilePage() {
                                                   )
                                                 : ""}
                                             </span>
-                                            {isCommentAuthor && (
+                                            {remSec > 0 && (
                                               <button
+                                                type="button"
                                                 onClick={() => {
                                                   setEditingCommentId(comment.id);
                                                   setEditCommentText(comment.content);
                                                 }}
-                                                className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground transition-opacity"
+                                                className="text-[10px] text-[#1D4ED8] hover:underline font-medium inline-flex items-center gap-0.5 cursor-pointer"
                                               >
-                                                <FileText className="h-2.5 w-2.5" />
+                                                <Pencil className="h-2.5 w-2.5" /> Edit ({remSec}s)
+                                              </button>
+                                            )}
+                                            {canDeleteComment && (
+                                              <button
+                                                type="button"
+                                                onClick={async () => {
+                                                  try {
+                                                    await deletePostCommentFn({
+                                                      data: { commentId: comment.id },
+                                                    });
+                                                    toast.success("Comment deleted");
+                                                    qc.invalidateQueries({
+                                                      queryKey: ["public-profile", id],
+                                                    });
+                                                  } catch (e: any) {
+                                                    toast.error(
+                                                      e?.message || "Failed to delete comment",
+                                                    );
+                                                  }
+                                                }}
+                                                className="ml-auto text-[10px] text-destructive hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                                                title="Delete comment"
+                                              >
+                                                <Trash2 className="h-2.5 w-2.5" /> Delete
                                               </button>
                                             )}
                                           </div>
@@ -1234,16 +1641,24 @@ function PublicProfilePage() {
                                                   onClick={async () => {
                                                     if (!editCommentText.trim())
                                                       return toast.error("Comment cannot be empty");
-                                                    const { error } = await supabase
-                                                      .from("post_comments" as any)
-                                                      .update({ content: editCommentText.trim() })
-                                                      .eq("id", comment.id);
-                                                    if (error) return toast.error(error.message);
-                                                    toast.success("Comment updated");
-                                                    setEditingCommentId(null);
-                                                    qc.invalidateQueries({
-                                                      queryKey: ["public-profile", id],
-                                                    });
+                                                    try {
+                                                      await editPostCommentFn({
+                                                        data: {
+                                                          commentId: comment.id,
+                                                          content: editCommentText.trim(),
+                                                        },
+                                                      });
+                                                      toast.success("Comment updated");
+                                                      setEditingCommentId(null);
+                                                      qc.invalidateQueries({
+                                                        queryKey: ["public-profile", id],
+                                                      });
+                                                    } catch (e: any) {
+                                                      toast.error(
+                                                        e?.message || "Edit window expired",
+                                                      );
+                                                      setEditingCommentId(null);
+                                                    }
                                                   }}
                                                 >
                                                   Save
@@ -1259,7 +1674,9 @@ function PublicProfilePage() {
                                               </div>
                                             </div>
                                           ) : (
-                                            <p className="text-foreground/80">{comment.content}</p>
+                                            <p className="text-foreground/85 break-words">
+                                              {comment.content}
+                                            </p>
                                           )}
                                         </div>
                                       </div>
@@ -1275,25 +1692,29 @@ function PublicProfilePage() {
                                   <Textarea
                                     value={commentText}
                                     onChange={(e) => setCommentText(e.target.value)}
-                                    placeholder="Write a comment..."
-                                    className="min-h-[32px] h-[32px] text-[11px] resize-none"
+                                    placeholder={
+                                      user ? "Write a comment..." : "Sign in to write a comment..."
+                                    }
+                                    className="min-h-[34px] h-[34px] text-[11px] resize-none"
                                     rows={1}
                                   />
                                   <Button
                                     size="sm"
-                                    className="h-8 text-[10px] px-3"
+                                    className="h-8 text-[10px] px-3 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
                                     onClick={async () => {
-                                      if (!user || !commentText.trim()) return;
-                                      const { error } = await supabase
-                                        .from("post_comments" as any)
-                                        .insert({
-                                          post_id: post.id,
-                                          author_id: user.id,
-                                          content: commentText.trim(),
+                                      if (!requireSignedIn() || !commentText.trim()) return;
+                                      try {
+                                        await addPostCommentFn({
+                                          data: {
+                                            postId: post.id,
+                                            content: commentText.trim(),
+                                          },
                                         });
-                                      if (error) return toast.error("Failed to add comment");
-                                      setCommentText("");
-                                      qc.invalidateQueries({ queryKey: ["public-profile", id] });
+                                        setCommentText("");
+                                        qc.invalidateQueries({ queryKey: ["public-profile", id] });
+                                      } catch (e: any) {
+                                        toast.error(e?.message || "Failed to add comment");
+                                      }
                                     }}
                                     disabled={!commentText.trim()}
                                   >
@@ -1603,16 +2024,41 @@ function PublicProfilePage() {
                 </div>
               </div>
 
-              {/* Achievements Box */}
-              <div className="bg-card rounded-2xl border p-6 shadow-sm hover:shadow-md transition-shadow space-y-4">
-                <div className="flex items-center justify-between border-b pb-2">
-                  <h3 className="font-display font-semibold text-base flex items-center gap-2">
-                    <span className="h-1 w-1 rounded-full bg-primary" />
-                    Achievements
-                  </h3>
-                  <Badge variant="outline" className="text-[10px] font-semibold">
-                    {achievementsQ.data?.filter((b: any) => b.earned).length ?? 0} Earned
-                  </Badge>
+              {/* Interactive & Animated Achievements Box */}
+              <div className="bg-card rounded-2xl border border-[#1D4ED8]/15 p-5 shadow-sm hover:shadow-md transition-shadow space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+                  <div className="flex items-center gap-2">
+                    <div className="h-7 w-7 rounded-lg bg-[#1D4ED8]/12 text-[#1D4ED8] flex items-center justify-center">
+                      <Trophy className="h-4 w-4" />
+                    </div>
+                    <h3 className="font-display font-bold text-base">Achievements</h3>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setAchievementFilter("earned")}
+                      className={cn(
+                        "text-[10px] font-bold px-2 py-1 rounded-full border transition cursor-pointer",
+                        achievementFilter === "earned"
+                          ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
+                          : "bg-muted/40 text-muted-foreground border-border",
+                      )}
+                    >
+                      {achievementsQ.data?.filter((b: any) => b.earned).length ?? 0} Earned
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAchievementFilter("all")}
+                      className={cn(
+                        "text-[10px] font-bold px-2 py-1 rounded-full border transition cursor-pointer",
+                        achievementFilter === "all"
+                          ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
+                          : "bg-muted/40 text-muted-foreground border-border",
+                      )}
+                    >
+                      All ({achievementsQ.data?.length ?? 0})
+                    </button>
+                  </div>
                 </div>
 
                 {achievementsQ.isLoading ? (
@@ -1620,32 +2066,58 @@ function PublicProfilePage() {
                     <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                   </div>
                 ) : !achievementsQ.data ||
-                  achievementsQ.data.filter((b: any) => b.earned).length === 0 ? (
+                  (achievementFilter === "earned" &&
+                    achievementsQ.data.filter((b: any) => b.earned).length === 0) ? (
                   <div className="text-center py-6 text-xs text-muted-foreground">
                     No badges earned yet.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
                     {achievementsQ.data
-                      .filter((b: any) => b.earned)
-                      .map((badge: any) => {
+                      .filter((b: any) => (achievementFilter === "all" ? true : b.earned))
+                      .map((badge: any, idx: number) => {
                         let BadgeSVG = CourseBadge;
                         if (badge.category === "xp") BadgeSVG = XpBadge;
                         else if (badge.category === "streak") BadgeSVG = StreakBadge;
                         else if (badge.category === "test") BadgeSVG = TestBadge;
                         else if (badge.category === "challenge") BadgeSVG = ChallengeBadge;
 
+                        const tierAccent =
+                          badge.category === "xp"
+                            ? "from-[#1D4ED8]/15 to-[#00A6FB]/10 border-[#00A6FB]/30"
+                            : badge.category === "streak"
+                              ? "from-[#FF8A45]/18 to-amber-500/10 border-[#FF8A45]/35"
+                              : "from-[#1D4ED8]/12 to-indigo-500/10 border-[#1D4ED8]/25";
+
                         return (
-                          <div
+                          <motion.button
+                            type="button"
                             key={badge.id}
-                            className="group relative flex flex-col items-center justify-center p-3 rounded-2xl border bg-card hover:shadow-md hover:-translate-y-0.5 transition-all text-center"
-                            title={`${badge.name}: ${badge.description || "Earned badge"}`}
+                            initial={{ opacity: 0, scale: 0.92 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            transition={{ delay: Math.min(idx * 0.03, 0.35) }}
+                            whileHover={{ scale: 1.06, y: -3 }}
+                            whileTap={{ scale: 0.96 }}
+                            onClick={() => setSelectedBadge(badge)}
+                            className={cn(
+                              "group relative flex flex-col items-center justify-center p-2.5 rounded-2xl border transition-all text-center cursor-pointer overflow-hidden",
+                              badge.earned
+                                ? `bg-gradient-to-br ${tierAccent} shadow-xs hover:shadow-md`
+                                : "bg-muted/30 border-border/50 opacity-50 grayscale",
+                            )}
+                            title={`${badge.name} — Click for details`}
                           >
-                            <BadgeSVG className="w-10 h-10 mb-2" />
+                            {badge.earned && (
+                              <span className="pointer-events-none absolute -top-6 -right-6 h-12 w-12 rounded-full bg-[#00A6FB]/15 blur-xl group-hover:bg-[#00A6FB]/30 transition-colors" />
+                            )}
+                            <BadgeSVG className="w-10 h-10 mb-1.5 drop-shadow-xs transition-transform duration-300 group-hover:rotate-3" />
                             <span className="text-[10px] font-bold truncate w-full leading-tight text-foreground">
                               {badge.name}
                             </span>
-                          </div>
+                            {!badge.earned && (
+                              <Lock className="h-2.5 w-2.5 text-muted-foreground mt-0.5" />
+                            )}
+                          </motion.button>
                         );
                       })}
                   </div>
@@ -1656,6 +2128,251 @@ function PublicProfilePage() {
         )}
         </div>
       </div>
+
+      {/* Who Liked Modal (Posts & Projects) */}
+      <Dialog open={Boolean(likesDialog)} onOpenChange={(o) => !o && setLikesDialog(null)}>
+        <DialogContent className="max-w-sm rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-display flex items-center gap-2">
+              <Heart className="h-4 w-4 text-pink-500 fill-pink-500" />
+              {likesDialog?.title || "Liked by"} ({likesDialog?.likes.length ?? 0})
+            </DialogTitle>
+          </DialogHeader>
+          {!likesDialog?.likes.length ? (
+            <p className="text-xs text-muted-foreground py-4 text-center">No likes yet.</p>
+          ) : (
+            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+              {likesDialog.likes.map((l: any) => {
+                const lName = l.user?.full_name || "Learner";
+                const uid = l.user_id || l.user?.id;
+                return (
+                  <div
+                    key={l.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border p-2.5 bg-muted/20"
+                  >
+                    {uid ? (
+                      <Link
+                        to="/u/$id"
+                        params={{ id: uid }}
+                        onClick={() => setLikesDialog(null)}
+                        className="flex items-center gap-2.5 min-w-0 hover:text-[#1D4ED8]"
+                      >
+                        <Avatar className="h-7 w-7">
+                          <AvatarImage src={l.user?.avatar_url} />
+                          <AvatarFallback className="text-[10px]">{lName.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                        <span className="text-xs font-semibold truncate">{lName}</span>
+                      </Link>
+                    ) : (
+                      <span className="text-xs font-semibold truncate">{lName}</span>
+                    )}
+                    {uid && (
+                      <Link
+                        to="/u/$id"
+                        params={{ id: uid }}
+                        onClick={() => setLikesDialog(null)}
+                        className="text-[11px] font-semibold text-[#1D4ED8] hover:underline shrink-0"
+                      >
+                        Profile →
+                      </Link>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Interactive Achievement Details Modal */}
+      <Dialog open={Boolean(selectedBadge)} onOpenChange={(o) => !o && setSelectedBadge(null)}>
+        <DialogContent className="max-w-sm rounded-2xl">
+          {selectedBadge && (
+            <div className="text-center space-y-3 py-2">
+              <div className="mx-auto w-20 h-20 rounded-2xl bg-[#1D4ED8]/10 border border-[#1D4ED8]/25 flex items-center justify-center">
+                {selectedBadge.category === "xp" ? (
+                  <XpBadge className="w-14 h-14" />
+                ) : selectedBadge.category === "streak" ? (
+                  <StreakBadge className="w-14 h-14" />
+                ) : selectedBadge.category === "test" ? (
+                  <TestBadge className="w-14 h-14" />
+                ) : selectedBadge.category === "challenge" ? (
+                  <ChallengeBadge className="w-14 h-14" />
+                ) : (
+                  <CourseBadge className="w-14 h-14" />
+                )}
+              </div>
+              <div>
+                <h3 className="font-display font-bold text-lg">{selectedBadge.name}</h3>
+                <Badge
+                  variant={selectedBadge.earned ? "default" : "secondary"}
+                  className={cn(
+                    "mt-1 text-[10px]",
+                    selectedBadge.earned && "bg-[#1D4ED8] text-white",
+                  )}
+                >
+                  {selectedBadge.earned ? "Unlocked Achievement" : "Locked Badge"}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {selectedBadge.description || "Complete platform milestones to earn this credential."}
+              </p>
+              <div className="rounded-xl border bg-muted/30 p-3 text-xs flex items-center justify-around">
+                {Number(selectedBadge.xp_required) > 0 && (
+                  <div>
+                    <div className="text-[10px] text-muted-foreground uppercase">Target XP</div>
+                    <div className="font-bold">{Number(selectedBadge.xp_required).toLocaleString()} XP</div>
+                  </div>
+                )}
+                {Number(selectedBadge.streak_required) > 0 && (
+                  <div>
+                    <div className="text-[10px] text-muted-foreground uppercase">Streak Goal</div>
+                    <div className="font-bold">{selectedBadge.streak_required} Days</div>
+                  </div>
+                )}
+                {selectedBadge.earned_at && (
+                  <div>
+                    <div className="text-[10px] text-muted-foreground uppercase">Earned On</div>
+                    <div className="font-bold">{format(new Date(selectedBadge.earned_at), "d MMM yyyy")}</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Live Project Preview Modal (HTML/CSS/JS Playground + Media) */}
+      <Dialog
+        open={Boolean(previewProjectModal)}
+        onOpenChange={(o) => !o && setPreviewProjectModal(null)}
+      >
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-4xl max-h-[90vh] overflow-y-auto p-0 rounded-2xl">
+          {previewProjectModal && (
+            <>
+              <div className="px-5 py-4 bg-gradient-to-r from-[#0A1128] to-[#1D4ED8] text-white flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display font-bold text-base">
+                    {previewProjectModal.project.title}
+                  </h3>
+                  <p className="text-xs text-[#DBEAFE]/85">
+                    {previewProjectModal.project.description || "Interactive Playground Project"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      setPreviewProjectModal((p) => (p ? { ...p, viewport: "desktop" } : null))
+                    }
+                    className={cn(
+                      "h-7 text-[11px] px-2 cursor-pointer",
+                      previewProjectModal.viewport === "desktop"
+                        ? "bg-white text-[#0A1128]"
+                        : "bg-white/15 text-white",
+                    )}
+                  >
+                    <Monitor className="h-3.5 w-3.5 mr-1" /> Desktop
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      setPreviewProjectModal((p) => (p ? { ...p, viewport: "mobile" } : null))
+                    }
+                    className={cn(
+                      "h-7 text-[11px] px-2 cursor-pointer",
+                      previewProjectModal.viewport === "mobile"
+                        ? "bg-white text-[#0A1128]"
+                        : "bg-white/15 text-white",
+                    )}
+                  >
+                    <Smartphone className="h-3.5 w-3.5 mr-1" /> Mobile
+                  </Button>
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-5 space-y-4">
+                {previewProjectModal.loading ? (
+                  <div className="py-16 flex flex-col items-center gap-2 text-xs text-muted-foreground">
+                    <Loader2 className="h-6 w-6 animate-spin text-[#1D4ED8]" />
+                    <span>Building live project preview...</span>
+                  </div>
+                ) : (() => {
+                  const files = previewProjectModal.files || [];
+                  const htmlFile = files.find((f: any) => /\.html?$/i.test(f.name));
+                  const cssFile = files.find((f: any) => /\.css$/i.test(f.name));
+                  const jsFile = files.find((f: any) => /\.(js|mjs)$/i.test(f.name));
+
+                  if (htmlFile) {
+                    const srcDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${
+                      cssFile ? `<style>${cssFile.content || ""}</style>` : ""
+                    }</head><body>${htmlFile.content || ""}${
+                      jsFile ? `<script>${jsFile.content || ""}<\/script>` : ""
+                    }</body></html>`;
+
+                    return (
+                      <div className="flex justify-center bg-muted/40 rounded-xl border p-3">
+                        <iframe
+                          title={previewProjectModal.project.title}
+                          sandbox="allow-scripts"
+                          srcDoc={srcDoc}
+                          className={cn(
+                            "rounded-lg border bg-white shadow-inner transition-all",
+                            previewProjectModal.viewport === "mobile"
+                              ? "w-[360px] h-[520px]"
+                              : "w-full h-[460px]",
+                          )}
+                        />
+                      </div>
+                    );
+                  }
+
+                  if (previewProjectModal.project.screenshot_url || previewProjectModal.project.image_url) {
+                    return (
+                      <img
+                        src={
+                          previewProjectModal.project.screenshot_url ||
+                          previewProjectModal.project.image_url
+                        }
+                        alt={previewProjectModal.project.title}
+                        className="w-full max-h-[420px] object-contain rounded-xl border bg-muted/20"
+                      />
+                    );
+                  }
+
+                  if (files.length > 0) {
+                    return (
+                      <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                        {files.map((f: any) => (
+                          <div key={f.id} className="rounded-xl border overflow-hidden">
+                            <div className="px-3 py-1.5 bg-muted text-xs font-mono font-semibold">
+                              {f.name}
+                            </div>
+                            <pre className="p-3 text-xs overflow-x-auto bg-card">
+                              <code>{f.content}</code>
+                            </pre>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="py-12 text-center text-xs text-muted-foreground space-y-2">
+                      <FileCode className="h-8 w-8 mx-auto opacity-40" />
+                      <p>No previewable HTML/CSS files saved in this project yet.</p>
+                    </div>
+                  );
+                })()}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }

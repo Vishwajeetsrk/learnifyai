@@ -1,6 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const COMMENT_EDIT_WINDOW_MS = 30_000;
+
+async function isUserAdmin(supabaseAdmin: any, userId: string): Promise<boolean> {
+  const { data } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId);
+  return (data || []).some((r: any) => r.role === "admin" || r.role === "super_admin");
+}
 
 export const getPublicProfile = createServerFn({ method: "GET" })
   .validator((input: { id: string }) =>
@@ -185,10 +193,10 @@ export const getPublicProfile = createServerFn({ method: "GET" })
         .select("*", { count: "exact", head: true })
         .eq("user_id", id),
       (() => {
-        let query = (supabaseAdmin as any)
+        let query = supabaseAdmin
           .from("playground_projects")
           .select(
-            "id, title, description, language, template, is_public, tags, screenshot_url, created_at, updated_at, project_likes(id, user_id, user:user_id(id, full_name)), project_comments(id, user_id, content, created_at), github, image_url"
+            "id, user_id, title, description, language, template, is_public, tags, screenshot_url, created_at, updated_at, github, image_url",
           )
           .eq("user_id", id);
         if (currentUserId !== id) {
@@ -229,6 +237,79 @@ export const getPublicProfile = createServerFn({ method: "GET" })
       email: isOwner || profileData.ui_prefs?.show_email === true ? profileData.email : null,
     };
 
+    const rawProjects: any[] = projectsRes.data ?? [];
+    let hydratedProjects = rawProjects;
+
+    if (rawProjects.length > 0) {
+      const pIds = rawProjects.map((p) => p.id);
+      const [pLikesRes, pCommentsRes, pFilesRes] = await Promise.all([
+        supabaseAdmin
+          .from("project_likes")
+          .select("id, project_id, user_id, created_at")
+          .in("project_id", pIds),
+        supabaseAdmin
+          .from("project_comments")
+          .select("id, project_id, user_id, content, created_at")
+          .in("project_id", pIds)
+          .order("created_at", { ascending: true }),
+        supabaseAdmin
+          .from("playground_files")
+          .select("id, project_id, name, language")
+          .in("project_id", pIds),
+      ]);
+
+      const actorIds = Array.from(
+        new Set(
+          [
+            ...(pLikesRes.data || []).map((l: any) => l.user_id),
+            ...(pCommentsRes.data || []).map((c: any) => c.user_id),
+          ].filter(Boolean),
+        ),
+      );
+      const actorMap = new Map<string, { id: string; full_name: string | null; avatar_url: string | null }>();
+      if (actorIds.length > 0) {
+        const { data: actorProfiles } = await supabaseAdmin
+          .from("profiles")
+          .select("id, full_name, avatar_url")
+          .in("id", actorIds);
+        for (const ap of actorProfiles || []) {
+          actorMap.set(ap.id, ap);
+        }
+      }
+
+      const likesByProj = new Map<string, any[]>();
+      for (const l of pLikesRes.data || []) {
+        const list = likesByProj.get(l.project_id) || [];
+        list.push({
+          ...l,
+          user: actorMap.get(l.user_id) || { id: l.user_id, full_name: "Learner", avatar_url: null },
+        });
+        likesByProj.set(l.project_id, list);
+      }
+
+      const commentsByProj = new Map<string, any[]>();
+      for (const c of pCommentsRes.data || []) {
+        const list = commentsByProj.get(c.project_id) || [];
+        list.push({
+          ...c,
+          author: actorMap.get(c.user_id) || { id: c.user_id, full_name: "Learner", avatar_url: null },
+        });
+        commentsByProj.set(c.project_id, list);
+      }
+
+      const filesCountByProj = new Map<string, number>();
+      for (const f of pFilesRes.data || []) {
+        filesCountByProj.set(f.project_id, (filesCountByProj.get(f.project_id) || 0) + 1);
+      }
+
+      hydratedProjects = rawProjects.map((p) => ({
+        ...p,
+        project_likes: likesByProj.get(p.id) || [],
+        project_comments: commentsByProj.get(p.id) || [],
+        file_count: filesCountByProj.get(p.id) || 0,
+      }));
+    }
+
     return {
       profile: sanitizedProfile,
       is_private: false,
@@ -237,9 +318,241 @@ export const getPublicProfile = createServerFn({ method: "GET" })
       certificates: certsRes.count ?? 0,
       enrolled: (enrollRes.data ?? []).map((e: any) => e.courses).filter(Boolean),
       created: createdRes.data ?? [],
-      projects: projectsRes.data ?? [],
+      projects: hydratedProjects,
       posts: postsRes.data ?? [],
       roles: sanitizedRoles,
+    };
+  });
+
+export const toggleProfilePostLike = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ postId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: existing } = await (supabaseAdmin as any)
+      .from("post_likes")
+      .select("id")
+      .eq("post_id", data.postId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+
+    if (existing?.id) {
+      await (supabaseAdmin as any).from("post_likes").delete().eq("id", existing.id);
+      return { liked: false };
+    }
+    const { error } = await (supabaseAdmin as any)
+      .from("post_likes")
+      .insert({ post_id: data.postId, user_id: context.userId });
+    if (error) throw new Error(error.message);
+    return { liked: true };
+  });
+
+export const addProfilePostComment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z.object({ postId: z.string().uuid(), content: z.string().trim().min(1).max(2000) }).parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: inserted, error } = await (supabaseAdmin as any)
+      .from("post_comments")
+      .insert({
+        post_id: data.postId,
+        author_id: context.userId,
+        content: data.content,
+      })
+      .select("id, created_at")
+      .single();
+    if (error) throw new Error(error.message);
+    return inserted;
+  });
+
+export const editProfilePostComment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z.object({ commentId: z.string().uuid(), content: z.string().trim().min(1).max(2000) }).parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: existing, error: fetchErr } = await (supabaseAdmin as any)
+      .from("post_comments")
+      .select("id, author_id, created_at")
+      .eq("id", data.commentId)
+      .maybeSingle();
+    if (fetchErr || !existing) throw new Error("Comment not found.");
+    if (existing.author_id !== context.userId) {
+      throw new Error("Only the comment author can edit this comment.");
+    }
+    const elapsed = Date.now() - new Date(existing.created_at).getTime();
+    if (elapsed > COMMENT_EDIT_WINDOW_MS) {
+      throw new Error("Edit window expired (comments can only be edited within 30 seconds of posting).");
+    }
+    const { error } = await (supabaseAdmin as any)
+      .from("post_comments")
+      .update({ content: data.content, updated_at: new Date().toISOString() })
+      .eq("id", data.commentId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteProfilePostComment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ commentId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: comment } = await (supabaseAdmin as any)
+      .from("post_comments")
+      .select("id, author_id, post_id")
+      .eq("id", data.commentId)
+      .maybeSingle();
+    if (!comment) throw new Error("Comment not found.");
+    const { data: post } = await (supabaseAdmin as any)
+      .from("posts")
+      .select("author_id")
+      .eq("id", comment.post_id)
+      .maybeSingle();
+    const admin = await isUserAdmin(supabaseAdmin, context.userId);
+    if (comment.author_id !== context.userId && post?.author_id !== context.userId && !admin) {
+      throw new Error("Not authorized to delete this comment.");
+    }
+    const { error } = await (supabaseAdmin as any).from("post_comments").delete().eq("id", data.commentId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const toggleProfileProjectLike = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ projectId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: existing } = await supabaseAdmin
+      .from("project_likes")
+      .select("id")
+      .eq("project_id", data.projectId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+
+    if (existing?.id) {
+      await supabaseAdmin.from("project_likes").delete().eq("id", existing.id);
+      return { liked: false };
+    }
+    const { error } = await supabaseAdmin
+      .from("project_likes")
+      .insert({ project_id: data.projectId, user_id: context.userId });
+    if (error) throw new Error(error.message);
+    return { liked: true };
+  });
+
+export const addProfileProjectComment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z.object({ projectId: z.string().uuid(), content: z.string().trim().min(1).max(2000) }).parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: inserted, error } = await supabaseAdmin
+      .from("project_comments")
+      .insert({
+        project_id: data.projectId,
+        user_id: context.userId,
+        content: data.content,
+      })
+      .select("id, created_at")
+      .single();
+    if (error) throw new Error(error.message);
+    return inserted;
+  });
+
+export const editProfileProjectComment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z.object({ commentId: z.string().uuid(), content: z.string().trim().min(1).max(2000) }).parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: existing, error: fetchErr } = await supabaseAdmin
+      .from("project_comments")
+      .select("id, user_id, created_at")
+      .eq("id", data.commentId)
+      .maybeSingle();
+    if (fetchErr || !existing) throw new Error("Comment not found.");
+    if (existing.user_id !== context.userId) {
+      throw new Error("Only the comment author can edit this comment.");
+    }
+    const elapsed = Date.now() - new Date(existing.created_at).getTime();
+    if (elapsed > COMMENT_EDIT_WINDOW_MS) {
+      throw new Error("Edit window expired (comments can only be edited within 30 seconds of posting).");
+    }
+    const { error } = await supabaseAdmin
+      .from("project_comments")
+      .update({ content: data.content })
+      .eq("id", data.commentId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteProfileProjectComment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ commentId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: comment } = await supabaseAdmin
+      .from("project_comments")
+      .select("id, user_id, project_id")
+      .eq("id", data.commentId)
+      .maybeSingle();
+    if (!comment) throw new Error("Comment not found.");
+    const { data: proj } = await supabaseAdmin
+      .from("playground_projects")
+      .select("user_id")
+      .eq("id", comment.project_id)
+      .maybeSingle();
+    const admin = await isUserAdmin(supabaseAdmin, context.userId);
+    if (comment.user_id !== context.userId && proj?.user_id !== context.userId && !admin) {
+      throw new Error("Not authorized to delete this comment.");
+    }
+    const { error } = await supabaseAdmin.from("project_comments").delete().eq("id", data.commentId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const getPublicProjectPreview = createServerFn({ method: "GET" })
+  .validator((input: unknown) => z.object({ projectId: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const request = getRequest();
+    let viewerId: string | null = null;
+    if (request?.headers) {
+      const cookieHeader = request.headers.get("cookie") || "";
+      const tokenMatch = cookieHeader.match(/(?:^|;\s*)sb-[^=]+-auth-token=([^;]+)/) ||
+        cookieHeader.match(/(?:^|;\s*)sb-access-token=([^;]+)/);
+      if (tokenMatch?.[1]) {
+        try {
+          const { data: authRes } = await supabaseAdmin.auth.getUser(tokenMatch[1]);
+          viewerId = authRes?.user?.id || null;
+        } catch {}
+      }
+    }
+
+    const { data: project, error } = await supabaseAdmin
+      .from("playground_projects")
+      .select("id, user_id, title, description, language, template, is_public, github, image_url, screenshot_url")
+      .eq("id", data.projectId)
+      .maybeSingle();
+    if (error || !project) throw new Error("Project not found.");
+    if (!project.is_public && project.user_id !== viewerId) {
+      throw new Error("This project is private.");
+    }
+
+    const { data: files } = await supabaseAdmin
+      .from("playground_files")
+      .select("id, name, path, language, content")
+      .eq("project_id", data.projectId)
+      .order("name", { ascending: true });
+
+    return {
+      project,
+      files: files || [],
     };
   });
 
